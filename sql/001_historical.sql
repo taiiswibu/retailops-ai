@@ -10,5 +10,4 @@ CREATE TABLE IF NOT EXISTS historical.transaction_lines (
 );
 CREATE INDEX IF NOT EXISTS idx_hist_date ON historical.transaction_lines(invoice_date);
 CREATE INDEX IF NOT EXISTS idx_hist_customer ON historical.transaction_lines(customer_id);
--- Import via a temporary table and ON CONFLICT DO NOTHING. Filter by active source_sha256
--- in every analytics query; do not aggregate across multiple versions of one workbook.
+-- Analytics read historical.active_transaction_lines (see 002_historical_snapshots.sql).

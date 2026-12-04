@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:16.16@sha256:3950ad7c3148ca2175ef1b6c36c9efbf78957ae8fbe8b3a5d7c35af50500382f
+    environment:
+      POSTGRES_DB: retailops
+      POSTGRES_USER: retailops
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local PostgreSQL password}
+    ports:
+      - "127.0.0.1:${PGPORT:-55432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/001_historical.sql:/docker-entrypoint-initdb.d/001_historical.sql:ro
+      - ./sql/002_historical_snapshots.sql:/docker-entrypoint-initdb.d/002_historical_snapshots.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "retailops", "-d", "retailops"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres_data:
