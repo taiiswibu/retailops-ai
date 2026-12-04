@@ -1,5 +1,11 @@
 # Progress / handoff — 2026-12-04
 
+## Day 2 · API phân tích đã kiểm tra
+
+- Sales so sánh kỳ và chọn mã cần điều tra. Admin kiểm tra snapshot và độ phủ. Các persona vẫn là giả định. Day 2 tái sử dụng psycopg và view Day 1 với transaction chỉ đọc, chưa cần ORM, migration hoặc index mới.
+- `python -m retailops.verify_analytics` đối chiếu 5 KPI ở 2 lát cắt dữ liệu thật, gồm toàn bộ snapshot và UK tháng 11/2011. 11 tuyến và OpenAPI trả HTTP 200. Đo một lượt local, KPI mặc định 190 ms, so sánh 236 ms, chất lượng 662 ms.
+- `python -m pytest -q` với PostgreSQL bật có 7 test đạt. Backend nằm trong `retailops/api/`, kiểm chứng SQL trong `retailops/verify_analytics.py`, API contract trong [docs/API.md](API.md). Dashboard, forecast và Decision Center tiếp tục ở các phần sau của Day 2.
+
 ## Day 1 · Gate đạt trên máy local
 
 - **Quyết định.** Admin dùng đối soát để quyết định phát hành snapshot. Sales dùng chỉ số lịch sử để chọn biến động cần kiểm tra. Baseline là SQL và Python, với tiêu chí số đếm/tổng GBP khớp và nhập lại thêm 0 dòng. [Decision card, KPI và giới hạn](DAY1_DATA_QUALITY.md).

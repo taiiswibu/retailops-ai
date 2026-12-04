@@ -1,7 +1,7 @@
 # RetailOps AI — Codex working contract
 
 ## Scope
-Build an end-to-end retail automation portfolio in seven days (MVP depth, not production certification). Preserve the existing Python ingestion. Read docs/CODEX_PLAN.md for roadmap and docs/PROGRESS.md for current handoff; open only relevant sections/files. Explain decisions and commands in concise Vietnamese; code identifiers and commit messages in English.
+Build an end-to-end retail automation portfolio in seven days (MVP depth, not production certification). Preserve the existing Python ingestion. Read docs/CODEX_PLAN.md for roadmap and docs/PROGRESS.md for current handoff; open only relevant sections/files. Explain decisions and commands in concise Vietnamese. Use English code identifiers.
 
 ## Business and product thinking — mandatory
 Read docs/BUSINESS_REQUIREMENTS.md for the relevant feature. Before coding, identify user, pain point, decision/action, required data and gaps, simplest viable solution (non-AI baseline), success metric and guardrails. Do not add features just to showcase technology. KPI/ML/agent outputs must show evidence, actionable next steps, ownership and limitations. If data is insufficient, narrow the claim or request inputs; never fabricate stock, cost, profit, current sales or business savings. Treat the personas as hypotheses and report demo measurements separately from actual customer validation. Include the decision card and measured evidence in the Definition of Done and progress handoff. Keep personal Codex skills local, outside the repository.
@@ -10,7 +10,7 @@ Read docs/BUSINESS_REQUIREMENTS.md for the relevant feature. Before coding, iden
 1. Run git status; inspect relevant files/tests and the next unfinished acceptance gate. Do not overwrite user changes.
 2. For one bounded task, state a brief plan, implement minimal working changes, run relevant tests, fix failures, then show evidence.
 3. Update docs/PROGRESS.md with actual commands/results, blockers, next task and changed paths. Distinguish local/user-reported, mocked, and independently verified results.
-4. Commit small verified changes with conventional messages. Push only when asked or explicitly authorized for that task; never force-push. Do not change remote or create unrelated branches without need.
+4. Kiểm tra rồi commit từng phần nhỏ. Viết commit bằng tiếng Việt có dấu, ngắn gọn, tự nhiên, không cần tiền tố. Ví dụ: `thêm API bán hàng`. Push khi nhiệm vụ đã được cho phép, không force push hoặc sửa lịch sử. Giữ nguyên remote và tránh tạo nhánh ngoài phạm vi.
 5. Stop at the requested milestone. Do not scaffold the whole roadmap in one turn.
 
 ## Constraints
