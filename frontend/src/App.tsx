@@ -1,10 +1,11 @@
 import {
   Activity, BarChart3, Boxes, ChartNoAxesCombined, ClipboardCheck, Globe2, LayoutGrid,
-  SlidersHorizontal, UsersRound,
+  SlidersHorizontal, Telescope, UsersRound,
 } from "lucide-react"
 import { useEffect, useState, type FormEvent } from "react"
 import { blankFilters } from "./api"
 import { shiftDate } from "./format"
+import { ForecastPage } from "./ForecastPage"
 import { CustomersPage, QualityPage, RankingPage, SalesPage } from "./pages"
 import { href, readRoute, type PageName, type Route } from "./routing"
 
@@ -19,6 +20,8 @@ const pages = {
     intro: "Xem hành vi mua của nhóm đã định danh. Kỳ mặc định là 12 tháng trước tháng cuối quan sát." },
   markets: { title: "Phân tích thị trường", label: "Thị trường", icon: Globe2,
     intro: "So sánh hoạt động giao dịch giữa các quốc gia trong kỳ đã chọn." },
+  forecast: { title: "Dự báo và kiểm định", label: "Dự báo", icon: Telescope,
+    intro: "Đánh giá dự báo giá trị sale trong 7 ngày từ một mốc lịch sử." },
   quality: { title: "Chất lượng dữ liệu", label: "Chất lượng dữ liệu", icon: ClipboardCheck,
     intro: "Kiểm tra snapshot và phạm vi sử dụng số liệu trong báo cáo." },
 }
@@ -66,6 +69,7 @@ function Content({ route }: { route: Route }) {
     case "products": return <RankingPage route={route} markets={false} />
     case "markets": return <RankingPage route={route} markets />
     case "customers": return <CustomersPage route={route} />
+    case "forecast": return <ForecastPage />
     case "quality": return <QualityPage />
   }
 }
@@ -106,7 +110,8 @@ export function App() {
           <div><h1>{page.title}</h1><p>{page.intro}</p></div>
           <span className="data-mode"><i />Lịch sử · GBP</span>
         </header>
-        {route.page !== "quality" && <FilterBar key={route.page + JSON.stringify(route.filters)} route={route} />}
+        {route.page !== "quality" && route.page !== "forecast" &&
+          <FilterBar key={route.page + JSON.stringify(route.filters)} route={route} />}
         <Content key={key} route={route} />
       </main>
     </div>

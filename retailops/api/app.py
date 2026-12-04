@@ -13,6 +13,7 @@ from retailops.api.schemas import (
     Comparison, CustomerSegments, CustomerSummary, DataQuality, Filters, Kpis, Page, PageFilters,
     RankedItem, Report, Snapshot, TrendFilters, TrendPoint,
 )
+from retailops.forecast_contract import ForecastEvaluation, ForecastResult, read_artifact
 
 app = FastAPI(title="RetailOps AI", version="0.2.0", description="Read-only historical retail analytics in GBP.")
 api = APIRouter(prefix="/api/v1")
@@ -94,6 +95,26 @@ def customer_summary(connection: DB, filters: Annotated[Filters, Query()]) -> Re
 def customer_segments(connection: DB, filters: Annotated[Filters, Query()]) -> Report[CustomerSegments]:
     scope = services.ReportScope.resolve(connection, filters)
     return scope.wrap(services.customer_segments(connection, scope))
+
+
+def forecast_artifact(connection):
+    selected = services.active_snapshot(connection)
+    try:
+        return read_artifact(selected.source_sha256)
+    except FileNotFoundError:
+        raise HTTPException(404, "No forecast trained for the active historical snapshot") from None
+    except (OSError, ValueError):
+        raise HTTPException(503, "Forecast artifact is unreadable or invalid") from None
+
+
+@api.get("/ml/forecast")
+def forecast(connection: DB) -> ForecastResult:
+    return forecast_artifact(connection)
+
+
+@api.get("/ml/metrics")
+def forecast_metrics(connection: DB) -> ForecastEvaluation:
+    return forecast_artifact(connection)
 
 
 app.include_router(api)

@@ -6,7 +6,8 @@
 - `python -m retailops.verify_analytics` đối chiếu 5 KPI ở 2 lát cắt dữ liệu thật, gồm toàn bộ snapshot và UK tháng 11/2011. 11 tuyến và OpenAPI trả HTTP 200. Đo một lượt local, KPI mặc định 190 ms, so sánh 236 ms, chất lượng 662 ms.
 - `python -m pytest -q` với PostgreSQL bật có 7 test đạt. Backend nằm trong `retailops/api/`, kiểm chứng SQL trong `retailops/verify_analytics.py`, API contract trong [docs/API.md](API.md).
 - Dashboard React trong `frontend/` đã build thành công bằng `npm run build`. Playwright Edge trên preview xác minh dữ liệu thật, lọc UK tháng 12/2011, nhãn kỳ thiếu và mở từ danh sách hủy đến xu hướng mã 23843. Bộ lọc thị trường không tồn tại cho trạng thái trống, giả lập HTTP 503 cho trạng thái lỗi. Khung 390 px trên trang chất lượng không tràn ngang. Ảnh desktop local ở `output/playwright/day2-dashboard.png`.
-- Phần tiếp theo của Day 2 là thử nghiệm dự báo lịch sử và Decision Center.
+- Planning dùng dự báo sale 7 ngày từ mốc lịch sử để xem lại kế hoạch. `python -m retailops.train_forecast` chạy 2,88 giây khi giới hạn OpenBLAS một luồng. Ridge đạt WAPE 34,95% trên 46 ngày validation và 23,40% trên 48 ngày test. Seasonal naive lần lượt 44,08% và 26,14%. Lần tính lại khớp dự báo, metrics và tham số artifact local. [Phương pháp, sai số và giới hạn](DAY2_FORECAST.md).
+- `python -m pytest tests/test_forecast.py -q` có 3 test đạt. HTTP thật xác minh hai tuyến ML cùng SHA với snapshot, trả 7 mốc dự báo và 56 mốc test. Bản preview đã hiển thị biểu đồ, so sánh mô hình và một ngày thiếu dự báo trên Edge. Ảnh local ở `output/playwright/day2-forecast.png`. Phần tiếp theo là Decision Center và kiểm thử bàn giao.
 
 ## Day 1 · Gate đạt trên máy local
 

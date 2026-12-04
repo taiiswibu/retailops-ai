@@ -47,6 +47,8 @@ Cần Node.js tương thích Vite (đã thử với Node 26.13.1), PostgreSQL đ
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 $env:PGPASSWORD = (Get-Content -LiteralPath .env | Where-Object { $_ -like 'POSTGRES_PASSWORD=*' }).Split('=', 2)[1]
+$env:OPENBLAS_NUM_THREADS = '1'
+.\.venv\Scripts\python.exe -m retailops.train_forecast
 .\.venv\Scripts\python.exe -m uvicorn retailops.api.app:app --host 127.0.0.1 --port 8000
 ```
 

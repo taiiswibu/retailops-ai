@@ -46,6 +46,10 @@ export type Quality = {
   reconciliation: "matched" | "mismatch" | "manifest_unavailable"
 }
 
+export class ApiError extends Error {
+  constructor(readonly status: number, message: string) { super(message) }
+}
+
 export function queryParams(filters: Record<string, string | number>) {
   return new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== "")
     .map(([name, value]) => [name, String(value)]))
@@ -54,8 +58,8 @@ export function queryParams(filters: Record<string, string | number>) {
 export async function request<T>(path: string, signal: AbortSignal, params = new URLSearchParams()): Promise<T> {
   const response = await fetch(`/api/v1/${path}?${params.toString()}`, { signal })
   if (!response.ok) {
-    if (response.status === 422) throw new Error("Bộ lọc chưa hợp lệ. Kiểm tra mốc ngày và mã đã nhập.")
-    throw new Error("Chưa tải được dữ liệu. Kiểm tra kết nối với API rồi thử lại.")
+    if (response.status === 422) throw new ApiError(422, "Bộ lọc chưa hợp lệ. Kiểm tra mốc ngày và mã đã nhập.")
+    throw new ApiError(response.status, "Chưa tải được dữ liệu. Kiểm tra kết nối với API rồi thử lại.")
   }
   return response.json() as Promise<T>
 }
