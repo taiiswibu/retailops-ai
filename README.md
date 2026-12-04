@@ -1,4 +1,4 @@
-# RetailOps AI | Phase 1 — Data foundation
+# RetailOps AI · Phân tích bán lẻ lịch sử
 
 Source: Chen, D. (2012). Online Retail II [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5CG6D (CC BY 4.0).
 
@@ -39,3 +39,23 @@ Remove-Item Env:PGPASSWORD, Env:RETAILOPS_TEST_POSTGRES
 PostgreSQL mở tại `127.0.0.1:55432` theo mặc định và lưu dữ liệu trong volume Compose. Lần nhập thứ hai phải báo 0 dòng mới. `--check` truy vấn snapshot đang hoạt động. Truy vấn nghiệp vụ qua `historical.active_transaction_lines`; dùng `historical.active_rejected_rows` để đối soát dòng lỗi. Test tích hợp mặc định được bỏ qua và khi bật sẽ tạo cơ sở dữ liệu tạm riêng.
 
 Nếu dùng workbook ở đường dẫn khác, truyền cùng đường dẫn cho `retailops.profile --workbook`. Xem [báo cáo chất lượng Day 1](docs/DAY1_DATA_QUALITY.md) để biết KPI được dùng, cách diễn giải và số đo trên dữ liệu lịch sử.
+
+## Day 2 trên Windows
+
+Cần Node.js tương thích Vite (đã thử với Node 26.13.1), PostgreSQL đang chạy và snapshot Day 1 đã nhập. Ở cửa sổ PowerShell thứ nhất, từ thư mục dự án:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+$env:PGPASSWORD = (Get-Content -LiteralPath .env | Where-Object { $_ -like 'POSTGRES_PASSWORD=*' }).Split('=', 2)[1]
+.\.venv\Scripts\python.exe -m uvicorn retailops.api.app:app --host 127.0.0.1 --port 8000
+```
+
+Ở cửa sổ thứ hai:
+
+```powershell
+Set-Location frontend
+npm ci
+npm run dev
+```
+
+Mở dashboard tại `http://127.0.0.1:5173` và Swagger tại `http://127.0.0.1:8000/docs`. Chạy `npm run build` để kiểm tra TypeScript và tạo bản build. Từ thư mục dự án, dùng `.\.venv\Scripts\python.exe -m retailops.verify_analytics` khi API đang chạy và biến PostgreSQL đã được đặt để đối chứng KPI. [Hợp đồng API](docs/API.md).

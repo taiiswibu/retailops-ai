@@ -4,7 +4,9 @@
 
 - Sales so sánh kỳ và chọn mã cần điều tra. Admin kiểm tra snapshot và độ phủ. Các persona vẫn là giả định. Day 2 tái sử dụng psycopg và view Day 1 với transaction chỉ đọc, chưa cần ORM, migration hoặc index mới.
 - `python -m retailops.verify_analytics` đối chiếu 5 KPI ở 2 lát cắt dữ liệu thật, gồm toàn bộ snapshot và UK tháng 11/2011. 11 tuyến và OpenAPI trả HTTP 200. Đo một lượt local, KPI mặc định 190 ms, so sánh 236 ms, chất lượng 662 ms.
-- `python -m pytest -q` với PostgreSQL bật có 7 test đạt. Backend nằm trong `retailops/api/`, kiểm chứng SQL trong `retailops/verify_analytics.py`, API contract trong [docs/API.md](API.md). Dashboard, forecast và Decision Center tiếp tục ở các phần sau của Day 2.
+- `python -m pytest -q` với PostgreSQL bật có 7 test đạt. Backend nằm trong `retailops/api/`, kiểm chứng SQL trong `retailops/verify_analytics.py`, API contract trong [docs/API.md](API.md).
+- Dashboard React trong `frontend/` đã build thành công bằng `npm run build`. Playwright Edge trên preview xác minh dữ liệu thật, lọc UK tháng 12/2011, nhãn kỳ thiếu và mở từ danh sách hủy đến xu hướng mã 23843. Bộ lọc thị trường không tồn tại cho trạng thái trống, giả lập HTTP 503 cho trạng thái lỗi. Khung 390 px trên trang chất lượng không tràn ngang. Ảnh desktop local ở `output/playwright/day2-dashboard.png`.
+- Phần tiếp theo của Day 2 là thử nghiệm dự báo lịch sử và Decision Center.
 
 ## Day 1 · Gate đạt trên máy local
 
