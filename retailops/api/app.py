@@ -13,9 +13,10 @@ from retailops.api.schemas import (
     Comparison, CustomerSegments, CustomerSummary, DataQuality, Filters, Insight, Kpis, Page, PageFilters,
     RankedItem, Report, Snapshot, TrendFilters, TrendPoint,
 )
+from retailops.automation.api import router as automation_router
 from retailops.forecast_contract import ForecastEvaluation, ForecastResult, read_artifact
 
-app = FastAPI(title="RetailOps AI", version="0.2.0", description="Read-only historical retail analytics in GBP.")
+app = FastAPI(title="RetailOps AI", version="0.3.0", description="Historical retail analytics and report approval.")
 api = APIRouter(prefix="/api/v1")
 DB = Annotated[psycopg.Connection, Depends(database)]
 logger = logging.getLogger(__name__)
@@ -124,3 +125,4 @@ def decision_center(connection: DB, filters: Annotated[Filters, Query()]) -> Rep
 
 
 app.include_router(api)
+app.include_router(automation_router)
