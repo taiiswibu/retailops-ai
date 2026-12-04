@@ -22,3 +22,19 @@ Khi FastAPI đang chạy, dùng `python -m retailops.verify_analytics` để ki�
 Các tuyến ML có phạm vi toàn snapshot và không dùng bộ lọc bán hàng. `/ml/forecast` luôn có 7 mốc ngày, các giá trị thiếu trả null. `/ml/metrics` trả cùng nguồn và giờ huấn luyện, split, MAE/RMSE/WAPE, sai số từng tuần và horizon. [Quy trình và kết quả kiểm định](DAY2_FORECAST.md).
 
 `/decisions` trả bằng chứng có `label`, `value` và `unit` (`GBP`, `count`, `ratio`, `score`). Giá trị chưa đủ cơ sở trả null. `drilldown` định danh trang và bộ lọc có kiểu dữ liệu, dùng lại được ở các luồng báo cáo. [Quy tắc và giới hạn nghiệp vụ](DAY2_BUSINESS_INTELLIGENCE.md#decision-center).
+
+## Day 3 · Automation
+
+Các tuyến dưới đây thêm tiền tố /api/v1/automation. Header Authorization dùng Bearer token cục bộ. Admin và Manager có quyền đọc, chạy agent, sửa, trình, duyệt, từ chối và xếp hàng gửi. Service account chỉ gọi POST /workflows/{workflow}. Dùng khóa riêng cho từng vai trò. Khóa chỉ nhập vào giao diện theo phiên hoặc cấu hình credential n8n.
+
+| Tuyến | Nội dung |
+|---|---|
+| GET /agents, GET /runs | Agent và 100 lượt gần nhất, gồm thời điểm, trạng thái và attempt nếu có. |
+| POST /agents/{agent}/runs | Nhận intent bắt buộc, filters theo hợp đồng Day 2 và use_llm tùy chọn mặc định false. Cùng agent và intent trả lại cùng lượt, còn tham số khác trả 409. |
+| GET /reports, GET /reports/{id} | Báo cáo, bằng chứng, các phiên bản, quyết định duyệt, audit và kết quả gửi. |
+| PATCH /reports/{id} | Nhận version hiện hành và note tối đa 650 ký tự. ordered_findings tùy chọn phải là hoán vị của đúng tập ID đang có. Tạo bản nháp mới. |
+| POST /reports/{id}/{action} | submit, approve, reject, send đều yêu cầu version. reject yêu cầu reason. send chỉ xếp hàng đã duyệt. |
+| GET /workflows, GET /metrics | Lịch sử workflow và tổng hợp AI Ops. |
+| POST /workflows/{workflow} | Nhận execution_id, slot YYYY-MM-DD nếu chạy lịch và use_llm tùy chọn. WF08 lấy tối đa một mục đã xếp hàng. |
+
+401 là thiếu hoặc sai thông tin xác thực. 403 là vai trò thiếu quyền. 409 là xung đột phiên bản, trạng thái hoặc idempotency. 422 là dữ liệu không hợp lệ. 503 là dependency local chưa sẵn sàng. Delivery có thể là failed hoặc unknown. UI hiển thị lịch sử và message ID; backend giữ nguyên bản duyệt cũ trong audit sau khi có phiên bản mới.

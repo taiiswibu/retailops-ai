@@ -1,11 +1,12 @@
 import {
-  Activity, BarChart3, Boxes, ChartNoAxesCombined, ClipboardCheck, Globe2, LayoutGrid, ListChecks,
+  Activity, BarChart3, Bot, Boxes, ChartNoAxesCombined, ClipboardCheck, Globe2, LayoutGrid, ListChecks,
   SlidersHorizontal, Telescope, UsersRound,
 } from "lucide-react"
 import { useEffect, useState, type FormEvent } from "react"
 import { blankFilters } from "./api"
 import { shiftDate } from "./format"
 import { ForecastPage } from "./ForecastPage"
+import { AutomationPage } from "./AutomationPage"
 import { DecisionsPage } from "./DecisionsPage"
 import { CustomersPage, QualityPage, RankingPage, SalesPage } from "./pages"
 import { href, readRoute, type PageName, type Route } from "./routing"
@@ -25,6 +26,8 @@ const pages = {
     intro: "Đánh giá dự báo giá trị sale trong 7 ngày từ một mốc lịch sử." },
   decisions: { title: "Trung tâm quyết định", label: "Quyết định", icon: ListChecks,
     intro: "Xem việc cần kiểm tra, số liệu đi kèm và người phụ trách." },
+  automation: { title: "Tự động hóa báo cáo", label: "Automation", icon: Bot,
+    intro: "Tạo, kiểm tra và duyệt báo cáo từ dữ liệu vận hành và snapshot lịch sử." },
   quality: { title: "Chất lượng dữ liệu", label: "Chất lượng dữ liệu", icon: ClipboardCheck,
     intro: "Kiểm tra snapshot và phạm vi sử dụng số liệu trong báo cáo." },
 }
@@ -80,6 +83,7 @@ function Content({ route }: { route: Route }) {
 
 export function App() {
   const [route, setRoute] = useState(readRoute)
+  const [token, setToken] = useState("")
   useEffect(() => {
     const onHashChange = () => { setRoute(readRoute()); window.scrollTo(0, 0) }
     window.addEventListener("hashchange", onHashChange)
@@ -116,7 +120,7 @@ export function App() {
         </header>
         {route.page !== "quality" && route.page !== "forecast" &&
           <FilterBar key={route.page + JSON.stringify(route.filters)} route={route} />}
-        <Content key={key} route={route} />
+        {route.page === "automation" ? <AutomationPage key={key} token={token} setToken={setToken} filters={route.filters} /> : <Content key={key} route={route} />}
       </main>
     </div>
   </div>
