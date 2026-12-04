@@ -84,6 +84,12 @@ def test_approval_workflow(database, tmp_path, monkeypatch):
             assert sent["deliveries"] == [{"version": 2, "mode": "mock", "status": "sent",
                                             "message_id": "mock-1", "error_code": None}]
             assert len(sent["versions"]) == len(sent["decisions"]) == 2
+            empty = await request("POST", "agents/sales/runs",
+                                  {"intent": "missing-data", "filters": {**filters, "country": "France"}})
+            empty_report = (await request("GET", "reports/" + empty["report_id"]))["content"]
+            assert empty_report["comparison"]["current"]["lines"] == 0
+            assert empty_report["comparison"]["current"]["aov_gbp"] is None
+            assert empty_report["comparison"]["comparable"] is False
             assert [row["action"] for row in sent["audit"]][-3:] == ["queued", "sending", "sent"]
 
             workflow = await request("POST", "workflows/WF05", {"execution_id": "daily-a", "slot": "2026-12-04"},
@@ -104,9 +110,30 @@ def test_approval_workflow(database, tmp_path, monkeypatch):
             assert len(deliveries) == 2
             assert (await request("GET", pending))["state"] == "unknown"
             await request("PATCH", pending, {**two, "note": "test"}, code=409)
+            redirected = await request("POST", "agents/sales/runs", {"intent": "changed-target"})
+            redirected_path = "reports/" + redirected["report_id"]
+            await request("POST", redirected_path + "/submit", one)
+            await request("POST", redirected_path + "/approve", one)
+            await request("POST", redirected_path + "/send", one)
+            monkeypatch.setenv("RETAILOPS_DELIVERY", "telegram")
+            monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "fixture-token")
+            monkeypatch.setenv("TELEGRAM_CHAT_ID", "123")
+            assert (await worker("changed-target"))["status"] == "failed"
+            assert (await request("GET", redirected_path))["deliveries"][0]["error_code"] == "approval_target_changed"
+            assert len(deliveries) == 2
+            monkeypatch.setenv("RETAILOPS_DELIVERY", "mock")
+
             for workflow_id in ("WF04", "WF06", "WF07"):
                 result = await request("POST", f"workflows/{workflow_id}",
                                        {"execution_id": "fixture"}, actor="service")
                 assert result["status"] == "succeeded", result
+
+
+
+            check = await request("POST", "workflows/WF10", {"execution_id": "check:fixture"}, actor="service")
+            assert check["status"] == "succeeded" and check["error_code"] == "manual_check"
+            incident = await request("POST", "workflows/WF10",
+                                     {"execution_id": "error:fixture", "trigger_error": True}, actor="service")
+            assert incident["status"] == "failed" and incident["error_code"] == "n8n_execution_failed"
 
     asyncio.run(verify())

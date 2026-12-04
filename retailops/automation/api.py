@@ -77,6 +77,7 @@ class WorkflowRequest(BaseModel):
     execution_id: str = Field(min_length=1, max_length=96, pattern=r"^[a-zA-Z0-9:_-]+$")
     slot: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     use_llm: bool = False
+    trigger_error: bool = False
 
 
 def run_agent(connection, agent, request, actor):
@@ -321,8 +322,10 @@ def workflow_run(workflow: Literal["WF04", "WF05", "WF06", "WF07", "WF08", "WF10
                 quality = services.quality(reader, services.active_snapshot(reader))
             if quality["reconciliation"] != "matched":
                 status, error = "failed", "quality_" + quality["reconciliation"]
-        else:
+        elif request.trigger_error:
             status, error = "failed", "n8n_execution_failed"
+        else:
+            error = "manual_check"
     except Exception as exc:
         status, error = "failed", type(exc).__name__
     return connection.execute(

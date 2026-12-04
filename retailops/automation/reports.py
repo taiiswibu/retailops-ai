@@ -1,9 +1,7 @@
 """Build evidence with the same historical rules as the BI portal."""
 
-from fastapi.encoders import jsonable_encoder
-
 from retailops.api import decisions, services
-from retailops.api.schemas import Comparison, Filters, Insight, PageFilters, RankedItem
+from retailops.api.schemas import Comparison, DataQuality, Filters, Insight, PageFilters, RankedItem
 
 
 def sales_report(connection, filters: Filters):
@@ -48,6 +46,7 @@ def operations_report(connection, agent, reader=None):
             SELECT
               (SELECT count(*) FROM automation.reports WHERE state = 'pending') AS pending,
               (SELECT count(*) FROM automation.workflow_runs WHERE status = 'failed') AS workflows_failed,
+              (SELECT count(*) FROM automation.agent_runs WHERE status = 'failed') AS jobs_failed,
               (SELECT count(*) FROM automation.delivery_outbox WHERE status = 'unknown') AS deliveries_unknown
             """
         ).fetchone()
@@ -55,11 +54,12 @@ def operations_report(connection, agent, reader=None):
             "title": "Báo cáo vận hành",
             "source": "local",
             "snapshot": snapshot.model_dump(mode="json"),
-            "quality": jsonable_encoder(quality),
+            "database": "reachable",
+            "quality": DataQuality.model_validate(quality).model_dump(mode="json"),
             "metrics": counters,
             "action": "Kiểm tra lượt lỗi và xác minh gửi chưa rõ kết quả trước khi gửi tiếp.",
             "owner": "Operations Manager",
-            "priority": "high" if counters["deliveries_unknown"] else "normal",
+            "priority": "high" if counters["deliveries_unknown"] or quality["reconciliation"] == "mismatch" else "normal",
             "limitations": ["Chỉ tổng hợp log của hệ thống local và snapshot đang hoạt động."],
         }
     counters = connection.execute(

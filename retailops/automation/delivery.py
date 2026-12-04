@@ -87,7 +87,20 @@ def deliver(connection, report_id, actor):
         row = lock_report(connection, report_id)
         if row["state"] != "queued":
             raise HTTPException(409, "Báo cáo không còn trong hàng đợi")
-        message = check_approval(connection, row, target)
+        try:
+            message = check_approval(connection, row, target)
+        except HTTPException:
+            connection.execute(
+                """
+                UPDATE automation.delivery_outbox
+                SET status = 'failed', error_code = 'approval_target_changed', finished_at = clock_timestamp()
+                WHERE report_id = %s AND version = %s AND status = 'queued'
+                """,
+                (report_id, row["version"]),
+            )
+            connection.execute("UPDATE automation.reports SET state = 'failed' WHERE id = %s", (report_id,))
+            audit(connection, report_id, row["version"], actor, "failed")
+            return "failed"
         claimed = connection.execute(
             """
             UPDATE automation.delivery_outbox SET status = 'sending', claimed_at = clock_timestamp()
