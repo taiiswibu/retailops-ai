@@ -66,6 +66,6 @@ Luồng demo: mở Tổng quan, chọn tháng 12/2011 để xem nhãn kỳ thi�
 
 ## Day 3 trên Windows
 
-Automation mở rộng dashboard Day 2 bằng các báo cáo Sales, Admin, AI Ops và luồng duyệt theo phiên bản. n8n dùng chung PostgreSQL hiện có qua FastAPI, còn UI và n8n chạy trên các cổng loopback. Mặc định báo cáo dùng template local và gửi mock.
+Automation mở rộng dashboard Day 2 bằng các báo cáo Sales, Admin, AI Ops và luồng duyệt theo phiên bản. n8n dùng chung PostgreSQL hiện có qua FastAPI, còn UI và n8n chạy trên các cổng loopback. Mặc định báo cáo dùng template local và gửi mock. Mở **RetailOps AI — Master Automation** trong n8n để tạo ba bản nháp, rồi duyệt và gửi từ tab Automation của web.
 
 [Thiết lập, chạy thử, kiểm thử và đo giá trị](docs/DAY3_AUTOMATION.md) · [Hợp đồng API](docs/API.md) · [Ảnh luồng duyệt thật trên Edge](docs/day3-approval.png)

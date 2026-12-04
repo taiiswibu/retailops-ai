@@ -27,14 +27,14 @@ npm run dev
 
 3. Mở http://127.0.0.1:5173/#/automation và nhập mã Manager. Lượt chạy thủ công tạo bản nháp. Xem KPI và bằng chứng, ghi chú hoặc giữ nguyên, trình duyệt, duyệt phiên bản và đưa vào hàng đợi. Bản chỉnh sửa tạo phiên bản mới và phải duyệt lại. Ghi chú quản lý là phần riêng do người duyệt chịu trách nhiệm.
 4. Mở http://127.0.0.1:5678/ để tạo tài khoản chủ n8n local. Import sáu JSON từ workflows/ qua giao diện hoặc dùng lệnh CLI dưới đây để giữ workflow ID. Trong n8n, tạo credential Header Auth tên RetailOps service, header Authorization, value là Bearer kèm mã service. Chọn credential đó trong node Gọi RetailOps của từng workflow. Các workflow dùng URL nội bộ http://automation-api:8000. Nếu import qua giao diện tạo ID khác, chọn WF10 trong Settings của WF04–WF08.
-5. Chạy WF08 bằng Manual Trigger để xử lý một mục trong hàng đợi. Quay lại Automation và làm mới. Gửi thành công ở chế độ mock có ID bắt đầu bằng mock-. WF05/06/07 tạo bản nháp lịch sử/ops. WF04 kiểm tra manifest. WF10 ghi nhận lỗi n8n, có nhánh Manual Trigger để thử đường ghi log.
+5. Import và publish [Master Workflow](#retailops-ai--master-automation). Sau khi duyệt, bấm nút gửi trên web để kích hoạt webhook. Gửi thành công ở chế độ mock có ID bắt đầu bằng mock-. Chỉ dùng WF04–WF08 thủ công nếu cần quay về luồng cũ. WF10 ghi nhận lỗi n8n.
 
 ```powershell
 docker compose -f compose.yaml -f compose.automation.yaml exec -T n8n n8n import:workflow --separate --input=/workflows
 docker compose -f compose.yaml -f compose.automation.yaml exec -T -e N8N_RUNNERS_BROKER_PORT=5689 n8n n8n execute --id=RetailOpsDay3WF05
 ```
 
-Workflow xuất bản ở trạng thái inactive. Ba node lịch bị tắt, giờ đề xuất 08:00, 08:15, 17:00 theo Asia/Ho_Chi_Minh. Sau khi được đồng ý, bỏ tắt Schedule Trigger và publish đúng workflow trong n8n. Giữ một lịch thực thi cho từng agent. Manual Trigger dedupe theo execution ID và lịch theo ngày chạy. Ngày chạy lịch dùng cho định danh lịch. Phạm vi báo cáo Sales vẫn là dữ liệu lịch sử theo snapshot và kỳ ghi trong báo cáo.
+Các workflow WF04–WF08 cũ giữ trạng thái inactive. Master được publish để nhận webhook. Ba node lịch bị tắt, giờ đề xuất 08:00, 08:15, 17:00 theo Asia/Ho_Chi_Minh. Sau khi được đồng ý, bỏ tắt Schedule Trigger và publish đúng workflow trong n8n. Giữ một lịch thực thi cho từng agent. Manual Trigger dedupe theo execution ID và lịch theo ngày chạy. Ngày chạy lịch dùng cho định danh lịch. Phạm vi báo cáo Sales vẫn là dữ liệu lịch sử theo snapshot và kỳ ghi trong báo cáo.
 
 ## Duyệt, gửi và khôi phục
 
@@ -42,7 +42,7 @@ FastAPI dùng role token tách biệt cho Admin, Manager và service. API khóa 
 
 Khi Telegram trả lời từ chối rõ ràng, lưu failed. Khi mất kết nối, quá timeout hoặc phản hồi không xác định, lưu unknown. Lượt sending quá hai phút được đánh dấu unknown ở lần đọc danh sách hoặc chạy WF08 tiếp theo. Người vận hành kiểm tra lịch sử chat và trạng thái audit để xác minh. Hệ thống không tự gửi lại. Không đổi chế độ, bot hoặc chat giữa duyệt và gửi. Nếu đổi cấu hình, tạo và duyệt phiên bản mới.
 
-Để cấu hình gửi thật, dùng bot riêng và nhấn Start tại chat thử. Nạp TELEGRAM_BOT_TOKEN vào biến môi trường của lệnh local rồi chạy python -m retailops.automation.telegram_chat để lấy ID từ tin nhắn /start. Lưu ID vào TELEGRAM_CHAT_ID và đặt RETAILOPS_DELIVERY=telegram. Khởi động lại automation-api với Compose, tạo một báo cáo thử, duyệt và chạy WF08 một lần. Script chỉ gọi getUpdates nên cần bot không dùng webhook cho thao tác này. [Telegram Bot API](https://core.telegram.org/bots/api#getupdates).
+Để cấu hình gửi thật, dùng bot riêng và nhấn Start tại chat thử. Nạp TELEGRAM_BOT_TOKEN vào biến môi trường của lệnh local rồi chạy python -m retailops.automation.telegram_chat để lấy ID từ tin nhắn /start. Lưu ID vào TELEGRAM_CHAT_ID và đặt RETAILOPS_DELIVERY=telegram. Khởi động lại automation-api với Compose, tạo một báo cáo thử, duyệt và bấm nút gửi một lần để kích hoạt Master. Script chỉ gọi getUpdates nên cần bot không dùng webhook cho thao tác này. [Telegram Bot API](https://core.telegram.org/bots/api#getupdates).
 
 ## Provider và dữ liệu gửi ra ngoài
 
@@ -72,3 +72,24 @@ Quản lý Sales cần biết kiểm tra biến động nào trước. SQL giữ
 - python -m retailops.load --check đối soát 1.067.001 dòng hợp lệ và 370 dòng bị loại. python -m retailops.verify_analytics khớp 5 KPI ở hai lát cắt độc lập, cùng RFM và mã đứng đầu theo giá trị hủy. npm run check, npm run build và python -m pip check hoàn tất.
 - Playwright Edge kiểm tra tạo báo cáo, ghi chú thành phiên bản 2, duyệt, xếp hàng, chạy WF08 và làm mới để thấy message ID mock. Khung 390 px không tràn ngang. [Ảnh luồng duyệt](day3-approval.png).
 - Catalog Gemini và Groq trả dữ liệu cho các khóa cấu hình. Model Gemini 2.5 Flash và Groq GPT-OSS 20B xuất hiện trong catalog, còn trạng thái billing/quota miễn phí của các dự án chưa xác minh. Lượt sinh nội dung live và chi phí live còn mở. Telegram có bot token và cần một chat ID riêng được người dùng cấu hình để kiểm thử gửi thật.
+
+## RetailOps AI — Master Automation
+
+Canvas chính chứa luồng tạo báo cáo và luồng gửi sau khi duyệt. Mở workflow **RetailOps AI — Master Automation** trong n8n để xem hai điểm vào và tám vùng ghi chú. Sales Manager dùng ba bản nháp để quyết định điều tra, giao việc và duyệt nội dung. Đầu vào là snapshot UCI lịch sử đã qua đối soát, KPI và bằng chứng Day 2, cùng metric vận hành local. Baseline là template SQL/Python. Tiêu chí kỹ thuật là số GBP và kỳ khớp nguồn, có phần giải thích khi thiếu dữ liệu, và mỗi phiên bản đã duyệt có tối đa một lần gọi Telegram.
+
+1. **Generate drafts** đọc snapshot và đối soát SHA với manifest. Nếu nguồn lệch hoặc thiếu manifest, ghi audit `bad_quality` và dừng trước khi lưu.
+2. Sales chuẩn bị KPI và ID bằng chứng. Admin và AI Ops gọi các phép tính và quy tắc local. Node Merge nhận đủ ba nhánh. Code node đối soát SHA, kỳ, chênh GBP theo số thập phân và ID trước khi gọi API lưu. Backend tính lại tài liệu Sales và kiểm tra fingerprint của bằng chứng, rồi mới lưu ba bản nháp để quản lý xem. Dữ liệu ở kỳ rỗng vẫn được ghi rõ trong template.
+3. Nếu bật bằng cấu hình, Sales chạy Gemini Chat Model với AI Agent và Structured Output Parser. Nếu có lỗi hoặc output thiếu bằng chứng, workflow chuyển Groq khi được bật, sau đó về template. Mỗi Agent có tối đa hai vòng model và tối đa 256 token đầu ra mỗi vòng. Bộ tool chỉ đọc tổng hợp KPI, sản phẩm, khách, Decision Center và Forecast từ kỳ mặc định của snapshot, với URL cố định. Mỗi tool được đọc tối đa một lần cho mỗi provider trong một execution. Phải có lượt đọc Decision Center mới chấp nhận ID được ưu tiên. FastAPI không gọi provider cũ khi Master lưu bản nháp.
+4. Người dùng duyệt trong Approval Center. Khi bấm **Gửi báo cáo đã duyệt** hoặc **Gửi thử (mock)**, FastAPI tạo outbox rồi gọi webhook có Header Auth với UUID và version. Hai lần chạy n8n được tách theo trigger trên cùng canvas, nên giới hạn 95 giây không tính thời gian quản lý xem bản nháp. Webhook dùng một execution giao hàng riêng. FastAPI khóa đúng phiên bản, kiểm tra nội dung đã duyệt và đích gửi trước khi gọi bot. WF10 nhận lỗi n8n.
+5. Nếu webhook tạm thời chưa nhận, báo cáo vẫn ở hàng đợi. Nút **Chuyển lại tới n8n** phát lại tín hiệu của phiên bản đang chờ. Khi trạng thái đã là `unknown`, người vận hành kiểm tra chat và audit.
+
+### Import và vận hành
+
+- Khởi động Compose và React theo cách hiện tại. Trong n8n, import riêng `workflows/MASTER.json`. Dùng credential Header Auth `RetailOps service` và hai credential tùy chọn `RetailOps Gemini`, `RetailOps Groq` đã tạo local. File export chỉ chứa ID và tên để ánh xạ credential.
+- Publish Master để bật webhook giao hàng. Bấm **Generate drafts** để chạy thủ công. Các workflow WF04–WF08 cũ là bản lưu và giữ inactive sau khi kiểm tra Master. Giữ WF10 cho Error Trigger. Các phiên bản, lịch sử workflow và dữ liệu PostgreSQL được giữ tại chỗ.
+- Compose đặt `RETAILOPS_N8N_LLM=off` mặc định. Khi đã xác nhận model, gói và quota miễn phí của tài khoản, đặt `gemini`, `groq` hoặc `gemini,groq` rồi chạy lại API. Master luôn ưu tiên Gemini nếu cả hai được bật. Khi không có điều kiện gọi model, vẫn tạo đủ bản nháp local. Cơ chế HTTP/cửa hàng API hiện tại tiếp tục phục vụ các lượt chạy agent riêng lẻ trên web.
+- `RETAILOPS_DELIVERY=mock` trả ID `mock-…`. Chọn `telegram` để gửi thật tới chat được cấu hình. Nếu thay đổi chế độ hoặc đích sau khi duyệt, dùng một phiên bản duyệt mới.
+
+### Bằng chứng vận hành
+
+Trên n8n 2.50.7, Master tạo đủ ba bản nháp bằng dữ liệu UCI thật. Một lượt kiểm thử n8n cô lập dùng phản hồi Gemini giả lập để chạy AI Agent, gọi công cụ Decision Center trên FastAPI thật, đi qua Structured Output Parser và đến Verify period, GBP and evidence. Kiểm thử này không dùng quota Gemini/Groq. Lượt gửi mock qua giao diện nhận message ID mô phỏng. Khi phát lại webhook của cùng phiên bản, audit vẫn chỉ có một lần gửi. Sau khi được xác nhận gửi thật, một báo cáo Sales thử đã duyệt được bot Telegram chấp nhận ở chat riêng đã cấu hình. Không lưu địa chỉ chat hoặc nội dung tin nhắn trong Git.

@@ -38,3 +38,9 @@ Các tuyến dưới đây thêm tiền tố /api/v1/automation. Header Authoriz
 | POST /workflows/{workflow} | Nhận execution_id, slot YYYY-MM-DD nếu chạy lịch và use_llm tùy chọn. WF08 lấy tối đa một mục đã xếp hàng. |
 
 401 là thiếu hoặc sai thông tin xác thực. 403 là vai trò thiếu quyền. 409 là xung đột phiên bản, trạng thái hoặc idempotency. 422 là dữ liệu không hợp lệ. 503 là dependency local chưa sẵn sàng. Delivery có thể là failed hoặc unknown. UI hiển thị lịch sử và message ID; backend giữ nguyên bản duyệt cũ trong audit sau khi có phiên bản mới.
+
+### Các tuyến điều phối Master
+
+Các tuyến sau dùng tiền tố `/api/v1/automation/master`. Service account gọi `GET /context`, `GET /analysis/{agent}`, `GET /tools/{tool}`, `POST /reports/{agent}`, `POST /audit` và `POST /delivery`. Bộ tool chỉ hỗ trợ `kpi`, `products`, `customers`, `decisions`, `forecast` theo snapshot và kỳ lịch sử mặc định. Tạo báo cáo nhận execution ID của n8n, snapshot, dấu vân tay Sales và các ID bằng chứng tùy chọn. API tính lại số trước khi ghi.
+
+Khi quản lý gọi `POST /reports/{id}/send` trên API Automation, kết quả `dispatch` là `accepted`, `unavailable` hoặc `manual`. `accepted` chỉ xác nhận n8n đã nhận tín hiệu. Trạng thái thực tế nằm ở outbox và lịch sử báo cáo. `POST /master/reports/{id}/dispatch` gửi lại tín hiệu nếu đúng phiên bản còn chờ. `GET /master/settings` trả chế độ gửi cho Manager và Admin, không chứa credential. Webhook chuyển UUID và version chính xác cho FastAPI, kể cả khi n8n nhận lại cùng tín hiệu.

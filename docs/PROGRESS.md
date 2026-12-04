@@ -1,5 +1,13 @@
 # Progress / handoff — 2026-12-04
 
+## Day 3 · Master Workflow và màn hình báo cáo
+
+- Quyết định nghiệp vụ: Sales Manager chọn việc điều tra và kiểm tra trước khi gửi. Admin/AI Ops dùng kết quả local để ưu tiên vấn đề. Baseline là SQL/Python và template. Tiêu chí là kỳ/SHA/GBP khớp nguồn và đúng một lượt gửi cho mỗi phiên bản. [Canvas, hợp đồng và cách chạy](DAY3_AUTOMATION.md#retailops-ai--master-automation).
+- Sửa lỗi trang trắng báo cáo Admin do React render bản đồ lý do loại dòng như văn bản. Edge xác minh hiển thị 370 dòng bị loại, mở Sales, trình duyệt, duyệt và thấy trạng thái gửi mock tự động. Gọi lại webhook không tạo thêm audit gửi thành công.
+- n8n 2.50.7 chạy Master từ dữ liệu UCI qua gate chất lượng, nhánh template, merge, đối soát, lưu ba bản nháp và audit. Export sáu workflow trước khi chuyển đổi. Master là workflow duy nhất được publish và chỉ có trigger tay cùng webhook. WF10 xử lý lỗi n8n.
+- Telegram: chế độ local đã chuyển sang gửi thật theo yêu cầu. Một báo cáo Sales thử đã được duyệt và trả message ID thật. Ảnh canvas và executions chụp từ n8n đang chạy, lưu local. n8n cô lập dùng Gemini giả lập để xác nhận AI Agent gọi công cụ Decision Center trên FastAPI và trả ID qua Structured Output Parser. Chưa gọi Gemini hoặc Groq thật vì quota theo tài khoản chưa xác minh.
+- Hồi quy: pytest với PostgreSQL thật có 14 test đạt, gồm phiên bản cũ, concurrent delivery, ID Agent sai và snapshot/digest thay đổi. TypeScript và Vite build đạt. Đối soát lại 1.067.001 dòng hợp lệ. Đầu việc còn lại là đo thời gian duyệt/nghiệp vụ với người dùng và xác nhận quota trước khi bật LLM live.
+
 ## Day 3 · Báo cáo có duyệt chạy local
 
 - Sales Manager dùng báo cáo lịch sử để chọn biến động cần điều tra. Người duyệt dùng bằng chứng và lịch sử đúng phiên bản trước khi cho gửi. Admin và AI Ops dùng log thật để chọn lỗi cần ưu tiên. Personas là giả định. [Decision card và quy trình đo](DAY3_AUTOMATION.md).
