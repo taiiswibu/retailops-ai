@@ -1,0 +1,39 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dataset
+data/raw/
+data/processed/
+*.xlsx
+*.csv
+*.zip
+
+# Database
+*.db
+*.sqlite3
+
+# Frontend
+node_modules/
+dist/
+
+# Logs
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# Testing
+playwright-report/
+test-results/
