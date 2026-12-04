@@ -1,0 +1,92 @@
+{
+  "id": "RetailOpsDay3WF04",
+  "name": "WF04 · Kiểm tra chất lượng",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "WF04-trigger",
+      "name": "Chạy tay",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://automation-api:8000/api/v1/automation/workflows/WF04",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"execution_id\": \"{{ String($execution.id) }}\" }",
+        "options": {
+          "timeout": 40000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "RetailOpsHeader01",
+          "name": "RetailOps service"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1500,
+      "id": "WF04-http",
+      "name": "Gọi RetailOps",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = $input.first().json;\nif (result.status === 'failed' || result.status === 'unknown') throw new Error(result.error_code || result.status);\nreturn $input.all();"
+      },
+      "id": "WF04-result",
+      "name": "Kiểm tra kết quả",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        550,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Chạy tay": {
+      "main": [
+        [
+          {
+            "node": "Gọi RetailOps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gọi RetailOps": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Kiểm tra kết quả",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "executionTimeout": 95,
+    "errorWorkflow": "RetailOpsDay3WF10"
+  }
+}

@@ -1,6 +1,6 @@
 import { blankFilters, queryParams, type Filters, type Grain } from "./api"
 
-export const pageNames = ["overview", "sales", "products", "customers", "markets", "forecast", "decisions", "quality"] as const
+export const pageNames = ["overview", "sales", "products", "customers", "markets", "forecast", "decisions", "quality", "automation"] as const
 export type PageName = typeof pageNames[number]
 export type Route = { page: PageName; filters: Filters; grain: Grain; offset: number; rank: "sales" | "cancellations" }
 

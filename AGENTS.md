@@ -23,3 +23,9 @@ Read docs/BUSINESS_REQUIREMENTS.md for the relevant feature. Before coding, iden
 
 ## Context economy
 Use targeted search and line ranges; never paste a million-row CSV, entire logs, dependencies, or entire notebook outputs into context. Use aggregate counts, samples, tail logs and failing test excerpts. Prefer existing scripts and deterministic commands. New chat per milestone; read PROGRESS and only necessary plan sections. Avoid unnecessary subagents and repeated full scans.
+
+## Quy trình Git theo milestone
+
+- Đối chiếu main local với origin/main. Tất cả thay đổi milestone đi qua nhánh feature và Pull Request. Nếu thư mục đang có thay đổi của người dùng, giữ nguyên và làm trong worktree riêng từ điểm xuất phát sạch.
+- Dùng GitHub Issues hoặc checklist để theo dõi phạm vi và liên kết PR. Mỗi phần có kiểm thử và commit nhỏ bằng tiếng Việt có dấu. Push nhánh feature sau khi kiểm thử.
+- Trước PR, review diff, chạy hồi quy và kiểm tra secrets cùng file ignore. PR ghi cách chạy, bằng chứng, ảnh giao diện phù hợp và giới hạn. Chờ người dùng review và đồng ý trước khi merge main.
