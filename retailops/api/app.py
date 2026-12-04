@@ -14,6 +14,7 @@ from retailops.api.schemas import (
     RankedItem, Report, Snapshot, TrendFilters, TrendPoint,
 )
 from retailops.automation.api import router as automation_router
+from retailops.automation.master import router as master_router
 from retailops.forecast_contract import ForecastEvaluation, ForecastResult, read_artifact
 
 app = FastAPI(title="RetailOps AI", version="0.3.0", description="Historical retail analytics and report approval.")
@@ -126,3 +127,4 @@ def decision_center(connection: DB, filters: Annotated[Filters, Query()]) -> Rep
 
 app.include_router(api)
 app.include_router(automation_router)
+app.include_router(master_router)

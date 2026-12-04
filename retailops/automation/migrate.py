@@ -4,9 +4,10 @@ from retailops.load import connect
 
 
 def main():
-    migration = Path(__file__).resolve().parents[2] / "sql" / "003_automation.sql"
+    folder = Path(__file__).resolve().parents[2] / "sql"
     with connect() as connection:
-        connection.execute(migration.read_text(encoding="utf-8"))
+        for name in ("003_automation.sql", "004_automation_master.sql"):
+            connection.execute((folder / name).read_text(encoding="utf-8"))
     print("Automation schema applied.")
 
 

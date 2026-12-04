@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react"
-import type { Filters, Period } from "./api"
+import type { Filters, Period, Quality } from "./api"
 import { count, coverageText, money, periodText } from "./format"
 
 type Agent = { name: string; title: string; purpose: string }
@@ -9,7 +9,7 @@ type Document = { title: string; source: string; note?: string; narration?: stri
   snapshot?: { source_sha256: string }; period?: Period;
   comparison?: { current: Record<string, string | number | null>; comparable: boolean; net_delta_gbp: string };
   findings?: Finding[]; ordered_findings?: string[]; metrics?: Record<string, number | null>;
-  quality?: { reconciliation: string; accepted: number; rejected: number }; action?: string; owner?: string;
+  quality?: Pick<Quality, "reconciliation" | "accepted" | "rejected">; action?: string; owner?: string;
   providers?: Attempt[]; priority?: string }
 type Summary = { id: string; title: string; state: string; version: number; created_at: string }
 type Report = Summary & { content: Document; versions: { version: number; author: string; content: Document }[];
@@ -25,7 +25,7 @@ type Tab = typeof tabs[number]
 
 const states: Record<string, string> = {
   draft: "Bản nháp", pending: "Chờ duyệt", approved: "Đã duyệt", rejected: "Đã từ chối",
-  queued: "Đang chờ WF08", sending: "Đang gửi", sent: "Đã gửi", failed: "Thất bại",
+  queued: "Đang chờ workflow gửi", sending: "Đang gửi", sent: "Đã gửi", failed: "Thất bại",
   unknown: "Chưa rõ kết quả", succeeded: "Thành công", running: "Đang chạy",
 }
 const metricLabels: Record<string, string> = {
@@ -74,8 +74,8 @@ function Evidence({ document }: { document: Document }) {
       <p>{item.limitation}</p>
     </details>)}
     {document.metrics && <Metrics values={document.metrics} />}
-    {document.quality && <p>Đối soát {document.quality.reconciliation} · {document.quality.accepted} dòng hợp lệ,
-      {" "}{document.quality.rejected} dòng bị loại.</p>}
+    {document.quality && <p>Đối soát {document.quality.reconciliation} · {count(document.quality.accepted)} dòng hợp lệ,
+      {" "}{count(Object.values(document.quality.rejected).reduce((total, value) => total + value, 0))} dòng bị loại.</p>}
     {document.action && <p>{document.owner} · {document.priority} · {document.action}</p>}
     {!!document.providers?.length && <Attempts attempts={document.providers} />}
     <ul>{document.limitations.map(item => <li key={item}>{item}</li>)}</ul>
@@ -97,7 +97,8 @@ export function AutomationPage({ token, setToken, filters }: {
   const [error, setError] = useState("")
   const [note, setNote] = useState("")
   const [reason, setReason] = useState("")
-  const [llm, setLlm] = useState(false)
+  const [mode, setMode] = useState<string | null>(null)
+  const [dispatchHint, setDispatchHint] = useState("")
 
   async function api<T>(path: string, options?: RequestInit): Promise<T> {
     const response = await fetch(`/api/v1/automation/${path}`, {
@@ -136,31 +137,61 @@ export function AutomationPage({ token, setToken, filters }: {
     void perform(() => load(tab))
   }, [token, tab])
 
+  useEffect(() => {
+    if (!token) { setMode(null); return }
+    let current = true
+    void api<{ mode: string }>("master/settings").then(settings => {
+      if (current) setMode(settings.mode)
+    }).catch(() => { if (current) setMode(null) })
+    return () => { current = false }
+  }, [token])
+
+  const activeDelivery = report && ["queued", "sending"].includes(report.state) ? report.id : null
+  useEffect(() => {
+    if (!token || !activeDelivery) return
+    let current = true
+    let timer: number
+    async function poll() {
+      try {
+        const updated = await api<Report>(`reports/${activeDelivery}`)
+        if (!current) return
+        setReport(previous => previous?.id === updated.id ? updated : previous)
+        setReports(previous => previous.map(item => item.id === updated.id ? updated : item))
+        if (!["queued", "sending"].includes(updated.state)) { setDispatchHint(""); return }
+      } catch { if (!current) return }
+      timer = window.setTimeout(poll, 2000)
+    }
+    timer = window.setTimeout(poll, 1000)
+    return () => { current = false; window.clearTimeout(timer) }
+  }, [token, activeDelivery])
+
   async function open(id: string) {
     const current = await api<Report>(`reports/${id}`)
-    setReport(current); setNote(current.content.note ?? ""); setReason("")
+    setReport(current); setNote(current.content.note ?? ""); setReason(""); setDispatchHint("")
   }
 
   async function generate(agent: string) {
     const result = await api<{ report_id: string }>(`agents/${agent}/runs`, {
       method: "POST", body: JSON.stringify({
         intent: crypto.randomUUID(), filters: Object.fromEntries(Object.entries(filters).filter(([, value]) => value)),
-        use_llm: llm && agent === "sales",
       }),
     })
     await open(result.report_id)
     setTab("Duyệt báo cáo")
   }
 
-  async function change(action: "submit" | "approve" | "reject" | "send" | "edit") {
+  async function change(action: "submit" | "approve" | "reject" | "send" | "edit" | "dispatch") {
     if (!report) return
     const path = `reports/${report.id}`
     const body = { version: report.version, ...(action === "edit" ? { note } : action === "reject" ? { reason } : {}) }
-    await api(action === "edit" ? path : `${path}/${action}`, {
+    const target = action === "dispatch" ? `master/${path}/dispatch` : action === "edit" ? path : `${path}/${action}`
+    const result = await api<{ dispatch?: string }>(target, {
       method: action === "edit" ? "PATCH" : "POST", body: JSON.stringify(body),
     })
     await open(report.id)
     await load(tab)
+    if (result.dispatch === "unavailable") setDispatchHint("Báo cáo đã vào hàng đợi. n8n chưa nhận tín hiệu, bạn có thể chuyển lại.")
+    else if (result.dispatch === "manual") setDispatchHint("Báo cáo đã vào hàng đợi. Cần chạy workflow gửi trong n8n.")
   }
 
   function login(event: FormEvent<HTMLFormElement>) {
@@ -194,9 +225,7 @@ export function AutomationPage({ token, setToken, filters }: {
     {busy && <p role="status">Đang xử lý…</p>}
     {error && <p role="alert" className="filter-error">{error}</p>}
     {tab === "AI Agents" && <section className="panel automation-panel automation-stack">
-      <h2>Chạy agent</h2>
-      <label className="automation-check"><input type="checkbox" checked={llm}
-        onChange={event => setLlm(event.target.checked)} /> Dùng LLM để xếp ưu tiên Sales</label>
+      <h2>Chạy từng báo cáo bằng template local</h2>
       <ul className="automation-list">{agents.map(agent => <li key={agent.name}><div>
         <strong>{agent.title}</strong><p>{agent.purpose}</p></div>
         <button className="button secondary" disabled={busy} onClick={() => void perform(() => generate(agent.name))}>
@@ -215,6 +244,8 @@ export function AutomationPage({ token, setToken, filters }: {
       {showReport && <section className="panel automation-panel automation-stack" aria-label="Chi tiết báo cáo">
         <h2>{report.title}</h2><p>{state(report.state)} · Phiên bản {report.version}</p>
         <Evidence document={report.content} />
+        {mode && <p>Kênh gửi · {mode === "mock" ? "Mô phỏng, Telegram sẽ không có tin nhắn" : "Telegram chat riêng"}</p>}
+        {dispatchHint && <p role="status">{dispatchHint}</p>}
         {canEdit && <label>Ghi chú quản lý<textarea maxLength={650} value={note}
           onChange={event => setNote(event.target.value)} /></label>}
         {tab === "Duyệt báo cáo" && <div className="automation-actions">
@@ -231,11 +262,13 @@ export function AutomationPage({ token, setToken, filters }: {
           </>}
           {report.state === "approved" && <button className="button primary"
             disabled={busy || note !== (report.content.note ?? "")}
-            onClick={() => void perform(() => change("send"))}>Đưa vào hàng đợi gửi</button>}
+            onClick={() => void perform(() => change("send"))}>{mode === "mock" ? "Gửi thử (mock)" : "Gửi báo cáo đã duyệt"}</button>}
+          {report.state === "queued" && <button className="button secondary" disabled={busy}
+            onClick={() => void perform(() => change("dispatch"))}>Chuyển lại tới n8n</button>}
         </div>}
         {report.state === "unknown" && <p>Xác minh lịch sử chat và audit trước khi xử lý tiếp.</p>}
         {report.deliveries.map(row => <p key={row.version}>
-          v{row.version} · {state(row.status)} · {row.mode} · {row.message_id ?? row.error_code ?? "Chờ kết quả"}</p>)}
+          v{row.version} · {state(row.status)} · {row.mode === "mock" ? "Mô phỏng" : "Telegram"} · {row.message_id ?? row.error_code ?? "Chờ kết quả"}</p>)}
         <details><summary>Phiên bản và lịch sử duyệt</summary>
           {report.versions.map(item => <details key={item.version}><summary>Phiên bản {item.version} · {item.author}</summary>
             <Evidence document={item.content} /></details>)}

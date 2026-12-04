@@ -80,7 +80,7 @@ class WorkflowRequest(BaseModel):
     trigger_error: bool = False
 
 
-def run_agent(connection, agent, request, actor):
+def run_agent(connection, agent, request, actor, prepare=None):
     request_hash = delivery.digest(request.model_dump(mode="json"))
     run = connection.execute(
         """
@@ -107,12 +107,15 @@ def run_agent(connection, agent, request, actor):
         if agent == "sales":
             with database_context() as reader:
                 document = reports.sales_report(reader, request.filters)
-            attempts = providers.prioritize(document, request.use_llm)
+            if prepare is None:
+                attempts = providers.prioritize(document, request.use_llm)
         else:
             with connection.transaction():
                 connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
                 with database_context() as reader:
                     document = reports.operations_report(connection, agent, reader)
+        if prepare is not None:
+            prepare(document)
         period = document.get("period", {})
         with connection.transaction():
             report = connection.execute(
@@ -271,7 +274,10 @@ def transition(report_id: UUID, action: Literal["submit", "approve", "reject", "
             )
         connection.execute("UPDATE automation.reports SET state = %s WHERE id = %s", (state, report_id))
         delivery.audit(connection, report_id, request.version, actor, state)
-    return {"version": request.version, "state": state}
+    result = {"version": request.version, "state": state}
+    if action == "send":
+        result["dispatch"] = delivery.notify_workflow(report_id, request.version)
+    return result
 
 
 @router.get("/workflows")

@@ -81,11 +81,11 @@ def send(target, message):
     return "unknown", None, "telegram_outcome_unknown"
 
 
-def deliver(connection, report_id, actor):
+def deliver(connection, report_id, actor, version=None):
     target = destination()
     with connection.transaction():
         row = lock_report(connection, report_id)
-        if row["state"] != "queued":
+        if row["state"] != "queued" or (version is not None and row["version"] != version):
             raise HTTPException(409, "Báo cáo không còn trong hàng đợi")
         try:
             message = check_approval(connection, row, target)
@@ -152,3 +152,17 @@ def expire_claims(connection):
                 (row["id"], row["version"]),
             )
             audit(connection, row["id"], row["version"], "system", "unknown")
+
+def notify_workflow(report_id, version):
+    url = os.getenv("RETAILOPS_MASTER_WEBHOOK_URL")
+    token = os.getenv("RETAILOPS_SERVICE_TOKEN")
+    if not url or not token:
+        return "manual"
+    try:
+        with httpx.Client(timeout=2, trust_env=False) as client:
+            response = client.post(url, headers={"Authorization": f"Bearer {token}"},
+                                   json={"report_id": str(report_id), "version": version})
+            response.raise_for_status()
+    except httpx.HTTPError:
+        return "unavailable"
+    return "accepted"
