@@ -34,6 +34,43 @@ def verify(connection, client, start, end, country=None):
     print(f"{start} to {end} ({country or 'all markets'}): 5 KPIs matched")
 
 
+def verify_rfm(connection, client):
+    params = {"start": "2010-12-01", "end": "2011-12-01"}
+    response = client.get("/api/v1/customers/segments", params=params)
+    response.raise_for_status()
+    data = response.json()["data"]
+    expected = connection.execute("""
+        SELECT count(DISTINCT customer_id), count(*), sum(quantity * unit_price)
+        FROM historical.transaction_lines
+        WHERE source_sha256 = (SELECT source_sha256 FROM historical.active_snapshot)
+          AND invoice_date >= %(start)s::date AND invoice_date < %(end)s::date
+          AND quantity > 0 AND unit_price > 0 AND upper(left(invoice_no, 1)) <> 'C'
+          AND nullif(customer_id, '') IS NOT NULL
+    """, params).fetchone()
+    customers = sum(segment["customers"] for segment in data["segments"])
+    monetary = sum(Decimal(segment["gross_gbp"]) for segment in data["segments"])
+    if (customers, data["summary"]["known_sale_lines"], monetary) != expected:
+        raise ValueError("RFM population or monetary total differs from independent SQL")
+    print(f"RFM: {customers} known customers, {data['summary']['known_sale_lines']} known sale lines and GBP matched")
+
+
+def verify_decision(connection, decision_response):
+    report = decision_response.json()
+    candidate = next(insight for insight in report["data"] if insight["id"] == "cancellation_review")
+    stock_code, expected = connection.execute("""
+        SELECT stock_code, sum(-quantity * unit_price) AS amount
+        FROM historical.transaction_lines
+        WHERE source_sha256 = (SELECT source_sha256 FROM historical.active_snapshot)
+          AND invoice_date >= %(start)s::date AND invoice_date < %(end)s::date
+          AND upper(left(invoice_no, 1)) = 'C' AND quantity < 0
+        GROUP BY stock_code HAVING sum(-quantity * unit_price) > 0
+        ORDER BY amount DESC, stock_code COLLATE "C" LIMIT 1
+    """, report["period"]).fetchone()
+    if (candidate["drilldown"]["stock_code"], Decimal(candidate["evidence"][0]["value"])) != (stock_code, expected):
+        raise ValueError("Cancellation insight differs from independent SQL")
+    print(f"Decision Center: leading cancellation code {stock_code} and value GBP {expected} matched")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="http://127.0.0.1:8000")
@@ -41,13 +78,16 @@ def main():
     with connect() as db, httpx.Client(base_url=args.url, timeout=30) as client:
         verify(db, client, "2009-12-01", "2011-12-10")
         verify(db, client, "2011-11-01", "2011-12-01", "United Kingdom")
+        verify_rfm(db, client)
         for endpoint in ("health", "data/quality", "data/snapshot", "sales/kpis", "sales/trends",
                          "sales/comparison", "products/top", "products/cancellations", "customers/summary",
-                         "customers/segments", "markets/summary"):
+                         "customers/segments", "markets/summary", "decisions"):
             started = perf_counter()
             response = client.get("/api/v1/" + endpoint)
             response.raise_for_status()
             print(f"{endpoint}: {response.status_code}, {(perf_counter() - started) * 1000:.0f} ms")
+            if endpoint == "decisions":
+                verify_decision(db, response)
         client.get("/openapi.json").raise_for_status()
 
 

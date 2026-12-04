@@ -61,3 +61,5 @@ npm run dev
 ```
 
 Mở dashboard tại `http://127.0.0.1:5173` và Swagger tại `http://127.0.0.1:8000/docs`. Chạy `npm run build` để kiểm tra TypeScript và tạo bản build. Từ thư mục dự án, dùng `.\.venv\Scripts\python.exe -m retailops.verify_analytics` khi API đang chạy và biến PostgreSQL đã được đặt để đối chứng KPI. [Hợp đồng API](docs/API.md).
+
+Luồng demo: mở Tổng quan, chọn tháng 12/2011 để xem nhãn kỳ thiếu, rồi vào Quyết định và mở mã hủy hoặc ngày bất thường để điều tra. Tab Dự báo hiển thị kiểm định lịch sử. Xem [decision card và hợp đồng nghiệp vụ](docs/DAY2_BUSINESS_INTELLIGENCE.md), [kết quả forecast](docs/DAY2_FORECAST.md) và [bàn giao kiểm thử](docs/PROGRESS.md).

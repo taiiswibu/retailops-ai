@@ -154,8 +154,11 @@ def quality(connection, snapshot):
     try:
         candidate = read_manifest(processed_directory())
         if candidate["source_sha256"] == snapshot.source_sha256:
-            manifest = candidate
-            status = "matched"
+            if isinstance(candidate.get("rows_by_sheet"), dict):
+                manifest = candidate
+                status = "matched"
+            else:
+                status = "mismatch"
     except (OSError, ValueError, KeyError, TypeError):
         pass
     observed = summarize(connection, manifest, sql.Identifier("historical", "active_transaction_lines"),

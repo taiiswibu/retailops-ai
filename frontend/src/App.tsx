@@ -1,11 +1,12 @@
 import {
-  Activity, BarChart3, Boxes, ChartNoAxesCombined, ClipboardCheck, Globe2, LayoutGrid,
+  Activity, BarChart3, Boxes, ChartNoAxesCombined, ClipboardCheck, Globe2, LayoutGrid, ListChecks,
   SlidersHorizontal, Telescope, UsersRound,
 } from "lucide-react"
 import { useEffect, useState, type FormEvent } from "react"
 import { blankFilters } from "./api"
 import { shiftDate } from "./format"
 import { ForecastPage } from "./ForecastPage"
+import { DecisionsPage } from "./DecisionsPage"
 import { CustomersPage, QualityPage, RankingPage, SalesPage } from "./pages"
 import { href, readRoute, type PageName, type Route } from "./routing"
 
@@ -22,6 +23,8 @@ const pages = {
     intro: "So sánh hoạt động giao dịch giữa các quốc gia trong kỳ đã chọn." },
   forecast: { title: "Dự báo và kiểm định", label: "Dự báo", icon: Telescope,
     intro: "Đánh giá dự báo giá trị sale trong 7 ngày từ một mốc lịch sử." },
+  decisions: { title: "Trung tâm quyết định", label: "Quyết định", icon: ListChecks,
+    intro: "Xem việc cần kiểm tra, số liệu đi kèm và người phụ trách." },
   quality: { title: "Chất lượng dữ liệu", label: "Chất lượng dữ liệu", icon: ClipboardCheck,
     intro: "Kiểm tra snapshot và phạm vi sử dụng số liệu trong báo cáo." },
 }
@@ -70,6 +73,7 @@ function Content({ route }: { route: Route }) {
     case "markets": return <RankingPage route={route} markets />
     case "customers": return <CustomersPage route={route} />
     case "forecast": return <ForecastPage />
+    case "decisions": return <DecisionsPage route={route} />
     case "quality": return <QualityPage />
   }
 }

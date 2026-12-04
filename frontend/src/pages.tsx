@@ -80,7 +80,7 @@ export function SalesPage({ route, overview }: { route: Route; overview: boolean
           <LinkButton href={href("quality")}>Xem chất lượng dữ liệu</LinkButton></div></div>
         <div><ClipboardList size={19} /><div><strong>Giá trị giao dịch lịch sử</strong>
           <p>Sale gộp có thể gồm phí hoặc vận chuyển. Xem phân loại mã trước khi báo cáo riêng hàng hóa.</p>
-          <LinkButton href={href("products", route.filters)}>Xem mã giao dịch</LinkButton></div></div>
+          <LinkButton href={href("decisions", route.filters)}>Xem việc cần kiểm tra</LinkButton></div></div>
       </div>
     </Panel>}
   </>}</Remote>

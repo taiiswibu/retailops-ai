@@ -1,4 +1,5 @@
 import asyncio
+import json
 from decimal import Decimal
 
 import httpx
@@ -26,6 +27,7 @@ def test_snapshot_isolation_filters_and_sql_reconciliation(database, tmp_path, m
             yield connection
 
     monkeypatch.setenv("RETAILOPS_PROCESSED", str(second))
+    monkeypatch.setenv("RETAILOPS_FORECAST_DIR", str(tmp_path))
     app.dependency_overrides[request_database] = override
     async def verify():
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
@@ -52,8 +54,16 @@ def test_snapshot_isolation_filters_and_sql_reconciliation(database, tmp_path, m
 
             assert (await client.get(f"{prefix}/health")).json()["active_snapshot"]
             assert (await client.get(f"{prefix}/data/quality")).json()["data"]["reconciliation"] == "matched"
+            manifest_path = second / "manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest.pop("rows_by_sheet")
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            quality = (await client.get(f"{prefix}/data/quality")).json()["data"]
+            assert quality["reconciliation"] == "mismatch" and quality["accepted"] == 4
+            assert (await client.get(f"{prefix}/ml/forecast")).status_code == 404
             for endpoint in ("data/snapshot", "sales/trends", "sales/comparison", "products/top",
-                             "products/cancellations", "markets/summary", "customers/summary", "customers/segments"):
+                             "products/cancellations", "markets/summary", "customers/summary", "customers/segments",
+                             "decisions"):
                 response = await client.get(f"{prefix}/{endpoint}", params=scope)
                 assert response.status_code == 200, response.text
             customer = (await client.get(f"{prefix}/customers/summary", params=scope)).json()["data"]
@@ -63,6 +73,13 @@ def test_snapshot_isolation_filters_and_sql_reconciliation(database, tmp_path, m
             assert Decimal(comparison["gross_delta_gbp"]) + Decimal(comparison["cancellation_effect_gbp"]) == Decimal(
                 comparison["net_delta_gbp"]
             )
+            decisions = (await client.get(f"{prefix}/decisions", params=scope)).json()["data"]
+            by_id = {item["id"]: item for item in decisions}
+            assert by_id["net_movement"]["status"] == "insufficient_data"
+            assert by_id["cancellation_review"]["owner"] == "Quản lý Sales"
+            assert by_id["cancellation_review"]["drilldown"]["stock_code"] == "00001"
+            assert Decimal(by_id["cancellation_review"]["evidence"][0]["value"]) == Decimal("4.2")
+            assert Decimal(by_id["identity_coverage"]["evidence"][2]["value"]) == 0
     try:
         asyncio.run(verify())
     finally:

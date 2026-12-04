@@ -7,10 +7,10 @@ import psycopg
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
-from retailops.api import repository as repo, services
+from retailops.api import decisions, repository as repo, services
 from retailops.api.db import database
 from retailops.api.schemas import (
-    Comparison, CustomerSegments, CustomerSummary, DataQuality, Filters, Kpis, Page, PageFilters,
+    Comparison, CustomerSegments, CustomerSummary, DataQuality, Filters, Insight, Kpis, Page, PageFilters,
     RankedItem, Report, Snapshot, TrendFilters, TrendPoint,
 )
 from retailops.forecast_contract import ForecastEvaluation, ForecastResult, read_artifact
@@ -115,6 +115,12 @@ def forecast(connection: DB) -> ForecastResult:
 @api.get("/ml/metrics")
 def forecast_metrics(connection: DB) -> ForecastEvaluation:
     return forecast_artifact(connection)
+
+
+@api.get("/decisions")
+def decision_center(connection: DB, filters: Annotated[Filters, Query()]) -> Report[list[Insight]]:
+    scope = services.ReportScope.resolve(connection, filters)
+    return scope.wrap(decisions.insights(connection, scope))
 
 
 app.include_router(api)

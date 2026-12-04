@@ -92,6 +92,7 @@ h1 { font-size: clamp(27px, 3vw, 37px); line-height: 1.13; font-weight: 750; let
 .attention-grid > div { display: flex; align-items: flex-start; gap: 9px; padding: 12px; border-radius: 8px; background: #f2f6fd; font-size: 13px; }
 .attention-grid svg { flex: none; color: #3763c2; }
 .attention-grid p { color: var(--muted); margin-top: 5px; }
+.decision-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
 .table-scroll { overflow-x: auto; width: 100%; }
 table { border-collapse: collapse; width: 100%; text-align: left; font-size: 13px; }
 thead { background: #edf3fb; color: #405575; }
@@ -129,6 +130,7 @@ th a { color: #2457bf; text-decoration: underline; text-underline-offset: 3px; }
   .content { padding-top: 16px; }
   .metrics-grid, .metrics-grid.four { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .split { grid-template-columns: 1fr; }
+  .decision-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 520px) {
   .filter-bar, .metrics-grid, .metrics-grid.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -122,6 +122,34 @@ class DataQuality(BaseModel):
     reconciliation: Literal["matched", "mismatch", "manifest_unavailable"]
 
 
+class Evidence(BaseModel):
+    label: str
+    value: Decimal | int | None
+    unit: Literal["GBP", "count", "ratio", "score"]
+
+
+class Drilldown(BaseModel):
+    page: Literal["sales", "products", "customers", "forecast", "quality"]
+    start: date | None = None
+    end: date | None = None
+    country: str | None = None
+    stock_code: str | None = None
+    rank: Literal["sales", "cancellations"] | None = None
+
+
+class Insight(BaseModel):
+    id: str
+    title: str
+    period: Period
+    priority: Literal["high", "medium", "info"]
+    status: Literal["review", "observed", "insufficient_data"]
+    owner: str
+    evidence: list[Evidence]
+    action: str
+    limitation: str
+    drilldown: Drilldown
+
+
 T = TypeVar("T")
 
 
