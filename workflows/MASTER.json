@@ -44,7 +44,7 @@
       "name": "Read data quality",
       "type": "n8n-nodes-base.httpRequest",
       "position": [
-        460,
+        450,
         40
       ],
       "parameters": {
@@ -69,7 +69,7 @@
       "name": "Manifest and snapshot match",
       "type": "n8n-nodes-base.if",
       "position": [
-        690,
+        665,
         40
       ],
       "parameters": {
@@ -103,8 +103,8 @@
       "name": "Audit blocked data",
       "type": "n8n-nodes-base.httpRequest",
       "position": [
-        920,
-        530
+        665,
+        350
       ],
       "parameters": {
         "method": "POST",
@@ -131,7 +131,7 @@
       "name": "Sales evidence",
       "type": "n8n-nodes-base.httpRequest",
       "position": [
-        920,
+        935,
         40
       ],
       "parameters": {
@@ -156,8 +156,8 @@
       "name": "Admin business rules",
       "type": "n8n-nodes-base.httpRequest",
       "position": [
-        1060,
-        650
+        1040,
+        1125
       ],
       "parameters": {
         "method": "GET",
@@ -181,8 +181,8 @@
       "name": "AI Ops business rules",
       "type": "n8n-nodes-base.httpRequest",
       "position": [
-        1060,
-        790
+        1440,
+        1220
       ],
       "parameters": {
         "method": "GET",
@@ -206,7 +206,7 @@
       "name": "Gemini allowed and evidence ready",
       "type": "n8n-nodes-base.if",
       "position": [
-        1150,
+        1160,
         40
       ],
       "parameters": {
@@ -240,8 +240,8 @@
       "name": "Groq allowed and evidence ready",
       "type": "n8n-nodes-base.if",
       "position": [
-        1650,
-        170
+        1270,
+        525
       ],
       "parameters": {
         "conditions": {
@@ -274,8 +274,8 @@
       "name": "Use local Sales template",
       "type": "n8n-nodes-base.code",
       "position": [
-        2110,
-        350
+        2240,
+        695
       ],
       "parameters": {
         "jsCode": "return [{json: {...$('Sales evidence').first().json, ids: [], provider: null}}];"
@@ -287,7 +287,7 @@
       "name": "Combine three analyses",
       "type": "n8n-nodes-base.merge",
       "position": [
-        2440,
+        2490,
         240
       ],
       "parameters": {
@@ -301,7 +301,7 @@
       "name": "Verify period, GBP and evidence",
       "type": "n8n-nodes-base.code",
       "position": [
-        2670,
+        2720,
         240
       ],
       "parameters": {
@@ -314,7 +314,7 @@
       "name": "Save drafts to backend",
       "type": "n8n-nodes-base.httpRequest",
       "position": [
-        2900,
+        2950,
         240
       ],
       "parameters": {
@@ -342,7 +342,7 @@
       "name": "Collect persisted report IDs",
       "type": "n8n-nodes-base.code",
       "position": [
-        3110,
+        3180,
         240
       ],
       "parameters": {
@@ -355,7 +355,7 @@
       "name": "Audit generation",
       "type": "n8n-nodes-base.httpRequest",
       "position": [
-        3320,
+        3420,
         240
       ],
       "parameters": {
@@ -383,8 +383,8 @@
       "name": "Resume after manager queues",
       "type": "n8n-nodes-base.webhook",
       "position": [
-        3350,
-        530
+        3430,
+        575
       ],
       "parameters": {
         "httpMethod": "POST",
@@ -407,8 +407,8 @@
       "name": "Read report ID and version",
       "type": "n8n-nodes-base.code",
       "position": [
-        3570,
-        530
+        3650,
+        575
       ],
       "parameters": {
         "jsCode": "const {report_id, version} = $input.first().json.body ?? {};\nif (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(report_id) || !Number.isSafeInteger(version) || version < 1)\n  throw new Error('Expected report UUID and approved version');\nreturn [{json: {report_id, version}}];"
@@ -420,8 +420,8 @@
       "name": "Deliver version via FastAPI",
       "type": "n8n-nodes-base.httpRequest",
       "position": [
-        3800,
-        530
+        3890,
+        575
       ],
       "parameters": {
         "method": "POST",
@@ -448,8 +448,8 @@
       "name": "Classify delivery outcome",
       "type": "n8n-nodes-base.code",
       "position": [
-        4020,
-        530
+        4110,
+        575
       ],
       "parameters": {
         "jsCode": "const {status, report_id} = $input.first().json;\nif (!['sent','failed','unknown','blocked'].includes(status)) throw new Error('Unexpected delivery receipt');\nreturn [{json: {execution_id: String($execution.id), report_id, outcome: 'delivery_' + status,\n status: status === 'blocked' || status === 'sent' ? 'succeeded' : status}}];"
@@ -461,8 +461,8 @@
       "name": "Audit delivery",
       "type": "n8n-nodes-base.httpRequest",
       "position": [
-        4250,
-        530
+        4340,
+        575
       ],
       "parameters": {
         "method": "POST",
@@ -489,7 +489,7 @@
       "name": "Sales Agent · Gemini",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "position": [
-        1360,
+        1470,
         40
       ],
       "parameters": {
@@ -511,8 +511,8 @@
       "name": "Gemini Chat Model",
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "position": [
-        1110,
-        190
+        1275,
+        202
       ],
       "parameters": {
         "modelName": "={{ 'models/' + $('Load active snapshot').first().json.models.gemini }}",
@@ -534,8 +534,8 @@
       "name": "Gemini Structured IDs",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "position": [
-        1235,
-        190
+        1495,
+        202
       ],
       "parameters": {
         "schemaType": "manual",
@@ -548,8 +548,8 @@
       "name": "Decision_Center_Gemini",
       "type": "n8n-nodes-base.httpRequestTool",
       "position": [
-        1015,
-        320
+        1030,
+        345
       ],
       "parameters": {
         "toolDescription": "Historical findings and their evidence IDs. Required before choosing.",
@@ -571,8 +571,8 @@
       "name": "KPI_Gemini",
       "type": "n8n-nodes-base.httpRequestTool",
       "position": [
-        1130,
-        320
+        1230,
+        345
       ],
       "parameters": {
         "toolDescription": "GBP and invoice counts for the fixed historical reporting period.",
@@ -594,8 +594,8 @@
       "name": "Products_Gemini",
       "type": "n8n-nodes-base.httpRequestTool",
       "position": [
-        1245,
-        320
+        1430,
+        345
       ],
       "parameters": {
         "toolDescription": "Top product groups and their gross value.",
@@ -617,8 +617,8 @@
       "name": "Customers_Gemini",
       "type": "n8n-nodes-base.httpRequestTool",
       "position": [
-        1360,
-        320
+        1630,
+        345
       ],
       "parameters": {
         "toolDescription": "Aggregated customer counts and identification coverage.",
@@ -640,8 +640,8 @@
       "name": "Forecast_Gemini",
       "type": "n8n-nodes-base.httpRequestTool",
       "position": [
-        1475,
-        320
+        1830,
+        345
       ],
       "parameters": {
         "toolDescription": "Historical forecast provenance and model output.",
@@ -663,7 +663,7 @@
       "name": "Validate Gemini selection",
       "type": "n8n-nodes-base.code",
       "position": [
-        1575,
+        1810,
         40
       ],
       "parameters": {
@@ -676,7 +676,7 @@
       "name": "Gemini evidence accepted",
       "type": "n8n-nodes-base.if",
       "position": [
-        1785,
+        2040,
         40
       ],
       "parameters": {
@@ -710,8 +710,8 @@
       "name": "Sales Agent · Groq",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "position": [
-        1870,
-        170
+        1530,
+        525
       ],
       "parameters": {
         "promptType": "define",
@@ -732,8 +732,8 @@
       "name": "Groq Chat Model",
       "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
       "position": [
-        1620,
-        320
+        1345,
+        710
       ],
       "parameters": {
         "model": "={{ $('Load active snapshot').first().json.models.groq }}",
@@ -755,8 +755,8 @@
       "name": "Groq Structured IDs",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "position": [
-        1745,
-        320
+        1565,
+        710
       ],
       "parameters": {
         "schemaType": "manual",
@@ -769,8 +769,8 @@
       "name": "Decision_Center_Groq",
       "type": "n8n-nodes-base.httpRequestTool",
       "position": [
-        1525,
-        450
+        1030,
+        855
       ],
       "parameters": {
         "toolDescription": "Historical findings and their evidence IDs. Required before choosing.",
@@ -792,8 +792,8 @@
       "name": "KPI_Groq",
       "type": "n8n-nodes-base.httpRequestTool",
       "position": [
-        1640,
-        450
+        1230,
+        855
       ],
       "parameters": {
         "toolDescription": "GBP and invoice counts for the fixed historical reporting period.",
@@ -815,8 +815,8 @@
       "name": "Products_Groq",
       "type": "n8n-nodes-base.httpRequestTool",
       "position": [
-        1755,
-        450
+        1430,
+        855
       ],
       "parameters": {
         "toolDescription": "Top product groups and their gross value.",
@@ -838,8 +838,8 @@
       "name": "Customers_Groq",
       "type": "n8n-nodes-base.httpRequestTool",
       "position": [
-        1870,
-        450
+        1630,
+        855
       ],
       "parameters": {
         "toolDescription": "Aggregated customer counts and identification coverage.",
@@ -861,8 +861,8 @@
       "name": "Forecast_Groq",
       "type": "n8n-nodes-base.httpRequestTool",
       "position": [
-        1985,
-        450
+        1830,
+        855
       ],
       "parameters": {
         "toolDescription": "Historical forecast provenance and model output.",
@@ -884,8 +884,8 @@
       "name": "Validate Groq selection",
       "type": "n8n-nodes-base.code",
       "position": [
-        2085,
-        170
+        1840,
+        525
       ],
       "parameters": {
         "jsCode": "const item = $input.first().json;\nconst original = $('Sales evidence').first().json;\nconst output = typeof item.output === 'string' ? (() => { try { return JSON.parse(item.output); } catch { return {}; } })() : item.output;\nconst ids = output?.ids;\nconst valid = new Set(original.data.findings.filter(f => f.status !== 'insufficient_data').map(f => f.id));\nconst used = (item.intermediateSteps ?? []).some(step =>\n  step.action?.tool?.toLowerCase().includes('decision_center') &&\n  JSON.stringify(step.observation ?? '').includes(original.data.snapshot.source_sha256));\nconst ok = used && Array.isArray(ids) && ids.length >= 1 && ids.length <= 3 &&\n  new Set(ids).size === ids.length && ids.every(id => valid.has(id));\nreturn [{json: {...original, ok, ids: ok ? ids : [], provider: ok ? 'groq' : null}}];"
@@ -897,8 +897,8 @@
       "name": "Groq evidence accepted",
       "type": "n8n-nodes-base.if",
       "position": [
-        2295,
-        170
+        2065,
+        525
       ],
       "parameters": {
         "conditions": {
@@ -931,13 +931,13 @@
       "name": "Data Collection",
       "type": "n8n-nodes-base.stickyNote",
       "position": [
-        -110,
-        -100
+        -120,
+        -125
       ],
       "parameters": {
         "content": "## Data Collection\nLấy snapshot UCI và kỳ lịch sử qua FastAPI.",
         "width": 510,
-        "height": 400,
+        "height": 385,
         "color": 5
       },
       "typeVersion": 1
@@ -947,13 +947,13 @@
       "name": "Data Quality",
       "type": "n8n-nodes-base.stickyNote",
       "position": [
-        420,
-        -100
+        415,
+        -125
       ],
       "parameters": {
         "content": "## Data Quality\nSo đối chiếu manifest và SHA. Lệch nguồn sẽ dừng trước khi tạo báo cáo.",
-        "width": 460,
-        "height": 500,
+        "width": 425,
+        "height": 630,
         "color": 4
       },
       "typeVersion": 1
@@ -963,13 +963,13 @@
       "name": "AI Agent",
       "type": "n8n-nodes-base.stickyNote",
       "position": [
-        1010,
-        -125
+        875,
+        -150
       ],
       "parameters": {
         "content": "## AI Agent\nSales dùng tool chỉ đọc và trả ID đã có. Gemini → Groq nếu được bật → template local.",
-        "width": 1340,
-        "height": 760,
+        "width": 1500,
+        "height": 1165,
         "color": 7
       },
       "typeVersion": 1
@@ -979,13 +979,13 @@
       "name": "Business Analysis",
       "type": "n8n-nodes-base.stickyNote",
       "position": [
-        910,
-        630
+        880,
+        1030
       ],
       "parameters": {
         "content": "## Business Analysis\nAdmin và AI Ops dùng business rules. Cả ba kết quả vào cùng một cổng kiểm tra.",
-        "width": 1180,
-        "height": 330,
+        "width": 1430,
+        "height": 340,
         "color": 6
       },
       "typeVersion": 1
@@ -995,13 +995,13 @@
       "name": "Validation",
       "type": "n8n-nodes-base.stickyNote",
       "position": [
-        2370,
-        50
+        2425,
+        55
       ],
       "parameters": {
         "content": "## Validation\nSo kỳ, SHA, số GBP và ID bằng chứng trước khi lưu. FastAPI dựng lại dữ liệu trước khi ghi.",
-        "width": 850,
-        "height": 420,
+        "width": 890,
+        "height": 390,
         "color": 5
       },
       "typeVersion": 1
@@ -1011,13 +1011,13 @@
       "name": "Human Approval",
       "type": "n8n-nodes-base.stickyNote",
       "position": [
-        3290,
-        385
+        3360,
+        440
       ],
       "parameters": {
         "content": "## Human Approval\nQuản lý xem và duyệt trong Approval Center. Webhook tiếp nhận đúng report ID và version sau khi quản lý bấm gửi.",
-        "width": 450,
-        "height": 380,
+        "width": 470,
+        "height": 410,
         "color": 4
       },
       "typeVersion": 1
@@ -1027,13 +1027,13 @@
       "name": "Delivery",
       "type": "n8n-nodes-base.stickyNote",
       "position": [
-        3750,
-        385
+        3835,
+        440
       ],
       "parameters": {
         "content": "## Delivery\nFastAPI xác thực bản duyệt, nơi nhận và giữ khóa gửi. Kết quả chưa rõ được đưa vào audit.",
-        "width": 460,
-        "height": 380,
+        "width": 450,
+        "height": 410,
         "color": 6
       },
       "typeVersion": 1
@@ -1043,13 +1043,13 @@
       "name": "Monitoring",
       "type": "n8n-nodes-base.stickyNote",
       "position": [
-        4190,
-        385
+        4290,
+        440
       ],
       "parameters": {
         "content": "## Monitoring\nAudit của lần gửi. WF10 ghi lỗi n8n.",
-        "width": 350,
-        "height": 380,
+        "width": 320,
+        "height": 410,
         "color": 5
       },
       "typeVersion": 1
