@@ -1,4 +1,15 @@
-# Progress / handoff — 2026-12-05
+# Tiến độ · 05/12/2026
+
+## Retail Platform Foundation
+
+- Baseline. Main ở `f042ad3`, chưa chứa các chức năng từ `814e39a`. `feature/retail-platform` dùng `feature/day4-real-data` làm base. PR #2–#5 đang mở khi kiểm tra. Worktree main có file local, giữ nguyên. Backup ref và Git bundle baseline đã xác minh bằng `git bundle verify`.
+- Đã kiểm tra runtime. Compose DB/API/n8n healthy và frontend proxy hoạt động qua `status.ps1`. PostgreSQL giữ historical (4 bảng), sandbox (11), automation (9) và open_catalog (7). Master publish có 57 node, WF10 và catalog schedule disabled. Không đổi runtime config, khóa mã hóa hoặc dữ liệu. Ba script được kiểm tra cú pháp, bộ chọn worktree local trỏ branch Foundation và Git vẫn ignore.
+- Dữ liệu. Release hiện có 118 SKU, 49 tên Việt, 100 URL ảnh đúng cấu trúc/GTIN và một giá VND ghép đúng. Kiểm lại Open Prices có 4 quan sát VND, giá 99.000 VND đúng barcode ngày 03/12/2026 và ảnh trả HTTP 200 image/jpeg. Chưa đủ feed có quyền và độ phủ để đạt cổng catalog đầy đủ. [Nguồn, phép đo và cổng unblock](DATA_SOURCES.md).
+- Kiểm thử thật ở baseline. PostgreSQL fixtures: `pytest -q --tb=short`, 23 đạt trong 30,51 giây. `npm run check`, `npm run build`, `pip check` đạt. `retailops.load --check` khớp 1.067.001 dòng hợp lệ; `retailops.verify_analytics` khớp 5 KPI ở hai lát cắt và RFM. Playwright Edge đọc catalog VND, ảnh và giá sản phẩm có nguồn, màn hình staff yêu cầu đăng nhập và API staff trả 401 khi thiếu xác thực. Smoke không ghi đơn hoặc gửi Telegram. Mermaid 11.12.0 parse đủ 7 sơ đồ. Mermaid 11.12.0 parse đủ 7 sơ đồ.
+- Thiết kế đã bàn giao. [PRD](PRODUCT_REQUIREMENTS.md), [BRD](BUSINESS_REQUIREMENTS.md), [SRS](SYSTEM_REQUIREMENTS.md), [kiến trúc và nghiệp vụ](ARCHITECTURE.md), [ERD](DATA_MODEL.md), [migration](DATA_MIGRATION.md), [thanh toán](PAYMENT_DESIGN.md), [automation](AI_AUTOMATION.md), [test strategy](TEST_STRATEGY.md) và [roadmap](ROADMAP.md). Chọn VNPAY sandbox ở mức thiết kế. Danh sách vai trò và quy trình cần xác nhận với cửa hàng. Không đổi mã runtime ở Foundation.
+- Việc tiếp theo. Quản lý catalog cần feed có quyền dùng tên Việt, ảnh và giá. Trong khi chờ, triển khai ledger tồn theo lô và reservation trên môi trường test riêng. Chuẩn bị tài khoản sandbox/callback giới hạn và kiểm thử thanh toán sau khi được duyệt.
+
+## Lịch sử triển khai
 
 ## Day 4.1 · Catalog mở và quan sát giá
 
@@ -58,6 +69,6 @@
 
 ## Thay đổi và bàn giao
 
-- `compose.yaml`, `.env.example`, `requirements.txt`, `sql/001_historical.sql`, `sql/002_historical_snapshots.sql` thiết lập DB local và view snapshot. `retailops/load.py`, `retailops/profile.py`, `tests/test_load.py` triển khai nhập, đối soát và kiểm thử. [README](../README.md#day-1-trên-windows) có lệnh tái lập.
+- `compose.yaml`, `.env.example`, `requirements.txt`, `sql/001_historical.sql`, `sql/002_historical_snapshots.sql` thiết lập DB local và view snapshot. `retailops/load.py`, `retailops/profile.py`, `tests/test_load.py` triển khai nhập, đối soát và kiểm thử. [README](https://github.com/taiiswibu/retailops-ai/blob/814e39a1c3d74953942ad9fdbe058caf57af7b44/README.md#day-1-trên-windows) có lệnh tái lập.
 - Đầu phiên, GitHub `main` và local cùng ở `f86bd38`. Dataset, mật khẩu local và môi trường Python thuộc phần bị Git ignore.
 - Handoff Day 1 lấy FastAPI KPI/trends và dashboard theo kỳ làm mốc tiếp theo. Kết quả Day 2 nằm ở đầu trang.

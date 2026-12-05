@@ -42,4 +42,4 @@ Mọi KPI tính trên `historical.active_transaction_lines`, theo khoảng `invo
 
 Các mã `M`, `DOT`, `POST` và `AMAZONFEE` xuất hiện trong sale. Kiểm tra theo mẫu mã hàng chỉ đánh dấu trường hợp cần rà soát. Sales cần xác nhận cách phân loại trước khi công bố KPI riêng cho hàng hóa. Dòng sale lớn nhất là 168.469,60 GBP và lượng lớn nhất là 80.995 đơn vị, nên giữ dấu vết để kiểm tra độ nhạy khi phân tích kỳ. Điều kiện dữ liệu hiện tại chỉ hỗ trợ phân tích giao dịch lịch sử. Tồn kho, giá vốn, biên lợi nhuận, lý do hủy và doanh số hiện tại cần nguồn bổ sung.
 
-Chạy lại các lệnh trong [README](../README.md#day-1-trên-windows). Kết quả kiểm thử và bàn giao nằm trong [PROGRESS](PROGRESS.md).
+Chạy lại các lệnh trong [README](https://github.com/taiiswibu/retailops-ai/blob/814e39a1c3d74953942ad9fdbe058caf57af7b44/README.md#day-1-trên-windows). Kết quả kiểm thử và bàn giao nằm trong [PROGRESS](PROGRESS.md).
