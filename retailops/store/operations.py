@@ -18,8 +18,8 @@ router = APIRouter(prefix="/api/v1/store", tags=["retail operations"])
 
 
 @router.get("/status")
-def mode():
-    return {"operating": operating_store()}
+def mode(db: DB):
+    return {"operating": operating_store(), "test_environment": db.info.dbname.startswith('retailops_test_')}
 
 
 def browser_write(request: Request):
@@ -86,7 +86,7 @@ def checkout(body: Checkout, db: DB, account: Customer):
     with db.transaction():
         db.execute("SELECT 1 FROM retail.customers WHERE id=%s FOR UPDATE", (account["id"],))
         order = db.execute("""
-            SELECT id,total_vnd,status FROM retail.orders WHERE customer_id=%s AND checkout_key=%s
+            SELECT id,total_vnd,status,expires_at FROM retail.orders WHERE customer_id=%s AND checkout_key=%s
             AND fingerprint=%s
         """, (account["id"], body.key, fingerprint)).fetchone()
         if order:
@@ -106,8 +106,9 @@ def checkout(body: Checkout, db: DB, account: Customer):
             total += units * product["sale_vnd"]
             products.append(product)
         order = db.execute("""
-            INSERT INTO retail.orders(customer_id,checkout_key,fingerprint,total_vnd) VALUES (%s,%s,%s,%s)
-            RETURNING id,total_vnd,status
+            INSERT INTO retail.orders(customer_id,checkout_key,fingerprint,total_vnd,expires_at)
+            VALUES (%s,%s,%s,%s,now()+(SELECT hold_minutes FROM retail.inventory_policy)*interval '1 minute')
+            RETURNING id,total_vnd,status,expires_at
         """, (account["id"], body.key, fingerprint, total)).fetchone()
         for product in products:
             product_id = product["id"]
@@ -117,17 +118,15 @@ def checkout(body: Checkout, db: DB, account: Customer):
                 VALUES (%s,%s,%s,%s,%s,%s)
             """, (order["id"], product_id, product["sku"], product["name_vi"] or product["name"],
                   product["sale_vnd"], units))
-            db.execute("""
-                INSERT INTO retail.stock_movements(product_id,kind,quantity,evidence,actor,order_id)
-                VALUES (%s,'reserve',%s,%s,'customer',%s)
-            """, (product_id, -units, str(order["id"]), order["id"]))
+            from retailops.store.stock import reserve
+            reserve(db,product_id,order['id'],units)
     return order
 
 
 @router.get("/orders")
 def order_list(db: DB, account: Customer):
     return db.execute("""
-        SELECT id,total_vnd,status,created_at FROM retail.orders WHERE customer_id=%s
+        SELECT id,total_vnd,status,created_at,expires_at FROM retail.orders WHERE customer_id=%s
         ORDER BY created_at DESC,id LIMIT 100
     """, (account["id"],)).fetchall()
 
@@ -140,17 +139,8 @@ def cancel(order_id: UUID, db: DB, account: Customer):
         """, (order_id, account["id"])).fetchone()
         if not order:
             raise HTTPException(404, "Không tìm thấy đơn")
-        if order["status"] == "cancelled":
-            return order
-        for row in db.execute("SELECT product_id,quantity FROM retail.order_items WHERE order_id=%s ORDER BY product_id",
-                              (order_id,)).fetchall():
-            locked_product(db, row["product_id"])
-            db.execute("""
-                INSERT INTO retail.stock_movements(product_id,kind,quantity,evidence,actor,order_id)
-                VALUES (%s,'release',%s,%s,'customer',%s)
-            """, (row["product_id"], row["quantity"], str(order_id), order_id))
-        db.execute("UPDATE retail.orders SET status='cancelled' WHERE id=%s", (order_id,))
-    return {"id": order_id, "status": "cancelled"}
+        from retailops.store.stock import close_hold
+        return close_hold(db,order,'cancelled','customer')
 
 
 class Question(Input):

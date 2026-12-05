@@ -1,10 +1,12 @@
 # RetailOps AI — AI-Powered Retail Management & E-commerce Automation Platform
 
-Nền tảng local-first dành cho siêu thị mini Việt Nam, gồm cửa hàng trực tuyến, quản trị kho và đơn hàng, thanh toán sandbox, hỗ trợ khách và báo cáo có phê duyệt. Thiết kế Foundation phát triển theo chức năng và phiên bản.
+Nền tảng local-first dành cho siêu thị mini Việt Nam, gồm cửa hàng trực tuyến, quản trị kho và đơn hàng, hỗ trợ khách và báo cáo có phê duyệt. Thanh toán sandbox đang ở mức thiết kế cho milestone sau.
 
 ## Trạng thái
 
-Storefront và Admin local đã chuyển sang schema retail vận hành. Catalog có bản nháp, duyệt, giá bán riêng, tồn từ chứng từ nhập và giữ hàng khi checkout. Pilot đã công bố 118 mục tham chiếu, một giá VND có nguồn và chưa có SKU đủ điều kiện bán. Kho theo lô và VNPAY sandbox thuộc các milestone sau. Xem [chuyển đổi vận hành](docs/OPERATING_CATALOG.md).
+Storefront và Admin đọc schema retail vận hành. Đã có nhà cung cấp, PO có duyệt, nhận từng phần có idempotency, ledger theo lô, FEFO/hạn dùng, giữ hàng có TTL, kiểm kê có duyệt và lịch sử giá nhập/giá bán. Inventory Analytics và Inventory Agent dùng SQL, nối Master/Approval/Telegram. Lịch kho mới giữ tắt. [Quy trình, API, kiểm thử và giới hạn kho](docs/INVENTORY_MANAGEMENT.md).
+
+Catalog vận hành giữ 118 SKU tham chiếu thật và một giá tham chiếu VND có nguồn. Chưa có chứng từ nhập hoặc giá bán thật được xác nhận, nên cửa hàng tiếp tục chưa có hàng để bán. Supplier, chứng từ, lượng tồn và giá mô phỏng chỉ nằm trong PostgreSQL test riêng. [Nguồn catalog](docs/OPERATING_CATALOG.md).
 
 ## Chạy trên workspace đã cấu hình
 

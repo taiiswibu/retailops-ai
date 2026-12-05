@@ -85,12 +85,12 @@ function ReviewForm({ item, action }: { item: Product; action: Action }) {
     <label>Thao tác<select name="operation">
       <option value="publish">Duyệt và phát hành</option><option value="retire">Ngừng bán</option>
       <option value="price" disabled={!item.published_version}>Xác nhận giá bán VND</option>
-      <option value="receipt">Ghi tồn từ chứng từ nhập</option>
       <option value="verify-image" disabled={!item.image_url}>Kiểm tra ảnh nguồn</option>
     </select></label>
-    <label>Giá VND hoặc số lượng<input name="amount" type="number" min={1} max={9999999999} /></label>
+    <label>Giá bán VND<input name="amount" type="number" min={1} max={9999999999} /></label>
     <label>Mã chứng từ hoặc ghi chú duyệt<input name="evidence" required maxLength={240} /></label>
     <button className="button secondary">Xác nhận thao tác</button>
+    <a href="#/admin/purchases">Nhập kho qua đơn nhập và phiếu nhận hàng</a>
   </form>
 }
 

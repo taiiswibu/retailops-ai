@@ -40,3 +40,4 @@
 .retail-controls { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 .retail-controls select { width:auto; max-width:100%; }
 @media (max-width:650px) { .retail-detail { grid-template-columns:1fr; } .retail-bar { padding:13px; } }
+.retail-test-banner { background: #fde68a; color: #422006; padding: 12px 18px; text-align: center; font-weight: 700; }

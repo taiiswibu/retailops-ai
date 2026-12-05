@@ -9,7 +9,7 @@
       "type": "n8n-nodes-base.manualTrigger",
       "position": [
         0,
-        40
+        48
       ],
       "parameters": {},
       "typeVersion": 1
@@ -19,8 +19,8 @@
       "name": "Load active snapshot",
       "type": "n8n-nodes-base.httpRequest",
       "position": [
-        220,
-        40
+        224,
+        48
       ],
       "parameters": {
         "method": "GET",
@@ -44,8 +44,8 @@
       "name": "Read data quality",
       "type": "n8n-nodes-base.httpRequest",
       "position": [
-        450,
-        40
+        448,
+        48
       ],
       "parameters": {
         "method": "GET",
@@ -69,8 +69,8 @@
       "name": "Manifest and snapshot match",
       "type": "n8n-nodes-base.if",
       "position": [
-        665,
-        40
+        672,
+        48
       ],
       "parameters": {
         "conditions": {
@@ -103,8 +103,8 @@
       "name": "Audit blocked data",
       "type": "n8n-nodes-base.httpRequest",
       "position": [
-        665,
-        350
+        672,
+        352
       ],
       "parameters": {
         "method": "POST",
@@ -131,8 +131,8 @@
       "name": "Sales evidence",
       "type": "n8n-nodes-base.httpRequest",
       "position": [
-        935,
-        40
+        928,
+        48
       ],
       "parameters": {
         "method": "GET",
@@ -157,7 +157,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "position": [
         1040,
-        1125
+        1120
       ],
       "parameters": {
         "method": "GET",
@@ -182,7 +182,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "position": [
         1440,
-        1220
+        1216
       ],
       "parameters": {
         "method": "GET",
@@ -206,8 +206,8 @@
       "name": "Gemini allowed and evidence ready",
       "type": "n8n-nodes-base.if",
       "position": [
-        1160,
-        40
+        1168,
+        48
       ],
       "parameters": {
         "conditions": {
@@ -240,8 +240,8 @@
       "name": "Groq allowed and evidence ready",
       "type": "n8n-nodes-base.if",
       "position": [
-        1270,
-        525
+        1264,
+        528
       ],
       "parameters": {
         "conditions": {
@@ -275,7 +275,7 @@
       "type": "n8n-nodes-base.code",
       "position": [
         2240,
-        695
+        688
       ],
       "parameters": {
         "jsCode": "return [{json: {...$('Sales evidence').first().json, ids: [], provider: null}}];"
@@ -287,7 +287,7 @@
       "name": "Combine three analyses",
       "type": "n8n-nodes-base.merge",
       "position": [
-        2490,
+        2496,
         240
       ],
       "parameters": {
@@ -314,7 +314,7 @@
       "name": "Save drafts to backend",
       "type": "n8n-nodes-base.httpRequest",
       "position": [
-        2950,
+        2944,
         240
       ],
       "parameters": {
@@ -342,7 +342,7 @@
       "name": "Collect persisted report IDs",
       "type": "n8n-nodes-base.code",
       "position": [
-        3180,
+        3184,
         240
       ],
       "parameters": {
@@ -355,7 +355,7 @@
       "name": "Audit generation",
       "type": "n8n-nodes-base.httpRequest",
       "position": [
-        3420,
+        3424,
         240
       ],
       "parameters": {
@@ -383,8 +383,8 @@
       "name": "Resume after manager queues",
       "type": "n8n-nodes-base.webhook",
       "position": [
-        3430,
-        575
+        3424,
+        576
       ],
       "parameters": {
         "httpMethod": "POST",
@@ -408,8 +408,8 @@
       "name": "Read report ID and version",
       "type": "n8n-nodes-base.code",
       "position": [
-        3650,
-        575
+        3648,
+        576
       ],
       "parameters": {
         "jsCode": "const {report_id, version} = $input.first().json.body ?? {};\nif (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(report_id) || !Number.isSafeInteger(version) || version < 1)\n  throw new Error('Expected report UUID and approved version');\nreturn [{json: {report_id, version}}];"
@@ -421,8 +421,8 @@
       "name": "Deliver version via FastAPI",
       "type": "n8n-nodes-base.httpRequest",
       "position": [
-        3890,
-        575
+        3888,
+        576
       ],
       "parameters": {
         "method": "POST",
@@ -449,8 +449,8 @@
       "name": "Classify delivery outcome",
       "type": "n8n-nodes-base.code",
       "position": [
-        4110,
-        575
+        4112,
+        576
       ],
       "parameters": {
         "jsCode": "const {status, report_id} = $input.first().json;\nif (!['sent','failed','unknown','blocked'].includes(status)) throw new Error('Unexpected delivery receipt');\nreturn [{json: {execution_id: String($execution.id), report_id, outcome: 'delivery_' + status,\n status: status === 'blocked' || status === 'sent' ? 'succeeded' : status}}];"
@@ -462,8 +462,8 @@
       "name": "Audit delivery",
       "type": "n8n-nodes-base.httpRequest",
       "position": [
-        4340,
-        575
+        4336,
+        576
       ],
       "parameters": {
         "method": "POST",
@@ -490,8 +490,8 @@
       "name": "Sales Agent · Gemini",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "position": [
-        1470,
-        40
+        1472,
+        48
       ],
       "parameters": {
         "promptType": "define",
@@ -512,8 +512,8 @@
       "name": "Gemini Chat Model",
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "position": [
-        1275,
-        202
+        1280,
+        208
       ],
       "parameters": {
         "modelName": "={{ 'models/' + $('Load active snapshot').first().json.models.gemini }}",
@@ -535,8 +535,8 @@
       "name": "Gemini Structured IDs",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "position": [
-        1495,
-        202
+        1488,
+        208
       ],
       "parameters": {
         "schemaType": "manual",
@@ -549,8 +549,8 @@
       "name": "Decision_Center_Gemini",
       "type": "n8n-nodes-base.httpRequestTool",
       "position": [
-        1030,
-        345
+        1024,
+        352
       ],
       "parameters": {
         "toolDescription": "Historical findings and their evidence IDs. Required before choosing.",
@@ -572,8 +572,8 @@
       "name": "KPI_Gemini",
       "type": "n8n-nodes-base.httpRequestTool",
       "position": [
-        1230,
-        345
+        1232,
+        352
       ],
       "parameters": {
         "toolDescription": "GBP and invoice counts for the fixed historical reporting period.",
@@ -595,8 +595,8 @@
       "name": "Products_Gemini",
       "type": "n8n-nodes-base.httpRequestTool",
       "position": [
-        1430,
-        345
+        1424,
+        352
       ],
       "parameters": {
         "toolDescription": "Top product groups and their gross value.",
@@ -618,8 +618,8 @@
       "name": "Customers_Gemini",
       "type": "n8n-nodes-base.httpRequestTool",
       "position": [
-        1630,
-        345
+        1632,
+        352
       ],
       "parameters": {
         "toolDescription": "Aggregated customer counts and identification coverage.",
@@ -641,8 +641,8 @@
       "name": "Forecast_Gemini",
       "type": "n8n-nodes-base.httpRequestTool",
       "position": [
-        1830,
-        345
+        1824,
+        352
       ],
       "parameters": {
         "toolDescription": "Historical forecast provenance and model output.",
@@ -664,8 +664,8 @@
       "name": "Validate Gemini selection",
       "type": "n8n-nodes-base.code",
       "position": [
-        1810,
-        40
+        1808,
+        48
       ],
       "parameters": {
         "jsCode": "const item = $input.first().json;\nconst original = $('Sales evidence').first().json;\nconst output = typeof item.output === 'string' ? (() => { try { return JSON.parse(item.output); } catch { return {}; } })() : item.output;\nconst ids = output?.ids;\nconst valid = new Set(original.data.findings.filter(f => f.status !== 'insufficient_data').map(f => f.id));\nconst used = (item.intermediateSteps ?? []).some(step =>\n  step.action?.tool?.toLowerCase().includes('decision_center') &&\n  JSON.stringify(step.observation ?? '').includes(original.data.snapshot.source_sha256));\nconst ok = used && Array.isArray(ids) && ids.length >= 1 && ids.length <= 3 &&\n  new Set(ids).size === ids.length && ids.every(id => valid.has(id));\nreturn [{json: {...original, ok, ids: ok ? ids : [], provider: ok ? 'gemini' : null}}];"
@@ -677,8 +677,8 @@
       "name": "Gemini evidence accepted",
       "type": "n8n-nodes-base.if",
       "position": [
-        2040,
-        40
+        2048,
+        48
       ],
       "parameters": {
         "conditions": {
@@ -711,8 +711,8 @@
       "name": "Sales Agent · Groq",
       "type": "@n8n/n8n-nodes-langchain.agent",
       "position": [
-        1530,
-        525
+        1536,
+        528
       ],
       "parameters": {
         "promptType": "define",
@@ -733,8 +733,8 @@
       "name": "Groq Chat Model",
       "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
       "position": [
-        1345,
-        710
+        1344,
+        704
       ],
       "parameters": {
         "model": "={{ $('Load active snapshot').first().json.models.groq }}",
@@ -756,8 +756,8 @@
       "name": "Groq Structured IDs",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "position": [
-        1565,
-        710
+        1568,
+        704
       ],
       "parameters": {
         "schemaType": "manual",
@@ -770,8 +770,8 @@
       "name": "Decision_Center_Groq",
       "type": "n8n-nodes-base.httpRequestTool",
       "position": [
-        1030,
-        855
+        1024,
+        848
       ],
       "parameters": {
         "toolDescription": "Historical findings and their evidence IDs. Required before choosing.",
@@ -793,8 +793,8 @@
       "name": "KPI_Groq",
       "type": "n8n-nodes-base.httpRequestTool",
       "position": [
-        1230,
-        855
+        1232,
+        848
       ],
       "parameters": {
         "toolDescription": "GBP and invoice counts for the fixed historical reporting period.",
@@ -816,8 +816,8 @@
       "name": "Products_Groq",
       "type": "n8n-nodes-base.httpRequestTool",
       "position": [
-        1430,
-        855
+        1424,
+        848
       ],
       "parameters": {
         "toolDescription": "Top product groups and their gross value.",
@@ -839,8 +839,8 @@
       "name": "Customers_Groq",
       "type": "n8n-nodes-base.httpRequestTool",
       "position": [
-        1630,
-        855
+        1632,
+        848
       ],
       "parameters": {
         "toolDescription": "Aggregated customer counts and identification coverage.",
@@ -862,8 +862,8 @@
       "name": "Forecast_Groq",
       "type": "n8n-nodes-base.httpRequestTool",
       "position": [
-        1830,
-        855
+        1824,
+        848
       ],
       "parameters": {
         "toolDescription": "Historical forecast provenance and model output.",
@@ -886,7 +886,7 @@
       "type": "n8n-nodes-base.code",
       "position": [
         1840,
-        525
+        528
       ],
       "parameters": {
         "jsCode": "const item = $input.first().json;\nconst original = $('Sales evidence').first().json;\nconst output = typeof item.output === 'string' ? (() => { try { return JSON.parse(item.output); } catch { return {}; } })() : item.output;\nconst ids = output?.ids;\nconst valid = new Set(original.data.findings.filter(f => f.status !== 'insufficient_data').map(f => f.id));\nconst used = (item.intermediateSteps ?? []).some(step =>\n  step.action?.tool?.toLowerCase().includes('decision_center') &&\n  JSON.stringify(step.observation ?? '').includes(original.data.snapshot.source_sha256));\nconst ok = used && Array.isArray(ids) && ids.length >= 1 && ids.length <= 3 &&\n  new Set(ids).size === ids.length && ids.every(id => valid.has(id));\nreturn [{json: {...original, ok, ids: ok ? ids : [], provider: ok ? 'groq' : null}}];"
@@ -898,8 +898,8 @@
       "name": "Groq evidence accepted",
       "type": "n8n-nodes-base.if",
       "position": [
-        2065,
-        525
+        2064,
+        528
       ],
       "parameters": {
         "conditions": {
@@ -932,8 +932,8 @@
       "name": "Data Collection",
       "type": "n8n-nodes-base.stickyNote",
       "position": [
-        -120,
-        -125
+        -112,
+        -128
       ],
       "parameters": {
         "content": "## Data Collection\nLấy snapshot UCI và kỳ lịch sử qua FastAPI.",
@@ -948,8 +948,8 @@
       "name": "Data Quality",
       "type": "n8n-nodes-base.stickyNote",
       "position": [
-        415,
-        -125
+        416,
+        -128
       ],
       "parameters": {
         "content": "## Data Quality\nSo đối chiếu manifest và SHA. Lệch nguồn sẽ dừng trước khi tạo báo cáo.",
@@ -964,8 +964,8 @@
       "name": "AI Agent",
       "type": "n8n-nodes-base.stickyNote",
       "position": [
-        875,
-        -150
+        912,
+        -160
       ],
       "parameters": {
         "content": "## AI Agent\nSales dùng tool chỉ đọc và trả ID đã có. Gemini → Groq nếu được bật → template local.",
@@ -981,7 +981,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "position": [
         880,
-        1030
+        1024
       ],
       "parameters": {
         "content": "## Business Analysis\nAdmin và AI Ops dùng business rules. Cả ba kết quả vào cùng một cổng kiểm tra.",
@@ -996,8 +996,8 @@
       "name": "Validation",
       "type": "n8n-nodes-base.stickyNote",
       "position": [
-        2425,
-        55
+        2432,
+        48
       ],
       "parameters": {
         "content": "## Validation\nSo kỳ, SHA, số GBP và ID bằng chứng trước khi lưu. FastAPI dựng lại dữ liệu trước khi ghi.",
@@ -1013,7 +1013,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "position": [
         3360,
-        440
+        448
       ],
       "parameters": {
         "content": "## Human Approval\nQuản lý xem và duyệt trong Approval Center. Webhook tiếp nhận đúng report ID và version sau khi quản lý bấm gửi.",
@@ -1028,8 +1028,8 @@
       "name": "Delivery",
       "type": "n8n-nodes-base.stickyNote",
       "position": [
-        3835,
-        440
+        3840,
+        448
       ],
       "parameters": {
         "content": "## Delivery\nFastAPI xác thực bản duyệt, nơi nhận và giữ khóa gửi. Kết quả chưa rõ được đưa vào audit.",
@@ -1044,8 +1044,8 @@
       "name": "Monitoring",
       "type": "n8n-nodes-base.stickyNote",
       "position": [
-        4290,
-        440
+        4288,
+        448
       ],
       "parameters": {
         "content": "## Monitoring\nAudit của lần gửi. WF10 ghi lỗi n8n.",
@@ -1061,8 +1061,8 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        3350,
-        890
+        3656,
+        1434
       ],
       "parameters": {
         "content": "## 09 · Sandbox orders\nAuthenticated event ID only. FastAPI locks and acknowledges the event once in PostgreSQL. The current order status and audit are available to staff. Outbox retries use the same event ID.",
@@ -1077,8 +1077,8 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
       "position": [
-        3410,
-        1090
+        3716,
+        1634
       ],
       "webhookId": "34bfb2c7-c6da-4f5d-9934-8b88e59af785",
       "parameters": {
@@ -1102,8 +1102,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        3660,
-        1090
+        3966,
+        1634
       ],
       "parameters": {
         "jsCode": "const id = $input.first().json.body?.event_id;\nif (typeof id !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) throw new Error('Invalid sandbox event ID');\nreturn [{ json: { event_id: id } }];"
@@ -1115,8 +1115,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3920,
-        1090
+        4226,
+        1634
       ],
       "parameters": {
         "method": "POST",
@@ -1141,7 +1141,7 @@
       "typeVersion": 1,
       "position": [
         3300,
-        1450
+        1884
       ],
       "parameters": {
         "height": 435,
@@ -1157,7 +1157,7 @@
       "typeVersion": 2.1,
       "position": [
         3370,
-        1655
+        2089
       ],
       "webhookId": "17e5ede3-5d4f-4f1a-9a8f-55fb55f11111",
       "parameters": {
@@ -1183,7 +1183,7 @@
       "typeVersion": 1.2,
       "position": [
         3370,
-        1785
+        2219
       ],
       "disabled": true,
       "parameters": {
@@ -1209,7 +1209,7 @@
       "typeVersion": 4.2,
       "position": [
         3750,
-        1655
+        2089
       ],
       "parameters": {
         "method": "POST",
@@ -1234,7 +1234,7 @@
       "typeVersion": 4.2,
       "position": [
         230,
-        -225
+        -217
       ],
       "parameters": {
         "method": "POST",
@@ -1250,6 +1250,356 @@
           "id": "RetailOpsHeader01",
           "name": "RetailOps service"
         }
+      }
+    },
+    {
+      "id": "inventory-inventory-automation",
+      "name": "Inventory Automation",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        3280,
+        2540
+      ],
+      "parameters": {
+        "content": "## Inventory Automation\nSQL rules + FEFO + evidence. FastAPI owns stock transactions and idempotency. Run key is a UUID checkpoint. Expiration repeats safely. Reports wait in Approval Center. Only the approved current version can reach Telegram. New schedule stays disabled. HTTP transient retries are bounded; ambiguous delivery is reconciled in backend before any manual replay.",
+        "width": 1840,
+        "height": 640,
+        "color": 5
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "inventory-inventory-trigger",
+      "name": "Inventory trigger",
+      "type": "n8n-nodes-base.webhook",
+      "position": [
+        3360,
+        2750
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "retailops-master-inventory",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "typeVersion": 2,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "RetailOpsHeader01",
+          "name": "RetailOps service"
+        }
+      },
+      "webhookId": "5cc6181b-4907-5619-8d09-2453d2d6cef1"
+    },
+    {
+      "id": "inventory-inventory-schedule-disabled",
+      "name": "Inventory schedule disabled",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "position": [
+        3360,
+        3000
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "typeVersion": 1.2,
+      "disabled": true
+    },
+    {
+      "id": "inventory-inventory-scheduled-identity",
+      "name": "Inventory scheduled identity",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        3590,
+        3000
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{key:'00000000-0000-4000-8000-'+String($execution.id).padStart(12,'0')}}];"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "inventory-inventory-validate-key",
+      "name": "Inventory validate key",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        3590,
+        2750
+      ],
+      "parameters": {
+        "jsCode": "const key=($json.body??$json).key; if(typeof key!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(key)) throw new Error('Expected inventory run UUID'); return [{json:{key}}];"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "inventory-release-expired-holds",
+      "name": "Release expired holds",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        3820,
+        2750
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://automation-api:8000/api/v1/store/service/inventory/expire",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 12000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "typeVersion": 4.2,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "RetailOpsHeader01",
+          "name": "RetailOps service"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1500
+    },
+    {
+      "id": "inventory-inventory-expiration-checkpoint",
+      "name": "Inventory expiration checkpoint",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        4050,
+        2750
+      ],
+      "parameters": {
+        "jsCode": "if($json.statusCode!==200||!Number.isSafeInteger($json.body.expired)) throw new Error('Expiration failed; replay same run key after recovery'); return [{json:{key:$('Inventory validate key').first().json.key,expired:$json.body.expired}}];"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "inventory-inventory-agent-run",
+      "name": "Inventory Agent run",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        4280,
+        2750
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://automation-api:8000/api/v1/store/service/inventory/run",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 12000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({key:$('Inventory validate key').first().json.key}) }}"
+      },
+      "typeVersion": 4.2,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "RetailOpsHeader01",
+          "name": "RetailOps service"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1500
+    },
+    {
+      "id": "inventory-inventory-report-checkpoint",
+      "name": "Inventory report checkpoint",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        4510,
+        2750
+      ],
+      "parameters": {
+        "jsCode": "const status=$json.statusCode; const transient=status===429||status>=500; const retry=transient&&$runIndex<2; if(status!==200&&!retry) throw new Error('Inventory run failed ('+status+'); replay same key after checking Agent Monitoring'); const r=$json.body; if(status===200&&(r.state!=='succeeded'||!r.result?.report_id)) throw new Error('Inventory run incomplete; inspect persisted checkpoint'); return [{json:{retry,status,run_id:r?.id??null,report_id:r?.result?.report_id??null,state:retry?'retrying':'waiting_approval',version:1,approval_url:'http://127.0.0.1:4173/#/admin/approvals'}}];"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "inventory-inventory-transient-retry",
+      "name": "Inventory transient retry",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        4740,
+        2750
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "inventory-retry-condition",
+              "leftValue": "={{ $json.retry }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "typeVersion": 2.2
+    },
+    {
+      "id": "inventory-inventory-bounded-backoff",
+      "name": "Inventory bounded backoff",
+      "type": "n8n-nodes-base.wait",
+      "position": [
+        4740,
+        2950
+      ],
+      "parameters": {
+        "amount": 2,
+        "unit": "seconds"
+      },
+      "typeVersion": 1.1,
+      "webhookId": "inventory-transient-backoff"
+    },
+    {
+      "id": "inventory-inventory-awaiting-approval",
+      "name": "Inventory awaiting approval",
+      "type": "n8n-nodes-base.noOp",
+      "position": [
+        4970,
+        2750
+      ],
+      "parameters": {},
+      "typeVersion": 1
+    },
+    {
+      "id": "inventory-inventory-approved-delivery-trigger",
+      "name": "Inventory approved delivery trigger",
+      "type": "n8n-nodes-base.webhook",
+      "position": [
+        3360,
+        3280
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "retailops-master-inventory-delivery",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "typeVersion": 2,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "RetailOpsHeader01",
+          "name": "RetailOps service"
+        }
+      },
+      "webhookId": "1369b256-b2fc-55e3-8d1e-4622a7267992"
+    },
+    {
+      "id": "inventory-inventory-validate-delivery",
+      "name": "Inventory validate delivery",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        3590,
+        3280
+      ],
+      "parameters": {
+        "jsCode": "const {report_id,version}=$json.body??{}; if(typeof report_id!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(report_id)||!Number.isSafeInteger(version)||version<1) throw new Error('Expected approved report UUID and version'); return [{json:{report_id,version}}];"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "inventory-inventory-approved-telegram",
+      "name": "Inventory approved Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        3820,
+        3280
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://automation-api:8000/api/v1/store/service/inventory/delivery",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 12000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "typeVersion": 4.2,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "RetailOpsHeader01",
+          "name": "RetailOps service"
+        }
+      },
+      "retryOnFail": false,
+      "maxTries": 2,
+      "waitBetweenTries": 1500
+    },
+    {
+      "id": "inventory-inventory-delivery-audit-receipt",
+      "name": "Inventory delivery audit receipt",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        4050,
+        3280
+      ],
+      "parameters": {
+        "jsCode": "const {report_id,version}=$('Inventory validate delivery').first().json; const status=$json.statusCode; if(status!==200&&status!==409) throw new Error('Delivery requires reconciliation before replay ('+status+')'); return [{json:{report_id,version,state:status===409?'blocked':$json.body.state,audit:'retail.catalog_audit',replay:'Never resend an ambiguous delivery automatically'}}];"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "inventory-delivery-note",
+      "name": "Inventory approval and delivery",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3280,
+        3150
+      ],
+      "parameters": {
+        "content": "## Approved inventory report → Telegram → Audit\nOnly report ID + exact version. FastAPI rechecks current approval, content and configured recipient. No automatic retry on ambiguous send. Blocked duplicate/denial is visible in execution.",
+        "width": 1100,
+        "height": 360,
+        "color": 4
       }
     }
   ],
@@ -1769,6 +2119,156 @@
         [
           {
             "node": "Enqueue catalog job and return ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inventory trigger": {
+      "main": [
+        [
+          {
+            "node": "Inventory validate key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inventory schedule disabled": {
+      "main": [
+        [
+          {
+            "node": "Inventory scheduled identity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inventory scheduled identity": {
+      "main": [
+        [
+          {
+            "node": "Inventory validate key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inventory validate key": {
+      "main": [
+        [
+          {
+            "node": "Release expired holds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Release expired holds": {
+      "main": [
+        [
+          {
+            "node": "Inventory expiration checkpoint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inventory expiration checkpoint": {
+      "main": [
+        [
+          {
+            "node": "Inventory Agent run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inventory Agent run": {
+      "main": [
+        [
+          {
+            "node": "Inventory report checkpoint",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inventory report checkpoint": {
+      "main": [
+        [
+          {
+            "node": "Inventory transient retry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inventory transient retry": {
+      "main": [
+        [
+          {
+            "node": "Inventory bounded backoff",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Inventory awaiting approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inventory bounded backoff": {
+      "main": [
+        [
+          {
+            "node": "Inventory Agent run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inventory approved delivery trigger": {
+      "main": [
+        [
+          {
+            "node": "Inventory validate delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inventory validate delivery": {
+      "main": [
+        [
+          {
+            "node": "Inventory approved Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inventory approved Telegram": {
+      "main": [
+        [
+          {
+            "node": "Inventory delivery audit receipt",
             "type": "main",
             "index": 0
           }

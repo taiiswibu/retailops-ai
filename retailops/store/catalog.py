@@ -138,6 +138,7 @@ _COLUMNS = """
   r.source_id, r.source_item_url, r.observed_at, r.price_observed_on, r.reference_vnd, r.reference_url,
   r.brand_id, r.category_id, b.name AS brand, c.name AS category,
   s.name AS source, s.url AS source_url, s.license,
+  p.expiry_required,p.expiry_policy_confirmed,p.stock_unit,p.minimum_stock,
   price.amount_vnd AS sale_vnd, greatest(coalesce(stock.quantity, 0), 0) AS available,
   (p.active AND p.published_version = r.version AND price.amount_vnd IS NOT NULL
     AND coalesce(stock.quantity, 0) > 0) AS can_order
@@ -151,7 +152,7 @@ _JOINS = """
     ORDER BY approved_at DESC, id DESC LIMIT 1
   ) price ON true
   LEFT JOIN LATERAL (
-    SELECT sum(quantity) AS quantity FROM retail.stock_movements WHERE product_id=p.id
+    SELECT sellable AS quantity FROM retail.inventory_balances WHERE product_id=p.id
   ) stock ON true
 """
 
@@ -179,7 +180,8 @@ def search(db, *, public=True, q="", category=None, brand=None, product_id=None,
                 WHEN p.published_version=p.current_version THEN 'published' ELSE 'draft' END=%(state)s)
           AND (%(budget)s::bigint IS NULL OR price.amount_vnd <= %(budget)s)
           AND (NOT %(priced)s OR price.amount_vnd IS NOT NULL)
-        ORDER BY p.sku LIMIT %(limit)s OFFSET %(offset)s
+        ORDER BY CASE WHEN p.sku=upper(%(q)s) OR p.barcode=%(q)s THEN 0 ELSE 1 END,p.sku
+        LIMIT %(limit)s OFFSET %(offset)s
     """, {"public": public, "q": q.strip(), "category": category, "brand": brand, "product": product_id,
           "limit": limit, "offset": offset, "state": state, "budget": budget, "priced": priced_only}).fetchall()
 
@@ -452,15 +454,11 @@ def approve_price(product_id: UUID, body: SalePrice, db: DB, role: Staff):
 
 @router.post("/staff/products/{product_id}/receipt", status_code=201)
 def receive(product_id: UUID, body: Receipt, db: DB, role: Staff):
+    if os.getenv('RETAILOPS_ALLOW_UNCLASSIFIED_RECEIPT') != '1':
+        raise HTTPException(409,'Nhận hàng qua đơn nhập đã duyệt và phiếu nhận có lô; đường nhập cũ chỉ dành cho đối chiếu fixture')
+    from retailops.store.stock import legacy_receipt
     with db.transaction():
-        product = locked_product(db, product_id)
-        row = db.execute("""
-            INSERT INTO retail.stock_movements(product_id,kind,quantity,evidence,actor)
-            VALUES (%s,'receipt',%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id
-        """, (product_id, body.quantity, body.evidence, role)).fetchone()
-        if not row:
-            raise HTTPException(409, "Chứng từ nhập này đã được ghi cho SKU")
-        record_audit(db, role, "stock_receipt", product_id, product["current_version"], str(row["id"]))
+        row = legacy_receipt(db,product_id,body.quantity,body.evidence,role)
     return row
 
 
@@ -577,7 +575,7 @@ def quality(db: DB, role: Staff):
           count(r.brand_id) AS brands, count(r.category_id) AS categories, count(r.package) AS packages,
           count(*) FILTER (WHERE p.active AND p.published_version IS NOT NULL
             AND EXISTS (SELECT 1 FROM retail.sale_prices a WHERE a.product_id=p.id AND a.version=p.published_version)
-            AND (SELECT coalesce(sum(m.quantity),0) FROM retail.stock_movements m WHERE m.product_id=p.id)>0
+            AND (SELECT sellable FROM retail.inventory_balances WHERE product_id=p.id)>0
           ) AS ready_to_sell
        FROM retail.products p JOIN retail.revisions r ON r.product_id=p.id AND r.version=p.current_version
     """).fetchone()

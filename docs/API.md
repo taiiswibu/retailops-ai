@@ -100,3 +100,50 @@ Các tuyến dưới đây có tiền tố `/api/v1/store`. Chế độ vận h�
 | `POST /service/catalog/runs`, `POST /service/report` | Service token dành cho Master, xếp job hoặc tạo nháp. Không có quyền công bố hoặc gửi Telegram. |
 
 [Cách cutover và đối soát](OPERATING_CATALOG.md)
+# Inventory và mua hàng
+
+Các tuyến dưới dùng `/api/v1/store/staff/inventory`, Bearer Admin/Manager hiện có.
+Anonymous 401, role service không có quyền staff 403; UUID không tồn tại 404;
+dữ liệu sai 422, stale version hoặc trạng thái/xung đột nghiệp vụ 409.
+List dùng `q`, `limit=20` (tối đa 100), `offset` và trả `{items,has_more}`.
+Tiền VND nguyên; tổng tiền PO và giá trị tồn có giá vốn trả chuỗi số nguyên để không mất chính xác trên JavaScript. Frontend dùng BigInt để định dạng. API không nhận tổng tiền/available do frontend tự tính.
+
+| Method + phần đường dẫn | Hợp đồng |
+|---|---|
+| GET/POST `/suppliers` | Tìm/lọc active, tạo code/name/contact/address/tax_code/website/terms. Không seed. |
+| GET/PUT `/suppliers/{id}` | Chi tiết, SKU xác nhận, PO và audit; sửa có expected_version, active=false để ngừng. |
+| POST `/suppliers/{id}/products` | product_id và evidence xác nhận nguồn cung bắt buộc. |
+| GET/POST `/purchases` | List status; tạo draft với code, supplier_id, expected_on, document, notes, items(product_id,ordered,unit_cost_vnd). |
+| GET `/purchases/{id}` | Dòng đặt/đã chấp nhận, total_vnd tính backend và các phiếu nhận. |
+| POST `/purchases/{id}/actions/{submit,approve,reject,cancel}` | version bắt buộc, reject/cancel cần reason. State machine ở hồ sơ kho. |
+| POST `/purchases/{id}/receipts` | key UUID, document, items(purchase_item_id,received,accepted,rejected,supplier_lot,manufactured_on?,expires_on?,unit_cost_vnd). Retry payload cũ trả cùng id/replayed=true. |
+| GET `/receipts`, `/receipts/{id}` | List và dòng nhận với lô, hạn, giá nhập. |
+| GET `/balances` | q hỗ trợ SKU/barcode; issue all/out/low; on_hand/reserved/available/sellable, đơn vị và phần giá vốn đã biết. |
+| GET `/batches` | q SKU/barcode/lô, product_id?, state all/valid/near/expired/stocked/empty. |
+| GET `/movements`, `/cost-history` | Lịch sử sổ và chứng từ giá nhập theo batch/PO/supplier; giá vốn null giữ null. |
+| GET/PUT `/policy` | hold_minutes 1–1440, expiry_days 7/15/30, version khi sửa. |
+| PUT `/products/{id}/policy` | expiry_required, stock_unit, minimum_stock, evidence; xác nhận chính sách trước nhận hàng. Không đổi đơn vị khi còn hàng. |
+| POST `/expire` | Release tối đa 100 đơn quá hạn/lượt, gọi lại an toàn. Worker backend có cờ bật, mặc định tắt; khi bật kiểm mỗi 30 giây. |
+| POST `/holds/{order_id}/confirm` | evidence chứng từ xuất, consume reservation một lần, chặn quá hạn/kết thúc. Không xác nhận thanh toán. |
+| GET `/reconciliation` | Danh sách lệch giữa lô, ledger và allocation; rỗng khi khớp. |
+| GET `/analytics` | KPI hiện trạng, units theo đơn vị, giá trị có giá vốn và giới hạn dữ liệu. |
+| GET/POST `/stocktakes`, GET `/stocktakes/{id}` | Tạo code/batches, chụp system_quantity/batch_version. |
+| PUT `/stocktakes/{id}/counts` | version, items(batch_id,counted,reason). |
+| POST `/stocktakes/{id}/actions/{submit,approve,reject}` | version/reason; approve kiểm lại batch_version và reserved, tạo adjustment movement, không overwrite số dư. |
+
+`POST /api/v1/store/orders` giữ request key/items cũ, nay phân bổ FEFO và trả expires_at.
+Cancel thuộc đúng customer; expired/confirmed là terminal. Retry key cũ không tạo đơn mới.
+`POST /api/v1/store/staff/agents/inventory/run` nhận `{key:UUID}`, tạo report draft/telemetry;
+retry sau lỗi inventory dùng cùng key tối đa ba attempt backend, report và checkpoint commit cùng transaction.
+
+Service account chỉ có các tác vụ cố định:
+
+- `POST /api/v1/store/service/inventory/expire`: release quá hạn, không nhận SQL hoặc số tồn.
+- `POST /api/v1/store/service/inventory/run`: `{key:UUID}`; chỉ chạy Inventory Agent.
+- `POST /api/v1/store/service/inventory/delivery`: `{report_id,version}`; chỉ report Inventory đã hoàn tất,
+  tái kiểm approval/digest/đích hiện hành. Không nhận nội dung hoặc người nhận tùy ý.
+- `POST /api/v1/store/service/workflow-errors`: `{execution_id:"error:..."|"check:...",trigger_error}`;
+  idempotent, chỉ lưu định danh lỗi đã lọc, không gửi notification.
+
+Luồng phê duyệt báo cáo dùng các route review hiện có. API nhập tồn cũ trên product chỉ mở ở fixture
+tương thích có flag explicit; UI vận hành dùng PO/receipt. Xem [quy trình kho](INVENTORY_MANAGEMENT.md).

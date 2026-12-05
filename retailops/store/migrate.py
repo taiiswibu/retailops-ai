@@ -8,6 +8,10 @@ def migrate(connection):
     connection.execute("SELECT pg_advisory_xact_lock(701)")
     connection.execute(path.read_text(encoding="utf-8"))
     connection.execute(path.with_name("008_admin_portal.sql").read_text(encoding="utf-8"))
+    connection.execute(path.with_name("009_suppliers.sql").read_text(encoding="utf-8"))
+    connection.execute(path.with_name("010_inventory.sql").read_text(encoding="utf-8"))
+    connection.execute(path.with_name("011_stocktaking.sql").read_text(encoding="utf-8"))
+    connection.execute(path.with_name("012_inventory_automation.sql").read_text(encoding="utf-8"))
 
 
 def main():

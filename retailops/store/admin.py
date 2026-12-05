@@ -21,6 +21,7 @@ AGENTS = {
  "admin": ("Admin Agent", "Soát catalog và việc cần duyệt", ["Catalog retail", "Chất lượng"]),
  "ai-ops": ("AI Ops Agent", "Soát thực thi và lỗi", ["Agent runs retail"]),
  "support": ("Customer Support Agent", "Tra catalog và chuyển hướng hỗ trợ", ["Catalog công bố"]),
+ "inventory": ("Inventory Agent", "Soát tồn, hạn dùng, PO và đối soát sổ kho", ["SQL retail", "Chính sách cửa hàng", "Báo cáo chờ duyệt"]),
 }
 ProductFilter = Literal["all","missing_price","missing_stock","missing_image","ready"]
 RETAIL_PRODUCTS = """
@@ -31,7 +32,7 @@ RETAIL_PRODUCTS = """
  LEFT JOIN retail.categories c ON c.id=r.category_id LEFT JOIN retail.brands b ON b.id=r.brand_id
  LEFT JOIN LATERAL (SELECT amount_vnd FROM retail.sale_prices s WHERE s.product_id=p.id
    AND s.version=p.published_version ORDER BY approved_at DESC,id DESC LIMIT 1) price ON true
- LEFT JOIN LATERAL (SELECT sum(quantity) qty FROM retail.stock_movements m WHERE m.product_id=p.id) stock ON true
+ LEFT JOIN LATERAL (SELECT sellable qty FROM retail.inventory_balances m WHERE m.product_id=p.id) stock ON true
 """
 
 
@@ -159,12 +160,25 @@ def execute(db, agent, actor, key):
         row=db.execute("""INSERT INTO retail.agent_runs(agent,state,request_key)
           VALUES (%s,'running',%s) ON CONFLICT(request_key) DO NOTHING RETURNING id""",(agent,key)).fetchone()
         if not row:
-            saved=db.execute("SELECT * FROM retail.agent_runs WHERE request_key=%s",(key,)).fetchone()
+            saved=db.execute("SELECT * FROM retail.agent_runs WHERE request_key=%s FOR UPDATE",(key,)).fetchone()
             if saved["agent"]!=agent:
                 raise HTTPException(409,"Khóa thực thi đã dùng cho Agent khác")
-            return saved
+            if agent=='inventory' and saved['state']=='failed' and saved['retry_count']<2:
+                row=db.execute("""UPDATE retail.agent_runs SET state='running',retry_count=retry_count+1,
+                    error=NULL,finished_at=NULL,started_at=now() WHERE id=%s RETURNING id""",(saved['id'],)).fetchone()
+            else:
+                return saved
     started=perf_counter()
     try:
+        if agent=='inventory':
+            from retailops.store.inventory_analysis import generate_report
+            # Report and completion checkpoint commit together: retry cannot orphan or duplicate a report.
+            with db.transaction():
+                db.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
+                result=generate_report(db,actor)
+                db.execute("""UPDATE retail.agent_runs SET state='succeeded',finished_at=now(),duration_ms=%s,result=%s
+                    WHERE id=%s""",(round((perf_counter()-started)*1000),Jsonb(result),row['id']))
+            return db.execute('SELECT * FROM retail.agent_runs WHERE id=%s',(row['id'],)).fetchone()
         evidence=overview(db)
         if agent=="sales":
             report=create_report(db,actor)
@@ -191,7 +205,7 @@ def agents(db: DB, role: Staff):
 
 
 @router.post("/staff/agents/{agent}/run")
-def run_agent(agent: Literal["sales","admin","ai-ops"], body: Run, db: DB, role: Staff):
+def run_agent(agent: Literal["sales","admin","ai-ops","inventory"], body: Run, db: DB, role: Staff):
     return execute(db,agent,role,body.key)
 
 
@@ -199,6 +213,12 @@ def run_agent(agent: Literal["sales","admin","ai-ops"], body: Run, db: DB, role:
 def runs(db: DB, role: Staff, limit: Annotated[int,Query(ge=1,le=100)]=30,
          offset: Annotated[int,Query(ge=0,le=10000)]=0):
     rows=db.execute("SELECT * FROM retail.agent_runs ORDER BY started_at DESC,id LIMIT %s OFFSET %s",(limit+1,offset)).fetchall()
+    for row in rows:
+        if row['agent']=='inventory' and row['result']:
+            result=row['result']
+            evidence=result.get('evidence',{})
+            row['result']={'report_id':result.get('report_id'),'alert_count':len(evidence.get('alerts',[])),
+                'truncated':evidence.get('truncated',False),'evidence_at':evidence.get('metrics',{}).get('as_of')}
     return {"items":rows[:limit],"has_more":len(rows)>limit}
 
 
@@ -262,11 +282,14 @@ def review(report_id: UUID, action: Literal["submit","approve","reject","send"],
 def workflows(db: DB, role: Staff):
     return {"url":"http://127.0.0.1:5678/workflow/RetailOpsDay3Master",
       "branches":[{"name":"Báo cáo retail","schedule":"Thủ công","trigger":"/staff/agents/sales/run"},
+                  {"name":"Inventory Agent và báo cáo kho","schedule":"Lịch mới tắt; webhook thủ công","trigger":"/service/inventory/run"},
+                  {"name":"Hết hạn giữ hàng","schedule":"Backend 30 giây có cờ bật; mặc định tắt; chạy tay an toàn","trigger":"/service/inventory/expire"},
                   {"name":"Thu thập catalog","schedule":"Đã cấu hình · tắt","trigger":"/staff/catalog/runs"},
                   {"name":"Phê duyệt và Telegram","schedule":"Theo quyết định người duyệt","trigger":None},
                   {"name":"WF10","schedule":"Error Trigger","trigger":None}],
       "collection":db.execute("""SELECT id,state,created_at,finished_at,requests,error,next_page
         FROM open_catalog.crawl_runs WHERE actor LIKE 'retail-%%' ORDER BY created_at DESC LIMIT 30""").fetchall(),
+      "errors":db.execute("SELECT event_key,event_type,created_at FROM retail.workflow_events ORDER BY created_at DESC LIMIT 30").fetchall(),
       "reports":db.execute("""SELECT id,state,created_at,generated_by,delivery_mode FROM retail.reports
         ORDER BY created_at DESC,id LIMIT 30""").fetchall()}
 
@@ -283,5 +306,6 @@ def system(db: DB, role: Staff):
       "FastAPI":"serving","n8n":"ready" if n8n else "unreachable",
       "Data Collection": "enabled" if os.getenv("RETAILOPS_CATALOG_WORKER")=="1" else "disabled",
       "Agent Runtime":"local","Telegram":os.getenv("RETAILOPS_DELIVERY","mock"),
+      "Reservation expiry worker":"enabled (30s)" if os.getenv('RETAILOPS_EXPIRATION_WORKER')=='1' else 'disabled; manual API available',
       "telegram_configured":bool(os.getenv("TELEGRAM_BOT_TOKEN") and os.getenv("TELEGRAM_CHAT_ID")),
       "telegram_probe":"Chưa gửi tin để kiểm tra","incidents":"Chưa có module incident riêng"}

@@ -21,6 +21,7 @@ import {
   type Source,
 } from "./storeApi";
 import "./admin.css";
+import { SupplierPage, PurchasePage, InventoryRecords, StocktakePage, InventoryAnalytics } from "./InventoryAdmin";
 
 type Row = Record<string, unknown>;
 type Page = { items: Row[]; has_more: boolean };
@@ -81,9 +82,16 @@ const groups = [
       ["categories", "Danh mục"],
       ["brands", "Thương hiệu"],
       ["prices", "Giá bán"],
+      ["cost-history", "Giá nhập và giá vốn"],
       ["orders", "Đơn hàng"],
       ["customers", "Khách hàng"],
       ["inventory", "Tồn kho"],
+      ["suppliers", "Nhà cung cấp"],
+      ["purchases", "Đơn nhập hàng"],
+      ["receipts", "Nhận hàng"],
+      ["batches", "Quản lý lô"],
+      ["expiry", "Hạn sử dụng"],
+      ["stocktakes", "Kiểm kê"],
       ["movements", "Lịch sử nhập, giữ, nhả"],
     ],
   },
@@ -216,11 +224,13 @@ function Records({
   token,
   revision,
   issue = "all",
+  action,
 }: {
   kind: string;
   token: string;
   revision: number;
   issue?: string;
+  action?: (path: string, init: RequestInit) => Promise<boolean>;
 }) {
   const [q, setQ] = useState("");
   const [offset, setOffset] = useState(0);
@@ -300,6 +310,8 @@ function Records({
                 <Table rows={data.items as Row[]} />
                 <h3>Biến động tồn</h3>
                 <Table rows={data.movements as Row[]} />
+                {action && data.status === "reserved" && <form className="retail-form" onSubmit={async e => {e.preventDefault(); const f=new FormData(e.currentTarget); await action(`staff/inventory/holds/${data.id}/confirm`,json({evidence:f.get("evidence")}));}}>
+                  <p>Xác nhận xuất kho theo chứng từ. Chưa ghi nhận thanh toán hoặc doanh thu.</p><label>Chứng từ xuất kho<input name="evidence" required maxLength={240} /></label><button>Xác nhận xuất hàng đang giữ</button></form>}
               </>
             )}
           </Load>
@@ -723,7 +735,7 @@ function Agents({
         <a href="#/admin/sources">Mở thực thi và lịch sử thu thập</a>
       </Panel>
       <Panel title="Backlog Agent">
-        <p>QA Agent, Inventory Agent nâng cao và OpenClaw chưa khả dụng.</p>
+        <p>QA Agent và OpenClaw chưa khả dụng.</p>
       </Panel>
     </>
   );
@@ -739,6 +751,7 @@ function Workflows({
   action: Action;
 }) {
   type Workflows = {
+    errors: Row[];
     url: string;
     branches: { name: string; schedule: string; trigger: string | null }[];
     collection: Row[];
@@ -787,6 +800,7 @@ function Workflows({
           <Panel title="Kết quả báo cáo cửa hàng">
             <Table rows={data.reports} />
           </Panel>
+          <Panel title="WF10 · Lỗi và phép kiểm ghi nhận"><Table rows={data.errors} /></Panel>
         </>
       )}
     </Load>
@@ -856,7 +870,6 @@ export function AdminPortal() {
       "sales",
       "products-bi",
       "customers-bi",
-      "inventory-bi",
     ].includes(page)
   )
     content = <Dashboard token={token} revision={revision} page={page} />;
@@ -864,6 +877,11 @@ export function AdminPortal() {
     content = (
       <CatalogPanel {...shared} facets={facets.data} sources={sources.data} />
     );
+  else if (page === "suppliers") content = <SupplierPage {...shared} />;
+  else if (page === "stocktakes") content = <StocktakePage {...shared} />;
+  else if (page === "inventory-bi") content = <InventoryAnalytics {...shared} />;
+  else if (page === "purchases") content = <PurchasePage {...shared} />;
+  else if (["inventory", "receipts", "batches", "expiry", "movements", "cost-history"].includes(page)) content = <InventoryRecords key={page} kind={page} {...shared} />;
   else if (page === "prices")
     content = (
       <Panel title="Duyệt giá bán">
@@ -918,6 +936,7 @@ export function AdminPortal() {
           kind={page === "reference-prices" ? "prices" : page}
           token={token}
           revision={revision}
+          action={action}
         />
       </Panel>
     );

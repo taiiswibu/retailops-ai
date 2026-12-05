@@ -9,16 +9,16 @@ Baseline là SQL, tìm kiếm và template local. Tiêu chí kiểm là KPI kh�
 ## Các khu vực
 
 - **Điều hành** có Dashboard, Sales/Product/Customer/Inventory Analytics, Decision Center. Thẻ KPI dẫn tới bản ghi, lọc ngày áp dụng cho đơn theo Asia/Ho_Chi_Minh; catalog và khách là hiện trạng. Cơ cấu danh mục dùng ECharts. Không có đơn thì biểu đồ trống. Revenue là null vì chưa có mô hình payment/fulfillment ghi nhận doanh thu.
-- **Cửa hàng** giữ biểu mẫu catalog đã kiểm thử. Danh mục cây và thương hiệu có trang riêng. Giá có danh sách cần xử lý và mở quản lý giá theo phiên bản. Đơn có chi tiết dòng hàng và movement. Khách, tồn và lịch sử có tìm kiếm/phân trang. Trạng thái chỉ dùng reserved/cancelled hiện có. Các bước PO, lô/hạn và giao nhận nằm trong roadmap.
+- **Cửa hàng** giữ biểu mẫu catalog đã kiểm thử. Danh mục cây và thương hiệu có trang riêng. Giá có danh sách cần xử lý và mở quản lý giá theo phiên bản. Đơn có chi tiết dòng hàng và movement. Khách, tồn và lịch sử có tìm kiếm/phân trang. Trạng thái chỉ dùng reserved/cancelled hiện có. Supplier, PO/receipt, lô/hạn, kiểm kê và Inventory Analytics đã được nối trong milestone inventory; payment và giao vận đầy đủ vẫn theo roadmap.
 - **Data Intelligence** chứa nguồn, import, job, checkpoint và lỗi. Data Quality theo tập SKU hiện hành; lịch sử tham chiếu đọc revisions. Provenance và blocker feed đủ quyền tiếp tục hiện rõ.
-- **Agent Center** thực thi Sales, Admin và AI Ops bằng SQL/template local. Support Agent có telemetry từ câu hỏi thật, chỉ lưu số kết quả và loại evidence trong run. Data Collection là pipeline job Python có lịch sử riêng. QA/OpenClaw/Inventory Agent nâng cao có nhãn backlog.
+- **Agent Center** thực thi Sales, Admin và AI Ops bằng SQL/template local. Support Agent có telemetry từ câu hỏi thật, chỉ lưu số kết quả và loại evidence trong run. Data Collection là pipeline job Python có lịch sử riêng. Inventory Agent đọc SQL retail, tạo báo cáo kho có evidence và telemetry. QA/OpenClaw giữ backlog.
 - **Approval Center** có list, edit, submit, reject có lý do, approve và send. Mỗi report revision lưu content và evidence. Chỉ draft/rejected hiện hành được sửa. Sau chỉnh sửa phải trình/duyệt lại. Digest ràng buộc nội dung và đích Telegram. Gửi khóa hàng một lần, stale version và gửi trùng trả 409.
 - **Workflow Center** hiển thị các nhánh đã triển khai, link n8n, job được điều phối và kết quả báo cáo. Lịch sử ở đây là log nghiệp vụ từ FastAPI/PostgreSQL và crawl job, chưa đồng bộ toàn bộ execution nội bộ n8n. Master tạo nháp sẽ ghi run Sales. Lịch catalog giữ tắt.
 - **System Monitoring** đọc DB và HTTP readiness n8n, trạng thái cấu hình worker/local runtime/Telegram. Telegram hiển thị mode và đã cấu hình, không gửi probe. Audit dùng retail.catalog_audit, chưa có module incident riêng.
 
 ## KPI và telemetry
 
-Tổng catalog tính SKU retail; công bố đòi active và published_version. Đủ bán đòi thêm giá của bản công bố và tổng stock movement dương. Thiếu giá/thiếu tồn áp dụng sản phẩm active. Tên Việt/ảnh/giá tham chiếu đo trên revision hiện hành, tỷ lệ có thể tính bằng số mục / tổng SKU. API nêu phạm vi hiện trạng. Reference price luôn riêng với sale price. Giá trị đơn đã đặt gồm cả đơn hủy, giá trị đang giữ chỉ reserved. Revenue và các giá trị chưa có nguồn giữ null.
+Tổng catalog tính SKU retail; công bố đòi active và published_version. Đủ bán đòi thêm giá của bản công bố và sellable từ view inventory_balances dương. Thiếu giá/thiếu tồn áp dụng sản phẩm active. Tên Việt/ảnh/giá tham chiếu đo trên revision hiện hành, tỷ lệ có thể tính bằng số mục / tổng SKU. API nêu phạm vi hiện trạng. Reference price luôn riêng với sale price. Giá trị đơn đã đặt gồm cả đơn hủy, giá trị đang giữ chỉ reserved. Revenue và các giá trị chưa có nguồn giữ null.
 
 Agent run có thời gian bắt đầu/kết thúc, duration_ms, trạng thái và kết quả/lỗi đã lọc. Các adapter local không dùng provider/model/token/cost nên các trường này null. Retry bằng request key trả cùng run, không sinh report lặp. Run bị ngắt có thể còn running; vận hành kiểm sự cố trước khi tạo yêu cầu mới. Cost và chất lượng nội dung chưa được đo tự động trong portal. Evaluation hỗ trợ cũ còn là benchmark riêng.
 
@@ -52,4 +52,10 @@ Endpoint approve cũ từ chối để buộc dùng luồng có phiên bản. En
 
 ## Chạy
 
-Dùng start.ps1, status.ps1, stop.ps1 local ở thư mục chính, bộ chọn worktree theo feature/admin-portal. Mở /#/admin để vào portal. Storefront giữ UI hiện tại; thay đổi ở phần import component quản trị. Phần tiếp theo ưu tiên feed và dữ liệu kho thật, sau đó lô/hạn, payment, test CI và telemetry n8n chi tiết khi có quyền API phù hợp.
+Dùng start.ps1, status.ps1, stop.ps1 local ở thư mục chính, bộ chọn worktree theo feature/inventory. Mở /#/admin để vào portal. Storefront giữ UI hiện tại; thay đổi ở phần import component quản trị. Phần tiếp theo ưu tiên feed và dữ liệu kho thật, sau đó lô/hạn, payment, test CI và telemetry n8n chi tiết khi có quyền API phù hợp.
+
+## Mở rộng Inventory
+
+Các trang mua hàng/kho dùng API thật và schema retail, không seed giao dịch vào runtime.
+[Quy trình, bảng dữ liệu, KPI, ảnh TEST, retry và giới hạn](INVENTORY_MANAGEMENT.md).
+Lịch mới mặc định tắt; báo cáo gửi theo phiên bản được quản lý duyệt.
