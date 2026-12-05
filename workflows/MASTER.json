@@ -1131,6 +1131,99 @@
           "name": "RetailOps service"
         }
       }
+    },
+    {
+      "id": "RetailOpsDay41-note",
+      "name": "Catalog · Collect, validate and review",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3300,
+        1450
+      ],
+      "parameters": {
+        "height": 435,
+        "width": 1020,
+        "color": 4,
+        "content": "## 10 · Data collection and catalog review\nAuthenticated manual webhook queues a bounded asynchronous job in FastAPI. Python validates data and saves checkpoints in PostgreSQL. Staff preview quality and Admin approves publication in RetailOps. Check monitoring there for job status and failures. Schedule stays disabled."
+      }
+    },
+    {
+      "id": "RetailOpsDay41-webhook",
+      "name": "Queue catalog collection manually",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        3370,
+        1655
+      ],
+      "webhookId": "17e5ede3-5d4f-4f1a-9a8f-55fb55f11111",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "retailops-master-catalog",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "RetailOpsHeader01",
+          "name": "RetailOps service"
+        }
+      }
+    },
+    {
+      "id": "RetailOpsDay41-schedule",
+      "name": "Catalog schedule (disabled)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        3370,
+        1785
+      ],
+      "disabled": true,
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "RetailOpsDay41-job",
+      "name": "Enqueue catalog job and return ID",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3750,
+        1655
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://automation-api:8000/api/v1/commerce/service/catalog/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "RetailOpsHeader01",
+          "name": "RetailOps service"
+        }
+      }
     }
   ],
   "connections": {
@@ -1627,6 +1720,28 @@
         [
           {
             "node": "Read order and acknowledge once",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Queue catalog collection manually": {
+      "main": [
+        [
+          {
+            "node": "Enqueue catalog job and return ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Catalog schedule (disabled)": {
+      "main": [
+        [
+          {
+            "node": "Enqueue catalog job and return ID",
             "type": "main",
             "index": 0
           }
