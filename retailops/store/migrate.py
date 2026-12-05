@@ -7,6 +7,7 @@ def migrate(connection):
     path = Path(__file__).resolve().parents[2] / "sql" / "007_retail_catalog.sql"
     connection.execute("SELECT pg_advisory_xact_lock(701)")
     connection.execute(path.read_text(encoding="utf-8"))
+    connection.execute(path.with_name("008_admin_portal.sql").read_text(encoding="utf-8"))
 
 
 def main():

@@ -1,5 +1,7 @@
 """Operational orders, support and reporting. All business reads use retail.*."""
 import re
+from time import perf_counter
+from psycopg.types.json import Jsonb
 from typing import Annotated
 from uuid import UUID
 
@@ -158,6 +160,20 @@ class Question(Input):
 
 @router.post("/support", dependencies=WRITE)
 def ask(body: Question, request: Request, db: DB):
+    started=perf_counter()
+    run=db.execute("INSERT INTO retail.agent_runs(agent,state) VALUES ('support','running') RETURNING id").fetchone()
+    try:
+        result=answer_support(body,request,db)
+        db.execute("UPDATE retail.agent_runs SET state='succeeded',finished_at=now(),duration_ms=%s,result=%s WHERE id=%s",
+                   (round((perf_counter()-started)*1000),Jsonb({"matches":len(result["items"]),"evidence":"retail catalog"}),run["id"]))
+        return result
+    except Exception:
+        db.execute("UPDATE retail.agent_runs SET state='failed',finished_at=now(),error='support_failed',duration_ms=%s WHERE id=%s",
+                   (round((perf_counter()-started)*1000),run["id"]))
+        raise
+
+
+def answer_support(body, request, db):
     peer = request.client.host if request.client else "local"
     rate_limit(db, f"support:{peer}", 30, scope=STORE_AUTH)
     question = body.message.strip().lower()
@@ -205,7 +221,10 @@ def staff_report(db: DB, role: Staff):
 
 @router.post("/service/report", status_code=201)
 def master_report(db: DB, role: Service):
-    return create_report(db, "retail-master")
+    from uuid import uuid4
+    from retailops.store.admin import execute
+    result = execute(db, "sales", "retail-master", uuid4())
+    return {"id": result["result"]["report_id"], "state": "draft"}
 
 
 def create_report(db, actor):
@@ -217,15 +236,18 @@ def create_report(db, actor):
         f"Đơn giữ hàng: {values['reservations']} · {values['reserved_vnd']:,} VND đang giữ\n"
         "Doanh thu: chưa có dữ liệu bán hàng đã ghi nhận."
     )
-    return db.execute("""
-        INSERT INTO retail.reports(content,generated_by) VALUES (%s,%s) RETURNING id,state
-    """, (content, actor)).fetchone()
+    with db.transaction():
+        report = db.execute('INSERT INTO retail.reports(content,generated_by) VALUES (%s,%s) RETURNING id,state',
+                            (content,actor)).fetchone()
+        db.execute('INSERT INTO retail.report_versions(report_id,version,content,evidence,actor) VALUES (%s,1,%s,%s,%s)',
+                   (report['id'],content,Jsonb(values),actor))
+    return report
 
 
 @router.get("/staff/reports")
 def reports(db: DB, role: Staff):
     return db.execute("""
-        SELECT id,content,state,created_at,delivery_mode FROM retail.reports ORDER BY created_at DESC,id LIMIT 20
+        SELECT id,content,state,version,created_at,delivery_mode FROM retail.reports ORDER BY created_at DESC,id LIMIT 20
     """).fetchall()
 
 
@@ -238,23 +260,17 @@ def locked_report(db, report_id):
 
 @router.post("/staff/reports/{report_id}/approve")
 def approve_report(report_id: UUID, db: DB, role: Staff):
-    target = delivery.destination()
-    with db.transaction():
-        report = locked_report(db, report_id)
-        if report["state"] != "draft":
-            raise HTTPException(409, "Báo cáo không còn là bản nháp")
-        db.execute("UPDATE retail.reports SET state='approved',approved_by=%s,delivery_digest=%s WHERE id=%s",
-                   (role, delivery.digest([target, report["content"]]), report_id))
-        record_audit(db, role, "report_approved", detail=str(report_id))
-    return {"state": "approved"}
+    raise HTTPException(409, "Duyệt qua luồng review kèm phiên bản hiện hành")
 
 
 @router.post("/staff/reports/{report_id}/send")
-def send_report(report_id: UUID, db: DB, role: Staff):
+def send_report(report_id: UUID, db: DB, role: Staff, expected_version: int | None = None):
+    if expected_version is None:
+        raise HTTPException(422, "Cần phiên bản báo cáo")
     target = delivery.destination()
     with db.transaction():
         report = locked_report(db, report_id)
-        if report["state"] != "approved" or report["delivery_digest"] != delivery.digest([target, report["content"]]):
+        if (expected_version is not None and report["version"] != expected_version) or report["state"] != "approved" or report["delivery_digest"] != delivery.digest([target, report["content"]]):
             raise HTTPException(409, "Chưa duyệt đúng nội dung và đích Telegram")
         db.execute("UPDATE retail.reports SET state='sending' WHERE id=%s", (report_id,))
     outcome, message_id, error = delivery.send(target, report["content"])
