@@ -262,7 +262,11 @@ export function Storefront({ path }: { path: string }) {
     }).finally(() => { if (!controller.signal.aborted) setSessionLoading(false) })
     return () => controller.abort()
   }, [])
-  const saveCart = (value: Cart) => { rememberCart(value); setCart(value) }
+  const saveCart = (value: Cart) => {
+    rememberCart(value)
+    setCart(value)
+    if (!value.lines.length) setNotice("")
+  }
   function add(item: Product) {
     const found = cart.lines.find(line => line.item.sku === item.sku)
     if (found?.quantity === 99 || (!found && cart.lines.length === 30)) {

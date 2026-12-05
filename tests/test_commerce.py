@@ -187,6 +187,8 @@ async def test_knowledge_and_support_boundaries(sandbox, monkeypatch):
                   "keywords": "giao hàng vận chuyển"}
         assert (await client.put("staff/knowledge/shipping", json=policy, headers=MANAGER)).status_code == 403
         assert (await client.put("staff/knowledge/shipping", json=policy, headers=ADMIN)).json()["version"] == 2
+        unsafe_policy = {**policy, "content": "Liên hệ customer@example.invalid để nhận thông tin."}
+        assert (await client.put("staff/knowledge/shipping", json=unsafe_policy, headers=ADMIN)).status_code == 422
         latest = await ask("Có giao hàng thật không?")
         assert latest["citations"][0]["version"] == 2 and latest["text"] == policy["content"]
         monkeypatch.setenv("GEMINI_API_KEY", "fixture-provider-not-used")
@@ -210,3 +212,13 @@ def test_event_dedup_concurrently(sandbox):
             return outbox.accept(db, order["events"][0]["id"])["duplicate"]
     with ThreadPoolExecutor(max_workers=2) as workers:
         assert sorted(workers.map(lambda _: receive(), range(2))) == [False, True]
+
+
+@pytest.mark.anyio
+async def test_support_rate_limit(sandbox):
+    async with browser() as guest:
+        for _ in range(30):
+            result = await guest.post("support/ask", json={"message": "Có giao hàng thật không?"})
+            assert result.status_code == 200
+        blocked = await guest.post("support/ask", json={"message": "Có giao hàng thật không?"})
+        assert blocked.status_code == 429 and blocked.headers["Retry-After"] == "60"

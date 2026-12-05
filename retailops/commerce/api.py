@@ -1,3 +1,4 @@
+import re
 from typing import Annotated
 from uuid import UUID
 
@@ -183,6 +184,10 @@ def resolve_ticket(ticket_id: UUID, role: Staff, db: DB):
 
 
 DocId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9-]{1,39}$")]
+PRIVATE_TEXT = re.compile(
+    r"[\w.+-]+@[\w.-]+\.[a-z]{2,}|\bBearer\s+\S+|\b(?:api[_ -]?key|password|token|secret)\s*[:=]\s*\S+",
+    re.IGNORECASE,
+)
 
 
 @router.get("/knowledge")
@@ -203,6 +208,8 @@ class Policy(Input):
 
 @router.put("/staff/knowledge/{document_id}", status_code=201)
 def publish_policy(document_id: DocId, body: Policy, role: Admin, db: DB):
+    if any(PRIVATE_TEXT.search(value) for value in (body.title, body.keywords, body.content)):
+        raise HTTPException(422, "Chính sách công khai không được chứa email hoặc thông tin xác thực")
     with db.transaction():
         db.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("sandbox-knowledge:" + document_id,))
         version = db.execute("""
