@@ -3,15 +3,15 @@ import { Load, Terms } from "./RetailStore"
 import { store, useStore, json, label, vnd, type Facets, type Product, type Quality, type Result, type Source } from "./storeApi"
 
 type Job = { id: string; state: string; products: number; created_at: string; error: string | null; requests: number; rejected: number | null; duplicates: number | null }
-type Report = { id: string; content: string; state: string; delivery_mode?: string }
+
 type Action = (path: string, init: RequestInit) => Promise<boolean>
-type Summary = { published: number; customers: number; reservations: number; reserved_vnd: number }
+
 type History = { audit: { action: string; version: number; actor: string; detail: string; created_at: string }[]
   prices: { amount_vnd: number; version: number; approved_at: string }[] }
 
 function text(data: FormData, key: string) { return String(data.get(key) || "").trim() || null }
 
-function Login({ onLogin }: { onLogin: (token: string) => void }) {
+export function Login({ onLogin }: { onLogin: (token: string) => void }) {
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -106,7 +106,7 @@ function ItemHistory({ id, token, revision }: { id: string; token: string; revis
     </li>)}</ul> : <p>Chưa có giá bán được duyệt.</p>}</>}</Load>
 }
 
-function Taxonomy({ facets, action }: { facets?: Facets; action: Action }) {
+export function Taxonomy({ facets, action, kind }: { facets?: Facets; action: Action; kind?: "categories" | "brands" }) {
   async function submit(event: FormEvent<HTMLFormElement>, type: "categories" | "brands") {
     event.preventDefault()
     const form = event.currentTarget
@@ -116,21 +116,21 @@ function Taxonomy({ facets, action }: { facets?: Facets; action: Action }) {
     if (await action(`staff/${type}${id ? `/${id}` : ""}`, json(body, id ? "PUT" : "POST"))) form.reset()
   }
   return <section className="retail-panel"><h2>Danh mục và thương hiệu</h2>
-    <form className="retail-form" onSubmit={event => submit(event, "categories")}>
+    {kind !== "brands" && <form className="retail-form" onSubmit={event => submit(event, "categories")}>
       <label>Danh mục cần sửa<select name="id"><option value="">Tạo mới</option><Terms items={facets?.categories} tree /></select></label>
       <label>Tên danh mục<input name="name" required maxLength={120} /></label>
       <label>Danh mục cha<select name="parent_id"><option value="">Cấp gốc</option><Terms items={facets?.categories} tree /></select></label>
       <button className="button secondary">Lưu danh mục</button>
-    </form>
-    <form className="retail-form" onSubmit={event => submit(event, "brands")}>
+    </form>}
+    {kind !== "categories" && <form className="retail-form" onSubmit={event => submit(event, "brands")}>
       <label>Thương hiệu cần sửa<select name="id"><option value="">Tạo mới</option><Terms items={facets?.brands} /></select></label>
       <label>Tên thương hiệu<input name="name" required maxLength={120} /></label>
       <button className="button secondary">Lưu thương hiệu</button>
-    </form>
+    </form>}
   </section>
 }
 
-function SourcePanel({ token, revision, action, sources }: { token: string; revision: number; action: Action; sources?: Source[] }) {
+export function SourcePanel({ token, revision, action, sources, admin = true }: { token: string; revision: number; action: Action; sources?: Source[]; admin?: boolean }) {
   const jobs = useStore<Job[]>("staff/source-runs", token, revision)
   const quality = useStore<Quality>("staff/quality", token, revision)
   const [invalid, setInvalid] = useState("")
@@ -160,13 +160,13 @@ function SourcePanel({ token, revision, action, sources }: { token: string; revi
     </section>
     <section className="retail-panel"><h2>Nguồn và nhập danh mục</h2>
       <ul className="retail-rows">{sources?.map(source => <li key={source.id}><span>{source.name}</span><span>{source.license}</span></li>)}</ul>
-      <form className="retail-form" onSubmit={newSource}>
+      {admin && <form className="retail-form" onSubmit={newSource}>
         <label>Tên nguồn<input name="name" required maxLength={120} /></label>
         <label>URL tham chiếu<input name="url" required type="url" /></label>
         <label>Điều kiện tái sử dụng<input name="license" required maxLength={120} /></label>
         <label>Chứng từ hoặc bằng chứng quyền<input name="evidence" required maxLength={240} /></label>
         <button className="button secondary">Khai báo nguồn</button>
-      </form>
+      </form>}
       <form className="retail-form" onSubmit={importFeed}>
         <label>Nguồn đã duyệt<select name="source" required><option value="">Chọn nguồn</option>
           {sources?.map(source => <option key={source.id} value={source.id}>{source.name}</option>)}</select></label>
@@ -188,7 +188,7 @@ function SourcePanel({ token, revision, action, sources }: { token: string; revi
   </div>
 }
 
-function CatalogPanel({ token, revision, action, facets, sources }: { token: string; revision: number; action: Action; facets?: Facets; sources?: Source[] }) {
+export function CatalogPanel({ token, revision, action, facets, sources }: { token: string; revision: number; action: Action; facets?: Facets; sources?: Source[] }) {
   const [query, setQuery] = useState({ params: "", offset: 0 })
   const [expanded, setExpanded] = useState("")
   const [selected, select] = useState<Record<string, number>>({})
@@ -206,7 +206,7 @@ function CatalogPanel({ token, revision, action, facets, sources }: { token: str
       items: Object.entries(selected).map(([id, version]) => ({ id, version })) }))) select({})
   }
   return <div className="retail-admin">
-    <Taxonomy facets={facets} action={action} />
+
     <section className="retail-panel"><details><summary>Thêm sản phẩm</summary>
       <ProductForm action={action} facets={facets} sources={sources} /></details></section>
     <section className="retail-panel"><h2>Danh sách sản phẩm</h2>
@@ -247,61 +247,4 @@ function CatalogPanel({ token, revision, action, facets, sources }: { token: str
       </>}</Load>
     </section>
   </div>
-}
-
-function Reports({ token, action, revision }: { token: string; action: Action; revision: number }) {
-  const summary = useStore<Summary>("staff/summary", token, revision)
-  const reports = useStore<Report[]>("staff/reports", token, revision)
-  return <section className="retail-panel"><h2>Tổng quan vận hành</h2>
-    <Load result={summary}>{data => <p>{data.published} sản phẩm đã công bố · {data.customers} tài khoản · {data.reservations} đơn giữ hàng · {vnd(data.reserved_vnd)} đang giữ.</p>}</Load>
-    <p>Doanh thu chưa có dữ liệu bán hàng đã ghi nhận.</p>
-    <button className="button secondary" onClick={() => action("staff/report", { method: "POST" })}>Tạo bản nháp vận hành</button>
-    <Load result={reports}>{items => items.length ? <ul className="retail-rows">{items.map(report => <li key={report.id}>
-      <div><pre>{report.content}</pre><small>{report.state}{report.delivery_mode && ` · ${report.delivery_mode}`}</small></div>
-      {report.state === "draft" && <button className="button secondary" onClick={() => action(`staff/reports/${report.id}/approve`, { method: "POST" })}>Duyệt báo cáo</button>}
-      {report.state === "approved" && <button className="button secondary" onClick={() => {
-        if (window.confirm("Gửi bản báo cáo đã duyệt tới Telegram đang cấu hình?")) void action(`staff/reports/${report.id}/send`, { method: "POST" })
-      }}>Gửi Telegram</button>}
-    </li>)}</ul> : <p>Chưa có báo cáo vận hành.</p>}</Load>
-  </section>
-}
-
-export function RetailAdmin() {
-  const [token, setToken] = useState("")
-  const [revision, setRevision] = useState(0)
-  const [tab, setTab] = useState<"catalog" | "source" | "report">("catalog")
-  const [busy, setBusy] = useState(false)
-  const [message, setMessage] = useState("")
-  const [error, setError] = useState("")
-  const facets = useStore<Facets>(token ? "staff/facets" : "", token, revision)
-  const sources = useStore<Source[]>(token ? "staff/sources" : "", token, revision)
-  async function action(path: string, init: RequestInit) {
-    if (busy) return false
-    setBusy(true); setError(""); setMessage("")
-    try {
-      const response = await store<{ imported?: number; duplicates?: number; published?: number }>(path, init, token)
-      setMessage(response.imported !== undefined ? `Đã nhập ${response.imported} mục, bỏ qua ${response.duplicates} mục trùng.` :
-        response.published !== undefined ? `Đã công bố ${response.published} mục.` : "Đã cập nhật.")
-      setRevision(v => v + 1)
-      return true
-    } catch (failure) { setError((failure as Error).message); return false }
-    finally { setBusy(false) }
-  }
-  return <div className="retail-shell"><main className="retail-main">
-    {!token ? <Login onLogin={setToken} /> : <>
-      <h1>Quản lý siêu thị</h1>
-      <nav className="retail-actions" aria-label="Quản trị">
-        <button className="button secondary" onClick={() => setTab("catalog")} aria-pressed={tab === "catalog"}>Sản phẩm</button>
-        <button className="button secondary" onClick={() => setTab("source")} aria-pressed={tab === "source"}>Nguồn dữ liệu</button>
-        <button className="button secondary" onClick={() => setTab("report")} aria-pressed={tab === "report"}>Báo cáo vận hành</button>
-        <a href="#/store">Cửa hàng</a><button className="button secondary" onClick={() => { setToken(""); setError(""); setMessage("") }}>Đăng xuất</button>
-      </nav>
-      {error && <p role="alert" className="retail-alert">{error}</p>}{message && <p role="status" className="retail-alert">{message}</p>}
-      <fieldset disabled={busy}>
-        {tab === "catalog" && <CatalogPanel token={token} revision={revision} action={action} facets={facets.data} sources={sources.data} />}
-        {tab === "source" && <SourcePanel token={token} revision={revision} action={action} sources={sources.data} />}
-        {tab === "report" && <Reports token={token} revision={revision} action={action} />}
-      </fieldset>
-    </>}
-  </main></div>
 }

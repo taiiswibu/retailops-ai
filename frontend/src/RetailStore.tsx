@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react"
 import { Package, Search, ShoppingBasket, Store as StoreIcon } from "lucide-react"
 import { store, useStore, vnd, json, label, type Account, type Facets, type Product, type Order, type Result, type Term } from "./storeApi"
-import { RetailAdmin } from "./RetailAdmin"
+import { AdminPortal as RetailAdmin } from "./AdminPortal"
 import "./retail.css"
 
 type Cart = { key: string; lines: { item: Product; quantity: number }[] }
