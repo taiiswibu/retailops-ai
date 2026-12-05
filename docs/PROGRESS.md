@@ -1,4 +1,40 @@
-# Progress / handoff — 2026-12-04
+# Progress / handoff — 2026-12-05
+
+## Day 4.1 · Catalog mở và quan sát giá
+
+- Quyết định. Khách và Support cần nhận diện đúng sản phẩm và nguồn giá. Admin dùng chất lượng và mẫu đối chiếu để duyệt. Baseline là GTIN, JSON và SQL. Chưa có xác nhận bằng người dùng thật. [Decision card và khảo sát](DAY4_REAL_DATA.md).
+- Pilot thật. 14 request trong 92,06 giây, 118/169 mục hợp lệ, loại 51, trùng 0. Có 100 URL ảnh hợp lệ theo định dạng/GTIN, 49 tên Việt và một trong bốn quan sát VND ghép được. Đối chiếu 30 mục với nguồn đã chụp, 10 ảnh HTTP, 1 sản phẩm và 1 giá trực tiếp. Đã duyệt 30 mẫu và công bố bản pilot vào Storefront local.
+- Tự động hóa. Master giữ nhánh Day 3–4, thêm webhook catalog nhận ID bất đồng bộ. Thiếu auth HTTP 403. Có auth HTTP 200 và job queued. Job gặp 503, tiếp tục cùng ID thành công. Lượt mới có 0 sản phẩm mới/đổi so với bản đang duyệt. Lịch disabled. Day 3 tạo 3 nháp và gửi một lần sau duyệt với Telegram mock.
+- Kiểm thử. `pytest -q --tb=short` đạt 23 test trên PostgreSQL, gồm retry/redirect giả lập, checkout đồng thời, giữ giá qua phát hành mới/rollback và Support VND. `retailops.load --check` khớp 1.067.001 dòng hợp lệ và 370 loại. `retailops.verify_analytics` khớp 5 KPI ở hai lát cắt và RFM. npm check/build và pip check đạt. Playwright Edge kiểm ảnh, bộ lọc, checkout VND, hỗ trợ nguồn dẫn, viewport 390 px và màn hình quản trị dữ liệu.
+- Thay đổi. `sql/006_open_catalog.sql`, `retailops/catalog/`, `retailops/commerce/`, `retailops/api/app.py`, `frontend/src/`, `workflows/MASTER.json`, Compose, `tests/test_real_catalog.py` và tài liệu. Ba script cá nhân nằm ngoài Git. Giữ volume, thông tin truy cập và dữ liệu UCI.
+- Đầu việc tiếp. Nếu cần mở rộng checkout, tìm feed có quyền tái sử dụng và độ phủ giá Việt Nam, tiếp tục xác minh 30 mẫu trước phát hành. Theo dõi thay đổi giá khi có chuỗi quan sát đủ. Pilot hiện chưa đủ dữ liệu để suy luận xu hướng, doanh số hoặc đo giá trị với khách hàng thật. Chưa gọi LLM hoặc bật lịch.
+
+## Day 4 · Commerce, Master và Support Agent
+
+- Quyết định. Khách giả định cần chọn mặt hàng trong ngân sách và thấy tổng đơn chính xác. Nhân viên đặt ưu tiên theo đơn, audit và ticket đang chờ. Baseline dùng PostgreSQL, state machine và từ khóa, với tiêu chí đúng GBP, đúng quyền và không xử lý trùng. Chưa xác nhận persona hoặc giá trị với doanh nghiệp. [Decision card và kiến trúc](DAY4_COMMERCE.md).
+- Kết quả local. 4.704 SKU lấy từ dòng bán hợp lệ trong snapshot UCI, giữ SHA/sheet/dòng làm nguồn. Checkout, trạng thái, ticket và analytics ghi trong sandbox. Đối soát lịch sử bằng `retailops.load --check` giữ 1.067.001 dòng hợp lệ và 370 loại. `retailops.verify_analytics` khớp 5 KPI ở 2 lát cắt và RFM. Forecast và RFM giữ vai trò phân tích lịch sử.
+- Workflow local thật. Master ID cũ giữ 49 node Day 3 và thêm 4 node Order, giữ WF10 và có thể đọc bản cũ trong version history. Thử dừng n8n, checkout £0,85 đã commit, sự kiện có lỗi transport, lượt thứ hai xác nhận sau khi n8n chạy lại. Phát lại webhook giữ nguyên audit. Bản Day 4 tạo đủ 3 bản nháp Day 3. Gửi trước duyệt và gửi trùng đều HTTP 409. Sau duyệt có đúng một delivery Telegram **mock**.
+- Kiểm thử. `pytest -q -s --tb=short` với PostgreSQL thật có 20 test đạt, gồm fixture sandbox, auth/rate limit, retry/dedup và các test Day 1–3. `npm run check`, `npm run build`, `pip check` đạt. Playwright Edge chạy khách đăng ký/đăng nhập, tìm, checkout, xem trạng thái, hỏi Agent, chặn khách thứ hai và nhân viên hoàn thành đơn. Ảnh canvas từ n8n cô lập cùng phiên bản và export. [Báo cáo và ảnh](DAY4_TEST_RESULTS.md).
+- Support local. Bộ 22 câu đạt 22/22, có nguồn 14/14, từ chối đúng 8/8 và FAQ hit@3 10/10. p50/p95 2,20/3,94 ms ở mức hàm với PostgreSQL. Baseline tra trực tiếp 14/14, p50 1,52 ms so với 2,10 ms Agent ở cùng tập con. Số bước mô hình hóa 28 so với 14 yêu cầu, chưa đo thời gian thao tác người thật. Support gọi 0 lần Gemini/Groq. Chưa thử timeout provider cho Support hoặc xác minh quota live. [Bộ đánh giá](DAY4_SUPPORT_EVALUATION.md).
+- Thay đổi. `sql/005_commerce.sql`, `retailops/commerce/`, `retailops/api/app.py`, `retailops/verify_analytics.py`, `frontend/src/`, `compose.automation.yaml`, `Dockerfile.automation`, `workflows/MASTER.json`, `tests/test_commerce.py`, `tests/test_support_evaluation.py` và tài liệu. Đã chạy start/stop/status local với các volume hiện có. Ba script nằm trong Git info/exclude. Chế độ Telegram mặc định theo cấu hình cũ đã được khôi phục sau hồi quy.
+- Tiếp theo. Thu số đo duyệt báo cáo Day 3 từ người dùng. Day 5 theo roadmap sẽ đóng gói luồng checkout/báo cáo thành hồi quy có thể chạy lại, kiểm một lỗi có kiểm soát và khảo sát phạm vi OpenClaw theo quyền tối thiểu. Chưa bắt đầu Day 5.
+
+## Day 3 · Master Workflow và màn hình báo cáo
+
+- Quyết định nghiệp vụ: Sales Manager chọn việc điều tra và kiểm tra trước khi gửi. Admin/AI Ops dùng kết quả local để ưu tiên vấn đề. Baseline là SQL/Python và template. Tiêu chí là kỳ/SHA/GBP khớp nguồn và đúng một lượt gửi cho mỗi phiên bản. [Canvas, hợp đồng và cách chạy](DAY3_AUTOMATION.md#retailops-ai--master-automation).
+- Sửa lỗi trang trắng báo cáo Admin do React render bản đồ lý do loại dòng như văn bản. Edge xác minh hiển thị 370 dòng bị loại, mở Sales, trình duyệt, duyệt và thấy trạng thái gửi mock tự động. Gọi lại webhook không tạo thêm audit gửi thành công.
+- n8n 2.50.7 chạy Master từ dữ liệu UCI qua gate chất lượng, nhánh template, merge, đối soát, lưu ba bản nháp và audit. Export sáu workflow trước khi chuyển đổi. Master là workflow duy nhất được publish và chỉ có trigger tay cùng webhook. WF10 xử lý lỗi n8n.
+- Telegram: chế độ local đã chuyển sang gửi thật theo yêu cầu. Một báo cáo Sales thử đã được duyệt và trả message ID thật. Ảnh canvas và executions chụp từ n8n đang chạy, lưu local. n8n cô lập dùng Gemini giả lập để xác nhận AI Agent gọi công cụ Decision Center trên FastAPI và trả ID qua Structured Output Parser. Chưa gọi Gemini hoặc Groq thật vì quota theo tài khoản chưa xác minh.
+- Hồi quy: pytest với PostgreSQL thật có 14 test đạt, gồm phiên bản cũ, concurrent delivery, ID Agent sai và snapshot/digest thay đổi. TypeScript và Vite build đạt. Đối soát lại 1.067.001 dòng hợp lệ. Đầu việc còn lại là đo thời gian duyệt/nghiệp vụ với người dùng và xác nhận quota trước khi bật LLM live.
+
+## Day 3 · Báo cáo có duyệt chạy local
+
+- Sales Manager dùng báo cáo lịch sử để chọn biến động cần điều tra. Người duyệt dùng bằng chứng và lịch sử đúng phiên bản trước khi cho gửi. Admin và AI Ops dùng log thật để chọn lỗi cần ưu tiên. Personas là giả định. [Decision card và quy trình đo](DAY3_AUTOMATION.md).
+- Compose chạy n8n 2.50.7 cùng FastAPI và PostgreSQL hiện có. WF04–WF08 đã chạy tay qua n8n. WF10 có kiểm tra đường ghi log thủ công. Lịch 08:00, 08:15, 17:00 đang tắt. Edge tạo báo cáo phiên bản 2, sửa, duyệt, xếp hàng, xác minh gửi mock và kiểm tra khung 390 px.
+- pytest với PostgreSQL xác minh Day 1–3. load --check khớp 1.067.001 dòng hợp lệ và 370 dòng loại. verify_analytics khớp năm KPI bằng SQL độc lập trên hai lát cắt và khớp RFM. npm run check, npm run build, pip check chạy thành công.
+- Ba lượt tạo template trên kỳ tháng 11/2011 mất 1.772, 1.523 và 1.481 ms, khớp 5/5 KPI với API Day 2. Thao tác và thời gian người duyệt đang chờ thử nghiệm với người dùng. Mock kiểm tra provider và Telegram. Catalog provider live có phản hồi, chưa xác minh mức miễn phí để thử sinh nội dung. Telegram live chờ chat ID riêng. Chưa có số token hoặc chi phí live.
+- Thay đổi ở compose.automation.yaml, Dockerfile.automation, workflows/, sql/003_automation.sql, retailops/automation/, frontend/src/, tests/ và tài liệu. Bước tiếp theo trong phạm vi Day 3 là kiểm tra một tin Telegram riêng sau khi có chat ID, xác minh quota nếu bật LLM và lấy số đo so sánh thủ công bằng biểu mẫu. Chưa bắt đầu Day 4.
+
 
 ## Day 2 · Gate đạt trên máy local
 
@@ -10,7 +46,7 @@
 - `python -m pytest tests/test_forecast.py -q` có 3 test đạt. HTTP thật xác minh hai tuyến ML cùng SHA với snapshot, trả 7 mốc dự báo và 56 mốc test. Bản preview hiển thị biểu đồ, so sánh mô hình và một ngày thiếu dự báo trên Edge. Ảnh local ở `output/playwright/day2-forecast.png`.
 - **Decision Center và RFM.** `python -m retailops.verify_analytics` khớp SQL cho 4.297 khách và 395.084 dòng sale có mã trong kỳ 12 tháng, cùng tổng GBP. Mã hủy đứng đầu trong kỳ mặc định là AMAZONFEE, 14.163,40 GBP. Decision Center trả HTTP 200 trong 1,24 giây ở một lượt local. Edge mở đúng mã từ thẻ quyết định, hiển thị RFM và không tràn ngang ở 390 px. Ảnh local ở `output/playwright/day2-decisions.png` và `output/playwright/day2-mobile.png`. [Decision card, công thức và giới hạn](DAY2_BUSINESS_INTELLIGENCE.md).
 - **Hồi quy cuối.** `python -m pytest -q` với PostgreSQL bật và một luồng OpenBLAS có 11 test đạt trong 10,98 giây, gồm toàn bộ 6 test Day 1. `npm run check`, `npm run build` và `python -m pip check` đạt. `python -m retailops.load --check` vẫn đối soát 1.067.001 dòng hợp lệ, 370 dòng bị loại và đúng tổng GBP trước Day 2. PostgreSQL healthy, Swagger và Vite proxy truy cập được.
-- **Bàn giao.** Day 2 không có blocker. Chỉ có phép đo kỹ thuật local, fixture tổng hợp và kiểm thử trình duyệt, trong đó lỗi HTTP 503 được mô phỏng. Chưa đo thời gian tiết kiệm hoặc ROI. Bước sau theo roadmap là Day 3, dùng `/api/v1/decisions` và KPI snapshot để tạo báo cáo Sales có duyệt phiên bản. Chưa triển khai Day 3.
+- **Bàn giao.** Day 2 không có blocker. Chỉ có phép đo kỹ thuật local, fixture tổng hợp và kiểm thử trình duyệt, trong đó lỗi HTTP 503 được mô phỏng. Chưa đo thời gian tiết kiệm hoặc ROI. Bước sau theo roadmap là Day 3, dùng `/api/v1/decisions` và KPI snapshot để tạo báo cáo Sales có duyệt phiên bản. Trạng thái Day 3 ở đầu trang.
 
 ## Day 1 · Gate đạt trên máy local
 

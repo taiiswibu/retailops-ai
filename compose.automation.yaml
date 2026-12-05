@@ -1,0 +1,70 @@
+services:
+  automation-api:
+    build:
+      context: ${RETAILOPS_AUTOMATION_SOURCE:-.}
+      dockerfile: Dockerfile.automation
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${RETAILOPS_API_PORT:-8000}:8000"
+    environment:
+      PGHOST: db
+      PGPORT: 5432
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set a local PostgreSQL password}
+      RETAILOPS_ADMIN_TOKEN: ${RETAILOPS_ADMIN_TOKEN:-}
+      RETAILOPS_MANAGER_TOKEN: ${RETAILOPS_MANAGER_TOKEN:-}
+      RETAILOPS_SERVICE_TOKEN: ${RETAILOPS_SERVICE_TOKEN:-}
+      RETAILOPS_N8N_LLM: ${RETAILOPS_N8N_LLM:-off}
+      RETAILOPS_MASTER_WEBHOOK_URL: http://n8n:5678/webhook/retailops-master-delivery
+      RETAILOPS_ORDER_WEBHOOK_URL: http://n8n:5678/webhook/retailops-master-order
+      RETAILOPS_CATALOG_WORKER: "1"
+      RETAILOPS_REQUIRE_STAFF: '1'
+      RETAILOPS_COOKIE_SECURE: ${RETAILOPS_COOKIE_SECURE:-0}
+      RETAILOPS_DELIVERY: ${RETAILOPS_DELIVERY:-mock}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    volumes:
+      - type: bind
+        source: ${RETAILOPS_PROCESSED_HOST:-./data/processed}
+        target: /app/data/processed
+        read_only: true
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.50.7@sha256:33bb79c41ffa1a0ed1bdb54a8b477ded52ff5c379ece151906c6b03defee93fd
+    depends_on:
+      automation-api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${N8N_PORT:-5678}:5678"
+    environment:
+      GENERIC_TIMEZONE: Asia/Ho_Chi_Minh
+      TZ: Asia/Ho_Chi_Minh
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Set a durable local encryption key}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      EXECUTIONS_TIMEOUT: "95"
+      EXECUTIONS_TIMEOUT_MAX: "120"
+      EXECUTIONS_DATA_MAX_AGE: "168"
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ${RETAILOPS_WORKFLOWS_HOST:-./workflows}:/workflows:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5678/healthz/readiness').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+volumes:
+  n8n_data:

@@ -1,0 +1,7 @@
+**
+!Dockerfile.automation
+!requirements.txt
+!retailops/
+!retailops/**/*.py
+!sql/
+!sql/*.sql

@@ -63,3 +63,25 @@ npm run dev
 Mở dashboard tại `http://127.0.0.1:5173` và Swagger tại `http://127.0.0.1:8000/docs`. Chạy `npm run build` để kiểm tra TypeScript và tạo bản build. Từ thư mục dự án, dùng `.\.venv\Scripts\python.exe -m retailops.verify_analytics` khi API đang chạy và biến PostgreSQL đã được đặt để đối chứng KPI. [Hợp đồng API](docs/API.md).
 
 Luồng demo: mở Tổng quan, chọn tháng 12/2011 để xem nhãn kỳ thiếu, rồi vào Quyết định và mở mã hủy hoặc ngày bất thường để điều tra. Tab Dự báo hiển thị kiểm định lịch sử. Xem [decision card và hợp đồng nghiệp vụ](docs/DAY2_BUSINESS_INTELLIGENCE.md), [kết quả forecast](docs/DAY2_FORECAST.md) và [bàn giao kiểm thử](docs/PROGRESS.md).
+
+## Day 3 trên Windows
+
+Automation mở rộng dashboard Day 2 bằng các báo cáo Sales, Admin, AI Ops và luồng duyệt theo phiên bản. n8n dùng chung PostgreSQL hiện có qua FastAPI, còn UI và n8n chạy trên các cổng loopback. Mặc định báo cáo dùng template local và gửi mock. Mở **RetailOps AI — Master Automation** trong n8n để tạo ba bản nháp, rồi duyệt và gửi từ tab Automation của web.
+
+[Thiết lập, chạy thử, kiểm thử và đo giá trị](docs/DAY3_AUTOMATION.md) · [Hợp đồng API](docs/API.md) · [Ảnh luồng duyệt thật trên Edge](docs/day3-approval.png)
+
+## Day 4 trên Windows
+
+RetailOps Store có catalog từ UCI Online Retail II, giỏ, đơn thử, tài khoản và hỗ trợ có nguồn. Nhân viên dùng cùng backend để quản lý đơn, yêu cầu hỗ trợ, chính sách và Sandbox Analytics. Snapshot UCI và số liệu sandbox hiển thị ở hai khu vực riêng.
+
+Từ thư mục chính đã cấu hình, chạy `.\start.ps1`, `.\status.ps1` hoặc `.\stop.ps1`. Các script cá nhân nằm ngoài Git. Mở Storefront ở http://127.0.0.1:4173/#/store và quản trị ở http://127.0.0.1:4173/#/commerce-admin. Nhân viên dùng mã Admin hoặc Manager hiện có. Dùng `.\start.ps1 -MockTelegram` cho lần hồi quy có thử gửi báo cáo.
+
+[Chạy, kiến trúc và quyết định nghiệp vụ](docs/DAY4_COMMERCE.md) · [API](docs/API.md#day-4--sandbox-commerce) · [Kiểm thử và ảnh Edge/n8n](docs/DAY4_TEST_RESULTS.md) · [Đánh giá Support Agent](docs/DAY4_SUPPORT_EVALUATION.md)
+
+## Day 4.1 · Catalog dữ liệu thật
+
+Storefront mặc định dùng bản nguồn mở sau khi Admin duyệt. Catalog lấy tên, ảnh, thương hiệu và quy cách có trên Open Food Facts. Giá VND chỉ hiển thị khi có quan sát Open Prices ghép đúng barcode tại Việt Nam. Checkout yêu cầu quan sát trong 90 ngày.
+
+Dùng ba script cá nhân ở thư mục chính để chạy, kiểm tra hoặc dừng stack. Mở **Nhân viên → Dữ liệu sản phẩm** để chạy job, xem chất lượng, duyệt catalog hoặc quay về UCI. Lịch n8n chưa bật.
+
+[Khảo sát nguồn, cách chạy và số liệu pilot](docs/DAY4_REAL_DATA.md) · [API](docs/API.md#day-41--catalog-mở)

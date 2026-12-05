@@ -22,3 +22,63 @@ Khi FastAPI đang chạy, dùng `python -m retailops.verify_analytics` để ki�
 Các tuyến ML có phạm vi toàn snapshot và không dùng bộ lọc bán hàng. `/ml/forecast` luôn có 7 mốc ngày, các giá trị thiếu trả null. `/ml/metrics` trả cùng nguồn và giờ huấn luyện, split, MAE/RMSE/WAPE, sai số từng tuần và horizon. [Quy trình và kết quả kiểm định](DAY2_FORECAST.md).
 
 `/decisions` trả bằng chứng có `label`, `value` và `unit` (`GBP`, `count`, `ratio`, `score`). Giá trị chưa đủ cơ sở trả null. `drilldown` định danh trang và bộ lọc có kiểu dữ liệu, dùng lại được ở các luồng báo cáo. [Quy tắc và giới hạn nghiệp vụ](DAY2_BUSINESS_INTELLIGENCE.md#decision-center).
+
+## Day 3 · Automation
+
+Các tuyến dưới đây thêm tiền tố /api/v1/automation. Header Authorization dùng Bearer token cục bộ. Admin và Manager có quyền đọc, chạy agent, sửa, trình, duyệt, từ chối và xếp hàng gửi. Service account chỉ gọi POST /workflows/{workflow}. Dùng khóa riêng cho từng vai trò. Khóa chỉ nhập vào giao diện theo phiên hoặc cấu hình credential n8n.
+
+| Tuyến | Nội dung |
+|---|---|
+| GET /agents, GET /runs | Agent và 100 lượt gần nhất, gồm thời điểm, trạng thái và attempt nếu có. |
+| POST /agents/{agent}/runs | Nhận intent bắt buộc, filters theo hợp đồng Day 2 và use_llm tùy chọn mặc định false. Cùng agent và intent trả lại cùng lượt, còn tham số khác trả 409. |
+| GET /reports, GET /reports/{id} | Báo cáo, bằng chứng, các phiên bản, quyết định duyệt, audit và kết quả gửi. |
+| PATCH /reports/{id} | Nhận version hiện hành và note tối đa 650 ký tự. ordered_findings tùy chọn phải là hoán vị của đúng tập ID đang có. Tạo bản nháp mới. |
+| POST /reports/{id}/{action} | submit, approve, reject, send đều yêu cầu version. reject yêu cầu reason. send chỉ xếp hàng đã duyệt. |
+| GET /workflows, GET /metrics | Lịch sử workflow và tổng hợp AI Ops. |
+| POST /workflows/{workflow} | Nhận execution_id, slot YYYY-MM-DD nếu chạy lịch và use_llm tùy chọn. WF08 lấy tối đa một mục đã xếp hàng. |
+
+401 là thiếu hoặc sai thông tin xác thực. 403 là vai trò thiếu quyền. 409 là xung đột phiên bản, trạng thái hoặc idempotency. 422 là dữ liệu không hợp lệ. 503 là dependency local chưa sẵn sàng. Delivery có thể là failed hoặc unknown. UI hiển thị lịch sử và message ID; backend giữ nguyên bản duyệt cũ trong audit sau khi có phiên bản mới.
+
+### Các tuyến điều phối Master
+
+Các tuyến sau dùng tiền tố `/api/v1/automation/master`. Service account gọi `GET /context`, `GET /analysis/{agent}`, `GET /tools/{tool}`, `POST /reports/{agent}`, `POST /audit` và `POST /delivery`. Bộ tool chỉ hỗ trợ `kpi`, `products`, `customers`, `decisions`, `forecast` theo snapshot và kỳ lịch sử mặc định. Tạo báo cáo nhận execution ID của n8n, snapshot, dấu vân tay Sales và các ID bằng chứng tùy chọn. API tính lại số trước khi ghi.
+
+Khi quản lý gọi `POST /reports/{id}/send` trên API Automation, kết quả `dispatch` là `accepted`, `unavailable` hoặc `manual`. `accepted` chỉ xác nhận n8n đã nhận tín hiệu. Trạng thái thực tế nằm ở outbox và lịch sử báo cáo. `POST /master/reports/{id}/dispatch` gửi lại tín hiệu nếu đúng phiên bản còn chờ. `GET /master/settings` trả chế độ gửi cho Manager và Admin, không chứa credential. Webhook chuyển UUID và version chính xác cho FastAPI, kể cả khi n8n nhận lại cùng tín hiệu.
+
+## Day 4 · Sandbox Commerce
+
+Tiền tố `/api/v1/commerce`. Đơn vị GBP, giá và tổng là chuỗi thập phân hai chữ số khi trả về chi tiết. UUID công khai dùng cho đơn, sự kiện, phiên bản chunk và ticket. Tuyến công khai gồm catalog, chính sách và hỏi đáp không có dữ liệu riêng. Yêu cầu thay đổi phía khách và `support/ask` cần header `X-RetailOps-Action: sandbox`. Client gửi cookie phiên cùng origin. Với Compose Day 4, tuyến BI lịch sử ngoài health cần Bearer Admin/Manager/Service. Dùng `RETAILOPS_VERIFY_TOKEN` để chạy trình đối soát với stack này.
+
+| Vai trò | Tuyến | Hợp đồng |
+|---|---|---|
+| Công khai | `GET /products`, `GET /products/{sku}` | `q` là SKU hoặc từ khóa mô tả, `max_gbp`, `limit`, `offset`. Danh sách trả `items` và `has_more`; item chứa nguồn SHA, sheet, dòng và ngày quan sát. |
+| Công khai | `POST /auth/register`, `POST /auth/login` | Email và mật khẩu 12–128 ký tự. Tạo cookie phiên HTTP-only. `GET /auth/session` trả tài khoản đang đăng nhập hoặc null. `GET /auth/me` yêu cầu phiên, `POST /auth/logout` thu hồi. |
+| Khách | `POST /orders` | `key` là UUID, `items` chứa 1–30 SKU khác nhau, số lượng nguyên 1–99. API tự đọc giá và tính tổng. Cùng khóa và giỏ trả cùng đơn; khác giỏ trả 409. |
+| Khách | `GET /orders`, `GET /orders/{id}` | Đơn của khách đã đăng nhập. Mã đơn sai quyền hoặc không tồn tại cùng trả 404. |
+| Công khai + Khách | `POST /support/ask`, `GET /knowledge` | `message` tối đa 400 ký tự, `mode` tùy chọn gồm auto/catalog/faq/order, có thể gửi `budget_gbp` và `order_id`. Trả `answered`, `needs_support`, `sign_in` và nguồn. Tra đơn cần phiên và quyền sở hữu. |
+| Khách | `POST /support/tickets`, `GET /support/tickets` | Lưu yêu cầu do khách xác nhận, tối đa 1.000 ký tự. Chỉ trả ticket của khách hiện tại. |
+| Admin/Manager | `GET /staff/me`, `GET /staff/orders`, `GET /staff/orders/{id}`, `GET /staff/customers` | Bearer token riêng. Có thể lọc đơn bằng `status`, `q` theo mã hoặc email. Chi tiết cho biết trạng thái có thể chuyển và audit n8n. |
+| Admin/Manager | `PATCH /staff/orders/{id}` | `expected_status` và `status` theo state machine. Thay đổi đồng thời hoặc bước trái quy tắc trả 409. |
+| Admin/Manager | `GET /staff/tickets`, `POST /staff/tickets/{id}/resolve`, `GET /staff/analytics` | Xem yêu cầu, ghi nhận giải quyết và tổng hợp số liệu sandbox. |
+| Admin | `PUT /staff/knowledge/{document_id}` | Nhận `title`, `keywords`, `content`, phát hành phiên bản mới và trả ID chunk. Chỉ dùng văn bản công khai. |
+| Service | `POST /service/order-events/{event_id}` | Master tự xác thực Header Auth rồi chuyển UUID. Trả `duplicate`, loại sự kiện, trạng thái tại sự kiện và trạng thái hiện tại. |
+| Admin/Manager | `POST /staff/order-events/{event_id}/retry` | Đưa lại sự kiện đã hết lượt thử và chưa xử lý vào hàng đợi, giữ nguyên UUID. |
+
+Danh sách khách, đơn, ticket dùng `limit` mặc định 30 và `offset` mặc định 0. `429` trả `Retry-After: 60` khi vượt giới hạn local. Byte hash, token n8n và thông tin phiên không xuất hiện trong phản hồi hoặc nội dung Support Agent.
+
+## Day 4.1 · Catalog mở
+
+Tất cả tuyến dưới đây dùng tiền tố `/api/v1/commerce`. Đơn vị VND tách khỏi GBP. Số tiền trả bằng chuỗi thập phân.
+
+| Tuyến | Phạm vi |
+|---|---|
+| `GET /catalog` | Catalog đang hoạt động, tiền tệ, ID bản phát hành, danh mục và thương hiệu. |
+| `GET /products`, `GET /products/{sku}` | Khi catalog mở hoạt động, dùng `q`, `brand`, `category`, `max_vnd`, `offset`, `limit`. SKU mới dùng dạng `OFF-{barcode}`. SKU UCI cũ vẫn truy cập được ở chi tiết. |
+| `GET /catalog/open-data`, `GET /catalog/prices/{barcode}` | Export ODbL phân trang 100 sản phẩm và lịch sử quan sát đã phát hành. Export hỗ trợ `release` và `offset`. |
+| `GET /staff/catalog`, `GET /staff/catalog/runs/{id}/preview` | Admin/Manager đọc nguồn, job, lỗi, số liệu chất lượng và preview 31 mục với `offset`. |
+| `POST /staff/catalog/runs`, `POST /staff/catalog/runs/{id}/resume` | Admin nhận HTTP 202 cùng ID, tiếp tục job đã lỗi. Chỉ một job được chạy hoặc xếp hàng. Xung đột trả HTTP 409. |
+| `POST /staff/catalog/runs/{id}/publish`, `POST /staff/catalog/rollback` | Admin xác nhận `reviewed_count` và `note` khi phát hành. Rollback về UCI giữ các đơn đã ghi. |
+| `POST /service/catalog/runs` | Dùng service token từ Master để xếp hàng. Không thực hiện phát hành. |
+| `POST /orders`, `GET /orders`, `GET /orders/{id}` | Checkout lấy giá mới nhất đủ điều kiện trong bản đang duyệt. Đơn đã tạo trả `currency` và `total_vnd` hoặc `total_gbp`, giá dòng giữ lúc đặt. Cart lẫn SKU ngoài catalog đang hoạt động trả 422. |
+
+Support Agent trả nguồn dữ liệu và ngày quan sát. Với catalog mở, ngân sách là VND. Hệ thống không quy đổi GBP.
