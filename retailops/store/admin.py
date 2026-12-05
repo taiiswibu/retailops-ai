@@ -74,7 +74,12 @@ def overview(db, start=None, end=None):
       SELECT count(*) total,count(*) FILTER(WHERE state='failed') failed,
         round(avg(duration_ms))::integer latency_ms FROM retail.agent_runs
     """).fetchone()
-    return {"catalog": counts, "business": {**orders, "revenue_vnd": None},
+    workflows = db.execute("""
+      SELECT count(*) AS total, count(*) FILTER(WHERE state IN ('queued','running')) AS active,
+             count(*) FILTER(WHERE state='failed') AS failed
+      FROM open_catalog.crawl_runs WHERE actor LIKE 'retail-%%'
+    """).fetchone()
+    return {"workflows": workflows, "catalog": counts, "business": {**orders, "revenue_vnd": None},
             "trend": trend, "categories": categories, "agents": runs,
             "as_of": db.execute("SELECT now() AS time").fetchone()["time"],
             "scope": {"start": start, "end": end, "timezone": "Asia/Ho_Chi_Minh", "catalog": "Toàn catalog hiện tại"}}
