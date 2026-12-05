@@ -1053,6 +1053,84 @@
         "color": 5
       },
       "typeVersion": 1
+    },
+    {
+      "id": "RetailOpsDay4Orders-01",
+      "name": "Order Sandbox · Webhook and audit",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3350,
+        890
+      ],
+      "parameters": {
+        "content": "## 09 · Sandbox orders\nAuthenticated event ID only. FastAPI locks and acknowledges the event once in PostgreSQL. The current order status and audit are available to staff. Outbox retries use the same event ID.",
+        "height": 370,
+        "width": 860,
+        "color": 5
+      }
+    },
+    {
+      "id": "RetailOpsDay4Orders-02",
+      "name": "Order Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        3410,
+        1090
+      ],
+      "webhookId": "34bfb2c7-c6da-4f5d-9934-8b88e59af785",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "retailops-master-order",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "RetailOpsHeader01",
+          "name": "RetailOps service"
+        }
+      }
+    },
+    {
+      "id": "RetailOpsDay4Orders-03",
+      "name": "Validate sandbox event ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3660,
+        1090
+      ],
+      "parameters": {
+        "jsCode": "const id = $input.first().json.body?.event_id;\nif (typeof id !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) throw new Error('Invalid sandbox event ID');\nreturn [{ json: { event_id: id } }];"
+      }
+    },
+    {
+      "id": "RetailOpsDay4Orders-04",
+      "name": "Read order and acknowledge once",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3920,
+        1090
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://automation-api:8000/api/v1/commerce/service/order-events/' + $json.event_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "RetailOpsHeader01",
+          "name": "RetailOps service"
+        }
+      }
     }
   ],
   "connections": {
@@ -1527,6 +1605,28 @@
         [
           {
             "node": "Use local Sales template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate sandbox event ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate sandbox event ID": {
+      "main": [
+        [
+          {
+            "node": "Read order and acknowledge once",
             "type": "main",
             "index": 0
           }
