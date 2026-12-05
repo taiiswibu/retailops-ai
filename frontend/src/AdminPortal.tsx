@@ -21,7 +21,7 @@ import {
   type Source,
 } from "./storeApi";
 import "./admin.css";
-import { SupplierPage } from "./InventoryAdmin";
+import { SupplierPage, PurchasePage, InventoryRecords } from "./InventoryAdmin";
 
 type Row = Record<string, unknown>;
 type Page = { items: Row[]; has_more: boolean };
@@ -86,6 +86,10 @@ const groups = [
       ["customers", "Khách hàng"],
       ["inventory", "Tồn kho"],
       ["suppliers", "Nhà cung cấp"],
+      ["purchases", "Đơn nhập hàng"],
+      ["receipts", "Nhận hàng"],
+      ["batches", "Quản lý lô"],
+      ["expiry", "Hạn sử dụng"],
       ["movements", "Lịch sử nhập, giữ, nhả"],
     ],
   },
@@ -218,11 +222,13 @@ function Records({
   token,
   revision,
   issue = "all",
+  action,
 }: {
   kind: string;
   token: string;
   revision: number;
   issue?: string;
+  action?: (path: string, init: RequestInit) => Promise<boolean>;
 }) {
   const [q, setQ] = useState("");
   const [offset, setOffset] = useState(0);
@@ -302,6 +308,8 @@ function Records({
                 <Table rows={data.items as Row[]} />
                 <h3>Biến động tồn</h3>
                 <Table rows={data.movements as Row[]} />
+                {action && data.status === "reserved" && <form className="retail-form" onSubmit={async e => {e.preventDefault(); const f=new FormData(e.currentTarget); await action(`staff/inventory/holds/${data.id}/confirm`,json({evidence:f.get("evidence")}));}}>
+                  <p>Xác nhận xuất kho theo chứng từ. Chưa ghi nhận thanh toán hoặc doanh thu.</p><label>Chứng từ xuất kho<input name="evidence" required maxLength={240} /></label><button>Xác nhận xuất hàng đang giữ</button></form>}
               </>
             )}
           </Load>
@@ -867,6 +875,8 @@ export function AdminPortal() {
       <CatalogPanel {...shared} facets={facets.data} sources={sources.data} />
     );
   else if (page === "suppliers") content = <SupplierPage {...shared} />;
+  else if (page === "purchases") content = <PurchasePage {...shared} />;
+  else if (["inventory", "receipts", "batches", "expiry", "movements"].includes(page)) content = <InventoryRecords key={page} kind={page} {...shared} />;
   else if (page === "prices")
     content = (
       <Panel title="Duyệt giá bán">
@@ -921,6 +931,7 @@ export function AdminPortal() {
           kind={page === "reference-prices" ? "prices" : page}
           token={token}
           revision={revision}
+          action={action}
         />
       </Panel>
     );

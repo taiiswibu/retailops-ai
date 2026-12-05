@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 
 export type Product = {
+  expiry_required: boolean; stock_unit: string; minimum_stock: number
   id: string; sku: string; barcode: string | null; version: number; current_version: number; published_version: number | null
   name: string; name_vi: string | null; brand: string | null; category: string | null; brand_id: string | null
   category_id: string | null; package: string | null; description: string | null
@@ -13,7 +14,7 @@ export type Term = { id: string; name: string; parent_id?: string | null }
 export type Facets = { categories: Term[]; brands: Term[] }
 export type Result<T> = { items: T[]; has_more: boolean }
 export type Account = { id: string; email: string }
-export type Order = { id: string; total_vnd: number; status: "reserved" | "cancelled"; created_at?: string }
+export type Order = { id: string; total_vnd: number; status: "reserved" | "cancelled" | "expired" | "confirmed"; created_at?: string; expires_at?: string }
 export type Source = { id: string; name: string; url: string; license: string; evidence: string }
 export type Quality = { total: number; published: number; names_vi: number; image_urls: number; verified_images: number; reference_prices: number; brands: number; categories: number; packages: number; ready_to_sell: number }
 

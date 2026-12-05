@@ -30,6 +30,8 @@ def operating(sandbox, monkeypatch):
         """)
     monkeypatch.setenv("RETAILOPS_OPERATING_STORE", "1")
     monkeypatch.setenv("RETAILOPS_DELIVERY", "mock")
+    # Explicit compatibility fixture; operational receipts must use an approved PO.
+    monkeypatch.setenv("RETAILOPS_ALLOW_UNCLASSIFIED_RECEIPT", "1")
     return sandbox
 
 

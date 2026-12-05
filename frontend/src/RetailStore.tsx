@@ -159,7 +159,7 @@ function Orders() {
   return <section className="retail-panel"><h1>Đơn của tôi</h1>
     {error && <p role="alert">{error}</p>}
     <Load result={state}>{orders => orders.length ? <ul className="retail-rows">{orders.map(order => <li key={order.id}>
-      <span>{order.id}<br /><strong>{vnd(order.total_vnd)}</strong> · {order.status === "reserved" ? "Đang giữ hàng" : "Đã hủy"}</span>
+      <span>{order.id}<br /><strong>{vnd(order.total_vnd)}</strong> · {{reserved:"Đang giữ hàng",cancelled:"Đã hủy",expired:"Hết hạn giữ hàng",confirmed:"Đã xác nhận xuất"}[order.status]}{order.expires_at && order.status === "reserved" && ` · hết hạn ${new Date(order.expires_at).toLocaleString("vi-VN")}`}</span>
       {order.status === "reserved" && <button className="button secondary" disabled={busy} onClick={() => cancel(order.id)}>Hủy giữ hàng</button>}
     </li>)}</ul> : <p>Chưa có đơn hàng.</p>}</Load>
   </section>

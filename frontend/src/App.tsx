@@ -143,6 +143,6 @@ function ArchiveApp() {
 
 
 export function App() {
-  const mode = useStore<{ operating: boolean }>("status")
-  return <Load result={mode}>{data => data.operating ? <RetailApp /> : <ArchiveApp />}</Load>
+  const mode = useStore<{ operating: boolean; test_environment?: boolean }>("status")
+  return <Load result={mode}>{data => <>{data.test_environment && <div className="retail-test-banner" role="status">MÔI TRƯỜNG TEST · Chứng từ, số lượng, giá bán và giao dịch mô phỏng · Telegram mock</div>}{data.operating ? <RetailApp /> : <ArchiveApp />}</>}</Load>
 }

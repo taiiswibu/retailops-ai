@@ -31,7 +31,7 @@ RETAIL_PRODUCTS = """
  LEFT JOIN retail.categories c ON c.id=r.category_id LEFT JOIN retail.brands b ON b.id=r.brand_id
  LEFT JOIN LATERAL (SELECT amount_vnd FROM retail.sale_prices s WHERE s.product_id=p.id
    AND s.version=p.published_version ORDER BY approved_at DESC,id DESC LIMIT 1) price ON true
- LEFT JOIN LATERAL (SELECT sum(quantity) qty FROM retail.stock_movements m WHERE m.product_id=p.id) stock ON true
+ LEFT JOIN LATERAL (SELECT sellable qty FROM retail.inventory_balances m WHERE m.product_id=p.id) stock ON true
 """
 
 

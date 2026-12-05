@@ -2,6 +2,11 @@
 
 ## Inventory · đang triển khai
 
+- P0 code chạy: migration 010, PO/partial receipt/idempotency, batches/expiry/FEFO, signed ledger projection, giữ/hủy/expiry worker và xác nhận xuất thủ công theo chứng từ. Catalog/Admin dùng sellable; giá bán tái sử dụng approval cũ. UI có supplier/PO/receipt/inventory/batch/expiry/movement và policy. `stock.py` giữ transaction/lock order; không có payment thật.
+- `pytest -q --tb=short` toàn bộ đạt **29 passed / 60.80s** trước dispatch/guard cuối; nhóm inventory/catalog/admin sau dispatch **7 passed / 17.56s**; inventory sau thêm migration rollback/guard **5 passed / 11.87s**. `npm run check` và build đạt. Playwright P0 trên DB riêng nhận 5, giữ 1 → 5/1/4; hủy → 5/0/5. Mobile store 390 px không tràn. Có sửa route collision và browser regex dựa trên lỗi thật.
+- Backup PostgreSQL 23.642.094 bytes ngoài repo; restore vào DB riêng giữ historical 1.067.001, catalog 118, retail orders/movements 0 và reports 3. Chưa migration live tại thời điểm commit P0. `status.ps1` local đã đổi bộ chọn feature/inventory, không đưa Git.
+- Paths bổ sung: `sql/010_inventory.sql`, `retailops/store/stock.py`, `retailops/store/test_runtime.py`, catalog/operations/admin/app, InventoryAdmin/AdminPortal/RetailAdmin/RetailStore/storeApi/App/retail.css/vite config, tests và tài liệu. Tiếp theo P1: kiểm kê có version, Inventory Analytics/Agent, Master/Telegram mock; chạy lại hồi quy cuối và migration live sau kiểm.
+
 - Base `feature/admin-portal` tại `5bc27a9`, tạo `feature/inventory` trên worktree có sẵn `RetailOps_AI_day3`. Main có ba mục untracked giữ nguyên. PR phụ thuộc Admin Portal, không merge main.
 - Decision card: quản lý xác nhận đối tác/SKU trước mua; kho chỉ tăng tồn theo chứng từ. Baseline form/SQL, personas chưa được khách hàng xác nhận. [Hợp đồng và metric](INVENTORY_MANAGEMENT.md).
 - Supplier API/UI/migration 009: CRUD, inactive, search/filter/pagination, optimistic version, liên kết SKU có evidence/audit. Test riêng PostgreSQL `RETAILOPS_TEST_POSTGRES=1 python -m pytest tests/test_inventory.py -q --tb=short`: **1 passed, 4.12s**; không ghi fixture vào runtime. TypeScript lần đầu phát hiện import thừa, đã sửa, sẽ chạy lại trước commit.

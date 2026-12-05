@@ -9,6 +9,7 @@ def migrate(connection):
     connection.execute(path.read_text(encoding="utf-8"))
     connection.execute(path.with_name("008_admin_portal.sql").read_text(encoding="utf-8"))
     connection.execute(path.with_name("009_suppliers.sql").read_text(encoding="utf-8"))
+    connection.execute(path.with_name("010_inventory.sql").read_text(encoding="utf-8"))
 
 
 def main():
