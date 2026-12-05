@@ -35,6 +35,7 @@ DEFAULT_KNOWLEDGE = (
 def migrate(connection):
     folder = Path(__file__).resolve().parents[2] / "sql"
     connection.execute((folder / "005_commerce.sql").read_text(encoding="utf-8"))
+    connection.execute((folder / '006_open_catalog.sql').read_text(encoding='utf-8'))
     if not connection.execute("SELECT 1 FROM sandbox.products LIMIT 1").fetchone():
         connection.execute(CATALOG_SQL)
     for key, title, keywords, content in DEFAULT_KNOWLEDGE:
@@ -46,6 +47,30 @@ def migrate(connection):
             INSERT INTO sandbox.knowledge_chunks(document_id, version, section, content, keywords)
             VALUES (%s, 1, 1, %s, %s) ON CONFLICT DO NOTHING
         """, (key, content, keywords))
+
+    revised = {
+        "checkout": ("Thêm sản phẩm vào giỏ khi có giá đủ điều kiện, đăng nhập rồi xác nhận đặt demo. "
+                     "Xem lại đơn trong mục Đơn hàng."),
+        "payments": ("Cửa hàng demo không thu tiền và không yêu cầu thông tin thẻ. "
+                     "Giá tham chiếu giữ nguyên tiền tệ từ nguồn đang hiển thị."),
+        "catalog": ("Chi tiết sản phẩm ghi nguồn, quy cách và ảnh nếu có. Giá VND quan sát có ngày và "
+                    "nguồn riêng. Với UCI, dùng giá dòng bán dương gần nhất. Thông tin tồn kho thực chưa xác định."),
+    }
+    for key, content in revised.items():
+        original = next(item[3] for item in DEFAULT_KNOWLEDGE if item[0] == key)
+        connection.execute("""
+            INSERT INTO sandbox.knowledge_documents(id, version, title, source)
+            SELECT d.id, 2, d.title, d.source FROM sandbox.knowledge_documents d
+            JOIN sandbox.knowledge_chunks c ON (c.document_id, c.version) = (d.id, d.version)
+            WHERE d.id=%s AND d.version=1 AND c.content=%s
+              AND NOT EXISTS (SELECT 1 FROM sandbox.knowledge_documents WHERE id=d.id AND version>1)
+        """, (key, original))
+        connection.execute("""
+            INSERT INTO sandbox.knowledge_chunks(document_id, version, section, content, keywords)
+            SELECT c.document_id, 2, 1, %s, c.keywords FROM sandbox.knowledge_chunks c
+            JOIN sandbox.knowledge_documents d ON d.id=c.document_id AND d.version=2
+            WHERE c.document_id=%s AND c.version=1 AND c.content=%s ON CONFLICT DO NOTHING
+        """, (content, key, original))
 
 
 def main():
