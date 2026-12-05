@@ -400,7 +400,8 @@
           "id": "RetailOpsHeader01",
           "name": "RetailOps service"
         }
-      }
+      },
+      "disabled": true
     },
     {
       "id": "RetailOpsDay3Master-18",
@@ -1092,7 +1093,8 @@
           "id": "RetailOpsHeader01",
           "name": "RetailOps service"
         }
-      }
+      },
+      "disabled": true
     },
     {
       "id": "RetailOpsDay4Orders-03",
@@ -1211,7 +1213,32 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "http://automation-api:8000/api/v1/commerce/service/catalog/runs",
+        "url": "http://automation-api:8000/api/v1/store/service/catalog/runs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "RetailOpsHeader01",
+          "name": "RetailOps service"
+        }
+      }
+    },
+    {
+      "id": "c8756bbc-3e29-45e8-a1da-1df3beb10931",
+      "name": "Prepare operational report · VND",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        230,
+        -225
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://automation-api:8000/api/v1/store/service/report",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -1231,7 +1258,7 @@
       "main": [
         [
           {
-            "node": "Load active snapshot",
+            "node": "Prepare operational report · VND",
             "type": "main",
             "index": 0
           }

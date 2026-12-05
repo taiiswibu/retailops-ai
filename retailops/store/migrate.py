@@ -1,0 +1,18 @@
+from pathlib import Path
+
+from retailops.load import connect
+
+
+def migrate(connection):
+    path = Path(__file__).resolve().parents[2] / "sql" / "007_retail_catalog.sql"
+    connection.execute("SELECT pg_advisory_xact_lock(701)")
+    connection.execute(path.read_text(encoding="utf-8"))
+
+
+def main():
+    with connect() as connection:
+        migrate(connection)
+
+
+if __name__ == "__main__":
+    main()

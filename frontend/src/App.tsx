@@ -1,3 +1,5 @@
+import { RetailApp, Load } from './RetailStore'
+import { useStore } from './storeApi'
 import {
   Activity, BarChart3, Bot, Boxes, ChartNoAxesCombined, ClipboardCheck, Globe2, LayoutGrid, ListChecks,
   SlidersHorizontal, Telescope, UsersRound,
@@ -83,7 +85,7 @@ function Content({ route }: { route: Route }) {
   }
 }
 
-export function App() {
+function ArchiveApp() {
   const [route, setRoute] = useState(readRoute)
   const [token, setToken] = useState('')
   const [staffRole, setStaffRole] = useState('')
@@ -137,4 +139,10 @@ export function App() {
       </main>
     </div>
   </div>
+}
+
+
+export function App() {
+  const mode = useStore<{ operating: boolean }>("status")
+  return <Load result={mode}>{data => data.operating ? <RetailApp /> : <ArchiveApp />}</Load>
 }
