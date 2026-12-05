@@ -21,3 +21,5 @@ Baseline đã kiểm tra ở commit `814e39a` trên `feature/day4-real-data`. C�
 6. Chuẩn bị runbook owner, cách xác định mốc dừng, lệnh kiểm count/hash, dấu vết approval và phương án thông báo nội bộ. Contract hoặc bỏ cột là release riêng, chỉ sau khi không còn caller phụ thuộc và đã đo restore.
 
 Ba script cá nhân trỏ branch Foundation, giữ mã hóa n8n và volumes hiện có. Không đưa dump, export có bí mật, fixture khách hàng hoặc script cá nhân lên Git.
+
+Bản cắt chuyển Catalog đã chạy. Xem [bằng chứng backup/restore và thao tác quay lui](OPERATING_CATALOG.md#cắt-chuyển-và-quay-lui).

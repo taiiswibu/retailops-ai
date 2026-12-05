@@ -1,5 +1,13 @@
 # Tiến độ · 05/12/2026
 
+## Product Catalog và chuyển đổi vận hành
+
+- PostgreSQL và n8n đã backup ngoài repo và thử khôi phục trong container biệt lập. So số đếm UCI/đơn/khách/catalog/báo cáo khớp. SQLite quick check và kiểm giải mã credential đạt. Migration chỉ thêm schema retail. Các schema cũ được bảo toàn.
+- Catalog vận hành có danh mục cấp cha/con, thương hiệu, SKU/GTIN, nguồn, import nháp, lịch sử, duyệt bản công bố, giá bán riêng và tồn từ chứng từ. API cũ bị chặn mặc định. Storefront, Admin, Support và báo cáo đọc retail. Đặt giữ hàng đòi giá bán duyệt và tồn đủ. Hồi quy có mode archive bắt buộc bật có chủ đích.
+- Công bố 118 SKU thật từ snapshot đã duyệt. Tên Việt 49, ảnh nguồn 100 URL, thử HTTP mới 9/9, 1 giá tham chiếu VND, 0 SKU đủ điều kiện bán. Job n8n mới nhận 169, 118 hợp lệ, 51 loại, 0 trùng trong 15 request. Feed đạt 500 SKU và quyền/độ phủ giá Việt Nam vẫn là blocker. [Nguồn, số liệu và cách chạy](OPERATING_CATALOG.md).
+- 25 pytest đạt với PostgreSQL fixture. Vite build và Playwright Edge đạt. SQL live giữ nguyên 1.067.001 dòng UCI, 4 đơn, 6 khách sandbox và 32 báo cáo cũ. Retail chưa có khách hoặc đơn. Master dùng VND, gửi Telegram mock sau duyệt đúng một lần và lịch catalog vẫn tắt.
+- Phần tiếp theo: xin feed có quyền và chứng từ nhập/giá bán thực để mở bán theo SKU. Triển khai lô/hạn và fulfillment sau khi có nghiệp vụ. Không dùng giá crawl để tự mở bán.
+
 ## Retail Platform Foundation
 
 - Baseline. Main ở `f042ad3`, chưa chứa các chức năng từ `814e39a`. `feature/retail-platform` dùng `feature/day4-real-data` làm base. PR #2–#5 đang mở khi kiểm tra. Worktree main có file local, giữ nguyên. Backup ref và Git bundle baseline đã xác minh bằng `git bundle verify`.

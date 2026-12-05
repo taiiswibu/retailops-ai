@@ -4,7 +4,7 @@ Nền tảng local-first dành cho siêu thị mini Việt Nam, gồm cửa hàn
 
 ## Trạng thái
 
-Nền đang chạy có phân tích lịch sử UCI, checkout sandbox, catalog nguồn mở có duyệt, Support Agent local và n8n Master gửi báo cáo sau phê duyệt. Store vận hành mới, tồn theo lô, giá bán xác nhận và VNPAY sandbox đang ở mức thiết kế. Catalog pilot đang hiển thị local có 118 mục nguồn mở và một quan sát giá VND khớp. Cổng catalog đầy đủ còn chờ feed đủ quyền và độ phủ.
+Storefront và Admin local đã chuyển sang schema retail vận hành. Catalog có bản nháp, duyệt, giá bán riêng, tồn từ chứng từ nhập và giữ hàng khi checkout. Pilot đã công bố 118 mục tham chiếu, một giá VND có nguồn và chưa có SKU đủ điều kiện bán. Kho theo lô và VNPAY sandbox thuộc các milestone sau. Xem [chuyển đổi vận hành](docs/OPERATING_CATALOG.md).
 
 ## Chạy trên workspace đã cấu hình
 
@@ -16,7 +16,7 @@ Từ thư mục chính, dùng PowerShell:
 .\stop.ps1
 ```
 
-Ba script cá nhân ở ngoài Git và dùng Docker Desktop cùng dữ liệu đang có. Cửa hàng ở [loopback 4173](http://127.0.0.1:4173/#/store), quản trị ở [nhánh giao diện nhân viên](http://127.0.0.1:4173/#/commerce-admin) và n8n ở [loopback 5678](http://127.0.0.1:5678). Dùng `.\start.ps1 -MockTelegram` khi chạy hồi quy thông báo. Cài mới theo cấu hình Compose và `.env.example`, giữ admin và DB ở loopback. Tài liệu vận hành baseline có ở [hồ sơ catalog](docs/DAY4_REAL_DATA.md#chạy-local-và-kiến-thức-phỏng-vấn) và [API](docs/API.md).
+Ba script cá nhân ở ngoài Git và dùng Docker Desktop cùng dữ liệu đang có. Cửa hàng ở [loopback 4173](http://127.0.0.1:4173/#/store), quản trị ở [nhánh giao diện nhân viên](http://127.0.0.1:4173/#/admin) và n8n ở [loopback 5678](http://127.0.0.1:5678). Dùng `.\start.ps1 -MockTelegram` khi chạy hồi quy thông báo. Cài mới theo cấu hình Compose và `.env.example`, giữ admin và DB ở loopback. Tài liệu vận hành baseline có ở [hồ sơ catalog](docs/DAY4_REAL_DATA.md#chạy-local-và-kiến-thức-phỏng-vấn) và [API](docs/API.md).
 
 ## Tài liệu sản phẩm
 

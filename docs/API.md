@@ -82,3 +82,21 @@ Tất cả tuyến dưới đây dùng tiền tố `/api/v1/commerce`. Đơn v�
 | `POST /orders`, `GET /orders`, `GET /orders/{id}` | Checkout lấy giá mới nhất đủ điều kiện trong bản đang duyệt. Đơn đã tạo trả `currency` và `total_vnd` hoặc `total_gbp`, giá dòng giữ lúc đặt. Cart lẫn SKU ngoài catalog đang hoạt động trả 422. |
 
 Support Agent trả nguồn dữ liệu và ngày quan sát. Với catalog mở, ngân sách là VND. Hệ thống không quy đổi GBP.
+
+## Catalog vận hành
+
+Các tuyến dưới đây có tiền tố `/api/v1/store`. Chế độ vận hành mặc định khóa toàn bộ tuyến dữ liệu v1 cũ, trừ health. Chỉ cấu hình rõ `RETAILOPS_OPERATING_STORE=0` mới mở chế độ lưu trữ. Tiền lưu theo số nguyên VND.
+
+| Tuyến | Điều kiện |
+|---|---|
+| `GET /status`, `GET /facets`, `GET /products`, `GET /products/{id}`, `GET /open-data` | Chỉ bản phát hành công khai. Tìm bằng `q`, lọc `brand`, `category`, phân trang `limit` và `offset`. Export ODbL tách khỏi thông tin kinh doanh. |
+| `POST /register`, `POST /login`, `POST /logout`, `GET /session` | Cookie store có path và schema riêng. Write của trình duyệt gửi `X-RetailOps-Action: store`. |
+| `POST /orders`, `GET /orders`, `POST /orders/{id}/cancel` | Đơn giữ hàng của đúng tài khoản. Checkout nhận UUID key và các cặp product_id/quantity. Chốt giá duyệt, hết hàng trả 409. |
+| `POST /support` | Tìm catalog công bố theo câu hỏi và ngân sách VND. Giá tham chiếu trả riêng. |
+| `/staff/products`, `/staff/products/{id}/history`, `/staff/facets`, `/staff/categories`, `/staff/brands` | Bearer của Admin hoặc Manager. Tạo nháp và cập nhật theo version. |
+| `POST /staff/products/{id}/{publish,retire,price,receipt,verify-image}`, `POST /staff/release` | Duyệt revision, giá bán, nhận chứng từ, kiểm ảnh allowlist và công bố lô. Số lượng nhận không lấy từ nguồn crawl. |
+| `/staff/sources`, `POST /staff/import`, `GET /staff/quality`, `/staff/source-runs` | Khai báo nguồn bằng Admin, nhập feed có bằng chứng, kiểm chất lượng và chuyển kết quả crawl sang nháp. |
+| `/staff/summary`, `/staff/reports`, `POST /staff/report`, `POST /staff/reports/{id}/{approve,send}` | Chỉ tổng quan cửa hàng, giữ tách giá trị giữ hàng và doanh thu. Gửi Telegram cần approval. |
+| `POST /service/catalog/runs`, `POST /service/report` | Service token dành cho Master, xếp job hoặc tạo nháp. Không có quyền công bố hoặc gửi Telegram. |
+
+[Cách cutover và đối soát](OPERATING_CATALOG.md)
