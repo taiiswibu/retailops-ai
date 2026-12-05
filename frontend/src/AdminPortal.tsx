@@ -21,6 +21,7 @@ import {
   type Source,
 } from "./storeApi";
 import "./admin.css";
+import { SupplierPage } from "./InventoryAdmin";
 
 type Row = Record<string, unknown>;
 type Page = { items: Row[]; has_more: boolean };
@@ -84,6 +85,7 @@ const groups = [
       ["orders", "Đơn hàng"],
       ["customers", "Khách hàng"],
       ["inventory", "Tồn kho"],
+      ["suppliers", "Nhà cung cấp"],
       ["movements", "Lịch sử nhập, giữ, nhả"],
     ],
   },
@@ -864,6 +866,7 @@ export function AdminPortal() {
     content = (
       <CatalogPanel {...shared} facets={facets.data} sources={sources.data} />
     );
+  else if (page === "suppliers") content = <SupplierPage {...shared} />;
   else if (page === "prices")
     content = (
       <Panel title="Duyệt giá bán">

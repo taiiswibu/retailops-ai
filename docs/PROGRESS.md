@@ -1,5 +1,12 @@
 # Tiến độ · 05/12/2026
 
+## Inventory · đang triển khai
+
+- Base `feature/admin-portal` tại `5bc27a9`, tạo `feature/inventory` trên worktree có sẵn `RetailOps_AI_day3`. Main có ba mục untracked giữ nguyên. PR phụ thuộc Admin Portal, không merge main.
+- Decision card: quản lý xác nhận đối tác/SKU trước mua; kho chỉ tăng tồn theo chứng từ. Baseline form/SQL, personas chưa được khách hàng xác nhận. [Hợp đồng và metric](INVENTORY_MANAGEMENT.md).
+- Supplier API/UI/migration 009: CRUD, inactive, search/filter/pagination, optimistic version, liên kết SKU có evidence/audit. Test riêng PostgreSQL `RETAILOPS_TEST_POSTGRES=1 python -m pytest tests/test_inventory.py -q --tb=short`: **1 passed, 4.12s**; không ghi fixture vào runtime. TypeScript lần đầu phát hiện import thừa, đã sửa, sẽ chạy lại trước commit.
+- Paths: `retailops/store/inventory.py`, `sql/009_suppliers.sql`, migrate/app, `frontend/src/InventoryAdmin.tsx`, AdminPortal, `tests/test_inventory.py`, docs. Tiếp theo: PO/receipt, lô và hoàn thiện reservation theo semantics movement âm hiện có.
+
 ## Admin Portal và BI retail
 
 - Quản lý dùng Dashboard/Decision Center để chọn giá, ảnh và tồn cần xử lý. Owner theo card. Baseline SQL/template và KPI khớp retail. Tái sử dụng Metric/Panel/Empty/Chart, catalog forms; giữ giao diện Storefront.

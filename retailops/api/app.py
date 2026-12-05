@@ -29,6 +29,7 @@ from retailops.store import operating_store
 from retailops.store.admin import router as admin_router
 from retailops.store.catalog import router as store_catalog_router
 from retailops.store.operations import router as store_operations_router
+from retailops.store.inventory import router as inventory_router
 from retailops.forecast_contract import ForecastEvaluation, ForecastResult, read_artifact
 
 @asynccontextmanager
@@ -45,6 +46,7 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="RetailOps AI", version="0.4.1", lifespan=lifespan)
+app.include_router(inventory_router)
 api = APIRouter(prefix="/api/v1")
 DB = Annotated[psycopg.Connection, Depends(database)]
 logger = logging.getLogger(__name__)
