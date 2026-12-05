@@ -44,3 +44,24 @@ Các tuyến dưới đây thêm tiền tố /api/v1/automation. Header Authoriz
 Các tuyến sau dùng tiền tố `/api/v1/automation/master`. Service account gọi `GET /context`, `GET /analysis/{agent}`, `GET /tools/{tool}`, `POST /reports/{agent}`, `POST /audit` và `POST /delivery`. Bộ tool chỉ hỗ trợ `kpi`, `products`, `customers`, `decisions`, `forecast` theo snapshot và kỳ lịch sử mặc định. Tạo báo cáo nhận execution ID của n8n, snapshot, dấu vân tay Sales và các ID bằng chứng tùy chọn. API tính lại số trước khi ghi.
 
 Khi quản lý gọi `POST /reports/{id}/send` trên API Automation, kết quả `dispatch` là `accepted`, `unavailable` hoặc `manual`. `accepted` chỉ xác nhận n8n đã nhận tín hiệu. Trạng thái thực tế nằm ở outbox và lịch sử báo cáo. `POST /master/reports/{id}/dispatch` gửi lại tín hiệu nếu đúng phiên bản còn chờ. `GET /master/settings` trả chế độ gửi cho Manager và Admin, không chứa credential. Webhook chuyển UUID và version chính xác cho FastAPI, kể cả khi n8n nhận lại cùng tín hiệu.
+
+## Day 4 · Sandbox Commerce
+
+Tiền tố `/api/v1/commerce`. Đơn vị GBP, giá và tổng là chuỗi thập phân hai chữ số khi trả về chi tiết. UUID công khai dùng cho đơn, sự kiện, phiên bản chunk và ticket. Tuyến công khai gồm catalog, chính sách và hỏi đáp không có dữ liệu riêng. Yêu cầu thay đổi phía khách và `support/ask` cần header `X-RetailOps-Action: sandbox`. Client gửi cookie phiên cùng origin. Với Compose Day 4, tuyến BI lịch sử ngoài health cần Bearer Admin/Manager/Service. Dùng `RETAILOPS_VERIFY_TOKEN` để chạy trình đối soát với stack này.
+
+| Vai trò | Tuyến | Hợp đồng |
+|---|---|---|
+| Công khai | `GET /products`, `GET /products/{sku}` | `q` là SKU hoặc từ khóa mô tả, `max_gbp`, `limit`, `offset`. Danh sách trả `items` và `has_more`; item chứa nguồn SHA, sheet, dòng và ngày quan sát. |
+| Công khai | `POST /auth/register`, `POST /auth/login` | Email và mật khẩu 12–128 ký tự. Tạo cookie phiên HTTP-only. `GET /auth/session` trả tài khoản đang đăng nhập hoặc null. `GET /auth/me` yêu cầu phiên, `POST /auth/logout` thu hồi. |
+| Khách | `POST /orders` | `key` là UUID, `items` chứa 1–30 SKU khác nhau, số lượng nguyên 1–99. API tự đọc giá và tính tổng. Cùng khóa và giỏ trả cùng đơn; khác giỏ trả 409. |
+| Khách | `GET /orders`, `GET /orders/{id}` | Đơn của khách đã đăng nhập. Mã đơn sai quyền hoặc không tồn tại cùng trả 404. |
+| Công khai + Khách | `POST /support/ask`, `GET /knowledge` | `message` tối đa 400 ký tự, `mode` tùy chọn gồm auto/catalog/faq/order, có thể gửi `budget_gbp` và `order_id`. Trả `answered`, `needs_support`, `sign_in` và nguồn. Tra đơn cần phiên và quyền sở hữu. |
+| Khách | `POST /support/tickets`, `GET /support/tickets` | Lưu yêu cầu do khách xác nhận, tối đa 1.000 ký tự. Chỉ trả ticket của khách hiện tại. |
+| Admin/Manager | `GET /staff/me`, `GET /staff/orders`, `GET /staff/orders/{id}`, `GET /staff/customers` | Bearer token riêng. Có thể lọc đơn bằng `status`, `q` theo mã hoặc email. Chi tiết cho biết trạng thái có thể chuyển và audit n8n. |
+| Admin/Manager | `PATCH /staff/orders/{id}` | `expected_status` và `status` theo state machine. Thay đổi đồng thời hoặc bước trái quy tắc trả 409. |
+| Admin/Manager | `GET /staff/tickets`, `POST /staff/tickets/{id}/resolve`, `GET /staff/analytics` | Xem yêu cầu, ghi nhận giải quyết và tổng hợp số liệu sandbox. |
+| Admin | `PUT /staff/knowledge/{document_id}` | Nhận `title`, `keywords`, `content`, phát hành phiên bản mới và trả ID chunk. Chỉ dùng văn bản công khai. |
+| Service | `POST /service/order-events/{event_id}` | Master tự xác thực Header Auth rồi chuyển UUID. Trả `duplicate`, loại sự kiện, trạng thái tại sự kiện và trạng thái hiện tại. |
+| Admin/Manager | `POST /staff/order-events/{event_id}/retry` | Đưa lại sự kiện đã hết lượt thử và chưa xử lý vào hàng đợi, giữ nguyên UUID. |
+
+Danh sách khách, đơn, ticket dùng `limit` mặc định 30 và `offset` mặc định 0. `429` trả `Retry-After: 60` khi vượt giới hạn local. Byte hash, token n8n và thông tin phiên không xuất hiện trong phản hồi hoặc nội dung Support Agent.

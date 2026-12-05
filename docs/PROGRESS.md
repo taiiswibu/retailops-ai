@@ -1,4 +1,14 @@
-# Progress / handoff — 2026-12-04
+# Progress / handoff — 2026-12-05
+
+## Day 4 · Commerce, Master và Support Agent
+
+- Quyết định. Khách giả định cần chọn mặt hàng trong ngân sách và thấy tổng đơn chính xác. Nhân viên đặt ưu tiên theo đơn, audit và ticket đang chờ. Baseline dùng PostgreSQL, state machine và từ khóa, với tiêu chí đúng GBP, đúng quyền và không xử lý trùng. Chưa xác nhận persona hoặc giá trị với doanh nghiệp. [Decision card và kiến trúc](DAY4_COMMERCE.md).
+- Kết quả local. 4.704 SKU lấy từ dòng bán hợp lệ trong snapshot UCI, giữ SHA/sheet/dòng làm nguồn. Checkout, trạng thái, ticket và analytics ghi trong sandbox. Đối soát lịch sử bằng `retailops.load --check` giữ 1.067.001 dòng hợp lệ và 370 loại. `retailops.verify_analytics` khớp 5 KPI ở 2 lát cắt và RFM. Forecast và RFM giữ vai trò phân tích lịch sử.
+- Workflow local thật. Master ID cũ giữ 49 node Day 3 và thêm 4 node Order, giữ WF10 và có thể đọc bản cũ trong version history. Thử dừng n8n, checkout £0,85 đã commit, sự kiện có lỗi transport, lượt thứ hai xác nhận sau khi n8n chạy lại. Phát lại webhook giữ nguyên audit. Bản Day 4 tạo đủ 3 bản nháp Day 3. Gửi trước duyệt và gửi trùng đều HTTP 409. Sau duyệt có đúng một delivery Telegram **mock**.
+- Kiểm thử. `pytest -q -s --tb=short` với PostgreSQL thật có 20 test đạt, gồm fixture sandbox, auth/rate limit, retry/dedup và các test Day 1–3. `npm run check`, `npm run build`, `pip check` đạt. Playwright Edge chạy khách đăng ký/đăng nhập, tìm, checkout, xem trạng thái, hỏi Agent, chặn khách thứ hai và nhân viên hoàn thành đơn. Ảnh canvas từ n8n cô lập cùng phiên bản và export. [Báo cáo và ảnh](DAY4_TEST_RESULTS.md).
+- Support local. Bộ 22 câu đạt 22/22, có nguồn 14/14, từ chối đúng 8/8 và FAQ hit@3 10/10. p50/p95 2,20/3,94 ms ở mức hàm với PostgreSQL. Baseline tra trực tiếp 14/14, p50 1,52 ms so với 2,10 ms Agent ở cùng tập con. Số bước mô hình hóa 28 so với 14 yêu cầu, chưa đo thời gian thao tác người thật. Support gọi 0 lần Gemini/Groq. Chưa thử timeout provider cho Support hoặc xác minh quota live. [Bộ đánh giá](DAY4_SUPPORT_EVALUATION.md).
+- Thay đổi. `sql/005_commerce.sql`, `retailops/commerce/`, `retailops/api/app.py`, `retailops/verify_analytics.py`, `frontend/src/`, `compose.automation.yaml`, `Dockerfile.automation`, `workflows/MASTER.json`, `tests/test_commerce.py`, `tests/test_support_evaluation.py` và tài liệu. Đã chạy start/stop/status local với các volume hiện có. Ba script nằm trong Git info/exclude. Chế độ Telegram mặc định theo cấu hình cũ đã được khôi phục sau hồi quy.
+- Tiếp theo. Thu số đo duyệt báo cáo Day 3 từ người dùng. Day 5 theo roadmap sẽ đóng gói luồng checkout/báo cáo thành hồi quy có thể chạy lại, kiểm một lỗi có kiểm soát và khảo sát phạm vi OpenClaw theo quyền tối thiểu. Chưa bắt đầu Day 5.
 
 ## Day 3 · Master Workflow và màn hình báo cáo
 
