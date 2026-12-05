@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react"
 import { OrderContents, Result, useCommerce } from "./CommerceCommon"
+import { CatalogAdmin } from "./CatalogAdmin"
 import { OrderPager } from "./Storefront"
-import { commerce, dateTime, gbp, json, statusLabel, type Order, type OrderDetail, type OrderStatus, type Ticket } from "./commerceApi"
+import { commerce, dateTime, gbp, json, money, orderAmount, statusLabel, type Order, type OrderDetail, type OrderStatus, type Ticket } from "./commerceApi"
 
 export function StaffLogin({ onLogin }: { onLogin: (token: string, role: string) => void }) {
   const [error, setError] = useState("")
@@ -78,7 +79,7 @@ function StaffOrders({ token }: { token: string }) {
       {items.length ? <ul className="shop-rows">{items.slice(0, 20).map(order => <li key={order.id}>
         <span><a className="shop-code" href={`#/commerce-admin/orders/${order.id}`}>{order.id}</a>
           <small>{order.email} · {dateTime(order.created_at)} · {statusLabel[order.status]}</small></span>
-        <strong>{gbp(order.total_gbp)}</strong></li>)}</ul> : <p>Chưa có đơn khớp bộ lọc.</p>}
+        <strong>{orderAmount(order)}</strong></li>)}</ul> : <p>Chưa có đơn khớp bộ lọc.</p>}
       <OrderPager page={page} setPage={setPage} next={items.length > 20} />
     </>}</Result>
   </section>
@@ -124,6 +125,7 @@ function StaffTickets({ token }: { token: string }) {
 type Analytics = {
   as_of: string; customers: number; tickets: number; avg_resolution_seconds: number | null
   orders: number; ordered_gbp: string; completed_gbp: string; average_order_gbp: string | null
+  ordered_vnd: string; completed_vnd: string; average_order_vnd: string | null
   statuses: Partial<Record<OrderStatus, number>> | null
   top_items: { sku: string; description: string; quantity: number }[]
 }
@@ -136,9 +138,12 @@ function StaffAnalytics({ token }: { token: string }) {
       {!result.orders && <p>Chưa có dữ liệu đơn hàng.</p>}
       <dl className="shop-metrics">
         <div><dt>Đơn đã đặt</dt><dd>{result.orders}</dd></div>
-        <div><dt>Giá trị đã đặt</dt><dd>{gbp(result.ordered_gbp)}</dd></div>
-        <div><dt>Giá trị hoàn thành</dt><dd>{gbp(result.completed_gbp)}</dd></div>
-        <div><dt>Trung bình mỗi đơn</dt><dd>{result.average_order_gbp === null ? "—" : gbp(result.average_order_gbp)}</dd></div>
+        <div><dt>Giá trị đã đặt (GBP)</dt><dd>{gbp(result.ordered_gbp)}</dd></div>
+        <div><dt>Giá trị hoàn thành (GBP)</dt><dd>{gbp(result.completed_gbp)}</dd></div>
+        <div><dt>Trung bình mỗi đơn (GBP)</dt><dd>{result.average_order_gbp === null ? "—" : gbp(result.average_order_gbp)}</dd></div>
+        <div><dt>Giá trị đã đặt (VND)</dt><dd>{money(result.ordered_vnd, "VND")}</dd></div>
+        <div><dt>Giá trị hoàn thành (VND)</dt><dd>{money(result.completed_vnd, "VND")}</dd></div>
+        <div><dt>Trung bình mỗi đơn (VND)</dt><dd>{result.average_order_vnd === null ? "—" : money(result.average_order_vnd, "VND")}</dd></div>
         <div><dt>Khách đăng ký</dt><dd>{result.customers}</dd></div>
         <div><dt>Yêu cầu hỗ trợ</dt><dd>{result.tickets}</dd></div>
         <div><dt>Thời gian xử lý trung bình</dt><dd>{result.avg_resolution_seconds === null ? "—" : `${result.avg_resolution_seconds} giây`}</dd></div>
@@ -186,7 +191,7 @@ export function CommerceAdmin({ token, role, path, logout }: { token: string; ro
     <a className="shop-brand" href="#/commerce-admin">RetailOps · Quản trị</a>
     <nav aria-label="Quản trị sandbox">
       <a href="#/commerce-admin">Đơn hàng</a><a href="#/commerce-admin/customers">Khách đăng ký</a>
-      <a href="#/commerce-admin/tickets">Hỗ trợ</a><a href="#/commerce-admin/analytics">Analytics</a>
+      <a href="#/commerce-admin/tickets">Hỗ trợ</a><a href="#/commerce-admin/analytics">Analytics</a><a href="#/commerce-admin/catalog">Dữ liệu sản phẩm</a>
       {role === "admin" && <a href="#/commerce-admin/policies">Chính sách</a>}
     </nav>
   </div></header><main className="shop-main">
@@ -199,6 +204,7 @@ export function CommerceAdmin({ token, role, path, logout }: { token: string; ro
     {page === "customers" && <StaffCustomers token={token} />}
     {page === "tickets" && <StaffTickets token={token} />}
     {page === "analytics" && <StaffAnalytics token={token} />}
+    {page === "catalog" && <CatalogAdmin token={token} admin={role === "admin"} />}
     {page === "policies" && (role === "admin" ? <PolicyEditor token={token} /> : <p role="alert">Cần quyền Admin.</p>)}
   </main></div>
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { commerce, dateTime, gbp, statusLabel, type OrderDetail } from "./commerceApi"
+import { commerce, dateTime, gbp, money, orderAmount, statusLabel, type OrderDetail } from "./commerceApi"
 
 export function useCommerce<T>(path: string, token = "", revision = 0) {
   const [state, setState] = useState<{ data?: T; error?: string }>({})
@@ -28,10 +28,10 @@ export function OrderContents({ order, staff = false }: { order: OrderDetail; st
     <p className="shop-order-meta"><span className="shop-pill">{statusLabel[order.status]}</span> {dateTime(order.created_at)}</p>
     <p className="shop-code">{order.id}</p>
     <ul className="shop-rows">{order.items.map(item => <li key={item.sku}>
-      <span>{item.description} <small>{item.quantity} × {gbp(item.price_gbp)}</small></span>
-      <strong>{gbp(item.subtotal_gbp)}</strong>
+      <span>{item.description} <small>{item.quantity} × {item.price_vnd ? money(item.price_vnd, "VND") : gbp(item.price_gbp)}</small></span>
+      <strong>{item.subtotal_vnd ? money(item.subtotal_vnd, "VND") : gbp(item.subtotal_gbp)}</strong>
     </li>)}</ul>
-    <p className="shop-order-total">Tổng đặt hàng demo <strong>{gbp(order.total_gbp)}</strong></p>
+    <p className="shop-order-total">Tổng đặt hàng demo <strong>{orderAmount(order)}</strong></p>
     <h3>Lịch sử trạng thái</h3>
     <ol className="shop-rows">{order.events.map(event => <li key={event.id}>
       <span>{event.previous_status && `${statusLabel[event.previous_status]} → `}{statusLabel[event.status]}
