@@ -1,5 +1,14 @@
 # Progress / handoff — 2026-12-05
 
+## Day 4.1 · Catalog mở và quan sát giá
+
+- Quyết định. Khách và Support cần nhận diện đúng sản phẩm và nguồn giá. Admin dùng chất lượng và mẫu đối chiếu để duyệt. Baseline là GTIN, JSON và SQL. Chưa có xác nhận bằng người dùng thật. [Decision card và khảo sát](DAY4_REAL_DATA.md).
+- Pilot thật. 14 request trong 92,06 giây, 118/169 mục hợp lệ, loại 51, trùng 0. Có 100 URL ảnh hợp lệ theo định dạng/GTIN, 49 tên Việt và một trong bốn quan sát VND ghép được. Đối chiếu 30 mục với nguồn đã chụp, 10 ảnh HTTP, 1 sản phẩm và 1 giá trực tiếp. Đã duyệt 30 mẫu và công bố bản pilot vào Storefront local.
+- Tự động hóa. Master giữ nhánh Day 3–4, thêm webhook catalog nhận ID bất đồng bộ. Thiếu auth HTTP 403. Có auth HTTP 200 và job queued. Job gặp 503, tiếp tục cùng ID thành công. Lượt mới có 0 sản phẩm mới/đổi so với bản đang duyệt. Lịch disabled. Day 3 tạo 3 nháp và gửi một lần sau duyệt với Telegram mock.
+- Kiểm thử. `pytest -q --tb=short` đạt 23 test trên PostgreSQL, gồm retry/redirect giả lập, checkout đồng thời, giữ giá qua phát hành mới/rollback và Support VND. `retailops.load --check` khớp 1.067.001 dòng hợp lệ và 370 loại. `retailops.verify_analytics` khớp 5 KPI ở hai lát cắt và RFM. npm check/build và pip check đạt. Playwright Edge kiểm ảnh, bộ lọc, checkout VND, hỗ trợ nguồn dẫn, viewport 390 px và màn hình quản trị dữ liệu.
+- Thay đổi. `sql/006_open_catalog.sql`, `retailops/catalog/`, `retailops/commerce/`, `retailops/api/app.py`, `frontend/src/`, `workflows/MASTER.json`, Compose, `tests/test_real_catalog.py` và tài liệu. Ba script cá nhân nằm ngoài Git. Giữ volume, thông tin truy cập và dữ liệu UCI.
+- Đầu việc tiếp. Nếu cần mở rộng checkout, tìm feed có quyền tái sử dụng và độ phủ giá Việt Nam, tiếp tục xác minh 30 mẫu trước phát hành. Theo dõi thay đổi giá khi có chuỗi quan sát đủ. Pilot hiện chưa đủ dữ liệu để suy luận xu hướng, doanh số hoặc đo giá trị với khách hàng thật. Chưa gọi LLM hoặc bật lịch.
+
 ## Day 4 · Commerce, Master và Support Agent
 
 - Quyết định. Khách giả định cần chọn mặt hàng trong ngân sách và thấy tổng đơn chính xác. Nhân viên đặt ưu tiên theo đơn, audit và ticket đang chờ. Baseline dùng PostgreSQL, state machine và từ khóa, với tiêu chí đúng GBP, đúng quyền và không xử lý trùng. Chưa xác nhận persona hoặc giá trị với doanh nghiệp. [Decision card và kiến trúc](DAY4_COMMERCE.md).

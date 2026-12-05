@@ -65,3 +65,20 @@ Tiền tố `/api/v1/commerce`. Đơn vị GBP, giá và tổng là chuỗi th�
 | Admin/Manager | `POST /staff/order-events/{event_id}/retry` | Đưa lại sự kiện đã hết lượt thử và chưa xử lý vào hàng đợi, giữ nguyên UUID. |
 
 Danh sách khách, đơn, ticket dùng `limit` mặc định 30 và `offset` mặc định 0. `429` trả `Retry-After: 60` khi vượt giới hạn local. Byte hash, token n8n và thông tin phiên không xuất hiện trong phản hồi hoặc nội dung Support Agent.
+
+## Day 4.1 · Catalog mở
+
+Tất cả tuyến dưới đây dùng tiền tố `/api/v1/commerce`. Đơn vị VND tách khỏi GBP. Số tiền trả bằng chuỗi thập phân.
+
+| Tuyến | Phạm vi |
+|---|---|
+| `GET /catalog` | Catalog đang hoạt động, tiền tệ, ID bản phát hành, danh mục và thương hiệu. |
+| `GET /products`, `GET /products/{sku}` | Khi catalog mở hoạt động, dùng `q`, `brand`, `category`, `max_vnd`, `offset`, `limit`. SKU mới dùng dạng `OFF-{barcode}`. SKU UCI cũ vẫn truy cập được ở chi tiết. |
+| `GET /catalog/open-data`, `GET /catalog/prices/{barcode}` | Export ODbL phân trang 100 sản phẩm và lịch sử quan sát đã phát hành. Export hỗ trợ `release` và `offset`. |
+| `GET /staff/catalog`, `GET /staff/catalog/runs/{id}/preview` | Admin/Manager đọc nguồn, job, lỗi, số liệu chất lượng và preview 31 mục với `offset`. |
+| `POST /staff/catalog/runs`, `POST /staff/catalog/runs/{id}/resume` | Admin nhận HTTP 202 cùng ID, tiếp tục job đã lỗi. Chỉ một job được chạy hoặc xếp hàng. Xung đột trả HTTP 409. |
+| `POST /staff/catalog/runs/{id}/publish`, `POST /staff/catalog/rollback` | Admin xác nhận `reviewed_count` và `note` khi phát hành. Rollback về UCI giữ các đơn đã ghi. |
+| `POST /service/catalog/runs` | Dùng service token từ Master để xếp hàng. Không thực hiện phát hành. |
+| `POST /orders`, `GET /orders`, `GET /orders/{id}` | Checkout lấy giá mới nhất đủ điều kiện trong bản đang duyệt. Đơn đã tạo trả `currency` và `total_vnd` hoặc `total_gbp`, giá dòng giữ lúc đặt. Cart lẫn SKU ngoài catalog đang hoạt động trả 422. |
+
+Support Agent trả nguồn dữ liệu và ngày quan sát. Với catalog mở, ngân sách là VND. Hệ thống không quy đổi GBP.

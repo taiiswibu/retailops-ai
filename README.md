@@ -77,3 +77,11 @@ RetailOps Store có catalog từ UCI Online Retail II, giỏ, đơn thử, tài 
 Từ thư mục chính đã cấu hình, chạy `.\start.ps1`, `.\status.ps1` hoặc `.\stop.ps1`. Các script cá nhân nằm ngoài Git. Mở Storefront ở http://127.0.0.1:4173/#/store và quản trị ở http://127.0.0.1:4173/#/commerce-admin. Nhân viên dùng mã Admin hoặc Manager hiện có. Dùng `.\start.ps1 -MockTelegram` cho lần hồi quy có thử gửi báo cáo.
 
 [Chạy, kiến trúc và quyết định nghiệp vụ](docs/DAY4_COMMERCE.md) · [API](docs/API.md#day-4--sandbox-commerce) · [Kiểm thử và ảnh Edge/n8n](docs/DAY4_TEST_RESULTS.md) · [Đánh giá Support Agent](docs/DAY4_SUPPORT_EVALUATION.md)
+
+## Day 4.1 · Catalog dữ liệu thật
+
+Storefront mặc định dùng bản nguồn mở sau khi Admin duyệt. Catalog lấy tên, ảnh, thương hiệu và quy cách có trên Open Food Facts. Giá VND chỉ hiển thị khi có quan sát Open Prices ghép đúng barcode tại Việt Nam. Checkout yêu cầu quan sát trong 90 ngày.
+
+Dùng ba script cá nhân ở thư mục chính để chạy, kiểm tra hoặc dừng stack. Mở **Nhân viên → Dữ liệu sản phẩm** để chạy job, xem chất lượng, duyệt catalog hoặc quay về UCI. Lịch n8n chưa bật.
+
+[Khảo sát nguồn, cách chạy và số liệu pilot](docs/DAY4_REAL_DATA.md) · [API](docs/API.md#day-41--catalog-mở)
