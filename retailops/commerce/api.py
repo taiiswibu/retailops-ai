@@ -1,5 +1,6 @@
 import re
 from typing import Annotated
+from decimal import Decimal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -52,14 +53,17 @@ def session(account: Annotated[dict | None, Depends(optional_customer)]):
 
 @router.get("/products")
 def products(db: DB, q: Annotated[str, Query(max_length=100)] = "", max_gbp: orders.Money | None = None,
-             limit: Limit = 24, offset: Offset = 0):
-    rows = orders.catalog(db, q, max_gbp, limit + 1, offset)
+             limit: Limit = 24, offset: Offset = 0,
+             max_vnd: Annotated[Decimal | None, Query(ge=0, max_digits=13, decimal_places=0)] = None,
+             category: Annotated[str, Query(max_length=240)] = "",
+             brand: Annotated[str, Query(max_length=240)] = ""):
+    rows = orders.catalog(db, q, max_gbp, limit + 1, offset, max_vnd=max_vnd, category=category, brand=brand)
     return {"items": rows[:limit], "has_more": len(rows) > limit}
 
 
 @router.get("/products/{sku}")
 def product(sku: orders.SKU, db: DB):
-    item = db.execute(f"SELECT {orders.PRODUCT_COLUMNS} FROM sandbox.products WHERE sku = %s", (sku,)).fetchone()
+    item = orders.find_product(db, sku)
     if not item:
         raise HTTPException(404, "Không tìm thấy sản phẩm")
     return item
@@ -73,8 +77,8 @@ def checkout(body: orders.Checkout, account: Customer, db: DB):
 
 @router.get("/orders")
 def list_orders(account: Customer, db: DB, limit: Limit = 30, offset: Offset = 0):
-    return db.execute("""
-        SELECT id, status, total_gbp::text AS total_gbp, created_at FROM sandbox.orders
+    return db.execute(f"""
+        SELECT id, status, {orders.ORDER_MONEY}, created_at FROM sandbox.orders
         WHERE customer_id = %s ORDER BY created_at DESC, id LIMIT %s OFFSET %s
     """, (account["id"], limit, offset)).fetchall()
 
@@ -92,8 +96,8 @@ def staff_profile(role: Staff):
 @router.get("/staff/orders")
 def staff_orders(role: Staff, db: DB, status: orders.Status | None = None,
                  q: Annotated[str, Query(max_length=254)] = "", limit: Limit = 30, offset: Offset = 0):
-    return db.execute("""
-        SELECT o.id, o.status, o.total_gbp::text AS total_gbp, o.created_at, c.email
+    return db.execute(f"""
+        SELECT o.id, o.status, {orders.ORDER_MONEY}, o.created_at, c.email
         FROM sandbox.orders o JOIN sandbox.customers c ON c.id = o.customer_id
         WHERE (%(status)s::text IS NULL OR o.status = %(status)s)
           AND (%(q)s = '' OR strpos(lower(c.email), lower(%(q)s)) > 0 OR strpos(o.id::text, %(q)s) > 0)
@@ -235,6 +239,9 @@ def analytics(role: Staff, db: DB):
           (SELECT coalesce(sum(total_gbp), 0)::text FROM sandbox.orders) AS ordered_gbp,
           (SELECT coalesce(sum(total_gbp), 0)::text FROM sandbox.orders WHERE status = 'completed') AS completed_gbp,
           (SELECT round(avg(total_gbp), 2)::text FROM sandbox.orders) AS average_order_gbp,
+          (SELECT coalesce(sum(total_vnd), 0)::text FROM sandbox.orders) AS ordered_vnd,
+          (SELECT coalesce(sum(total_vnd), 0)::text FROM sandbox.orders WHERE status = 'completed') AS completed_vnd,
+          (SELECT round(avg(total_vnd))::text FROM sandbox.orders) AS average_order_vnd,
           (SELECT jsonb_object_agg(status, n) FROM (SELECT status, count(*) AS n
            FROM sandbox.orders GROUP BY status) statuses) AS statuses,
           (SELECT coalesce(jsonb_agg(items), '[]'::jsonb) FROM

@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
+from retailops.catalog import read
 from retailops.commerce.auth import Input
 from retailops.commerce.orders import Money, catalog, order_detail
 
@@ -104,6 +105,8 @@ def answer(db, payload, account):
         if payload.mode == "faq":
             return unknown()
 
+    if read.active_run(db):
+        return answer_open_catalog(db, query, payload)
     budget_match = BUDGET.search(query)
     budget = payload.budget_gbp
     if budget is None and budget_match:
@@ -122,3 +125,41 @@ def answer(db, payload, account):
                   citations=[Citation(id=item["sku"], title=item["description"],
                                       source=f"UCI Online Retail II · {item['source_sheet']} · dòng {item['source_row']}",
                                       href=f"#/store/products/{item['sku']}") for item in items])
+
+
+VND_BUDGET = re.compile(r"(?:dưới|tối đa|under|up to)\s*([0-9][0-9.,]{0,12})\s*(?:vnd|đ|₫)?\b", re.I)
+
+
+def answer_open_catalog(db, query, payload):
+    if payload.budget_gbp is not None or re.search(r"£|\bgbp\b", query):
+        return Answer(status="needs_support", text="Danh mục mở dùng giá quan sát VND. Không có tỷ giá quy đổi.")
+    budget = VND_BUDGET.search(query)
+    candidate = VND_BUDGET.sub("", query)
+    candidate = re.sub(
+        r"\b(?:tìm|gợi ý|sản phẩm|giá|cho tôi|cho tui|mã|bao nhiêu|thương hiệu|quy cách|đóng gói|product)\b",
+        "", candidate
+    ).strip(" ?.!₫")
+    candidate = re.sub(r"\s+", " ", candidate)
+    if len(candidate) > 100 or (not candidate and not budget):
+        return unknown()
+    maximum = int(re.sub(r"[.,]", "", budget[1])) if budget else None
+    items = catalog(db, candidate, limit=3, max_vnd=maximum)
+    if not items:
+        return unknown()
+    descriptions, citations = [], []
+    for item in items:
+        parts = [item["description"]]
+        if item["brand"]:
+            parts.append(f"thương hiệu {item['brand']}")
+        if item["package"]:
+            parts.append(f"quy cách {item['package']}")
+        if item["price_amount"]:
+            parts.append(f"{int(item['price_amount']):,} VND, quan sát ngày {item['price_observed_on']}".replace(",", "."))
+            citations.append(Citation(id=f"{item['sku']}-price", title="Quan sát giá Open Prices",
+                                      source=item["price_source_url"], href=item["price_source_url"]))
+        else:
+            parts.append("chưa có giá VND đã đối chiếu")
+        descriptions.append(" · ".join(parts))
+        citations.append(Citation(id=item["sku"], title=item["description"], source="Open Food Facts · ODbL-1.0",
+                                  href=f"#/store/products/{item['sku']}"))
+    return Answer(status="answered", text="; ".join(descriptions) + ".", citations=citations)

@@ -18,6 +18,7 @@ services:
       RETAILOPS_N8N_LLM: ${RETAILOPS_N8N_LLM:-off}
       RETAILOPS_MASTER_WEBHOOK_URL: http://n8n:5678/webhook/retailops-master-delivery
       RETAILOPS_ORDER_WEBHOOK_URL: http://n8n:5678/webhook/retailops-master-order
+      RETAILOPS_CATALOG_WORKER: "1"
       RETAILOPS_REQUIRE_STAFF: '1'
       RETAILOPS_COOKIE_SECURE: ${RETAILOPS_COOKIE_SECURE:-0}
       RETAILOPS_DELIVERY: ${RETAILOPS_DELIVERY:-mock}

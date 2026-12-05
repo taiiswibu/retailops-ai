@@ -21,6 +21,8 @@ from retailops.api.schemas import (
 )
 from retailops.automation.api import router as automation_router
 from retailops.automation.master import router as master_router
+from retailops.catalog.api import router as catalog_router
+from retailops.catalog.collect import worker as catalog_worker
 from retailops.commerce.api import router as commerce_router
 from retailops.commerce.outbox import run_worker
 from retailops.forecast_contract import ForecastEvaluation, ForecastResult, read_artifact
@@ -29,15 +31,15 @@ from retailops.forecast_contract import ForecastEvaluation, ForecastResult, read
 async def lifespan(_app):
     stop = asyncio.Event()
     worker = asyncio.create_task(run_worker(stop)) if os.getenv("RETAILOPS_ORDER_WEBHOOK_URL") else None
+    collector = asyncio.create_task(catalog_worker(stop)) if os.getenv("RETAILOPS_CATALOG_WORKER") == "1" else None
     try:
         yield
     finally:
-        if worker is not None:
-            stop.set()
-            await worker
+        stop.set()
+        await asyncio.gather(*(task for task in (worker, collector) if task is not None))
 
 
-app = FastAPI(title="RetailOps AI", version="0.4.0", lifespan=lifespan)
+app = FastAPI(title="RetailOps AI", version="0.4.1", lifespan=lifespan)
 api = APIRouter(prefix="/api/v1")
 DB = Annotated[psycopg.Connection, Depends(database)]
 logger = logging.getLogger(__name__)
@@ -151,6 +153,7 @@ app.include_router(master_router)
 
 
 app.include_router(commerce_router)
+app.include_router(catalog_router)
 
 
 @app.middleware("http")
