@@ -1,11 +1,17 @@
 """FastAPI entry point for the historical BI portal."""
 
+import asyncio
 import logging
+import os
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 import psycopg
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.exception_handlers import request_validation_exception_handler
+from secrets import compare_digest
 
 from retailops.api import decisions, repository as repo, services
 from retailops.api.db import database
@@ -15,9 +21,23 @@ from retailops.api.schemas import (
 )
 from retailops.automation.api import router as automation_router
 from retailops.automation.master import router as master_router
+from retailops.commerce.api import router as commerce_router
+from retailops.commerce.outbox import run_worker
 from retailops.forecast_contract import ForecastEvaluation, ForecastResult, read_artifact
 
-app = FastAPI(title="RetailOps AI", version="0.3.0", description="Historical retail analytics and report approval.")
+@asynccontextmanager
+async def lifespan(_app):
+    stop = asyncio.Event()
+    worker = asyncio.create_task(run_worker(stop)) if os.getenv("RETAILOPS_ORDER_WEBHOOK_URL") else None
+    try:
+        yield
+    finally:
+        if worker is not None:
+            stop.set()
+            await worker
+
+
+app = FastAPI(title="RetailOps AI", version="0.4.0", lifespan=lifespan)
 api = APIRouter(prefix="/api/v1")
 DB = Annotated[psycopg.Connection, Depends(database)]
 logger = logging.getLogger(__name__)
@@ -27,7 +47,7 @@ logger = logging.getLogger(__name__)
 async def postgres_error(request: Request, error: psycopg.Error):
     logger.warning("Database request failed: %s %s (%s)", request.method, request.url.path,
                    error.sqlstate or type(error).__name__)
-    return JSONResponse(status_code=503, content={"detail": "Historical database unavailable"})
+    return JSONResponse(status_code=503, content={"detail": "Database unavailable"})
 
 
 @api.get("/health")
@@ -128,3 +148,32 @@ def decision_center(connection: DB, filters: Annotated[Filters, Query()]) -> Rep
 app.include_router(api)
 app.include_router(automation_router)
 app.include_router(master_router)
+
+
+app.include_router(commerce_router)
+
+
+@app.middleware("http")
+async def protect_staff_dashboard(request, call_next):
+    path = request.url.path
+    sandbox = path.startswith("/api/v1/commerce/")
+    if (os.getenv("RETAILOPS_REQUIRE_STAFF") == "1" and path.startswith("/api/v1/")
+            and path != "/api/v1/health" and not sandbox
+            and not path.startswith("/api/v1/automation/")):
+        provided = request.headers.get("Authorization", "").encode()
+        roles = ("ADMIN", "MANAGER", "SERVICE")
+        tokens = (os.getenv(f"RETAILOPS_{role}_TOKEN", "") for role in roles)
+        if not any(token and compare_digest(provided, f"Bearer {token}".encode()) for token in tokens):
+            return JSONResponse(status_code=401, content={"detail": "Cần mã truy cập nhân viên"})
+    response = await call_next(request)
+    if sandbox or path.startswith("/api/v1/automation/"):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def safe_validation_error(request, error):
+    if request.url.path.startswith("/api/v1/commerce/"):
+        return JSONResponse(status_code=422, content={"detail": "Dữ liệu yêu cầu không hợp lệ"})
+    return await request_validation_exception_handler(request, error)

@@ -1,6 +1,7 @@
 """Cross-check live Day 2 API results with an independent PostgreSQL query."""
 
 import argparse
+import os
 from decimal import Decimal
 from time import perf_counter
 
@@ -75,7 +76,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="http://127.0.0.1:8000")
     args = parser.parse_args()
-    with connect() as db, httpx.Client(base_url=args.url, timeout=30) as client:
+    token = os.getenv("RETAILOPS_VERIFY_TOKEN", "")
+    url = httpx.URL(args.url)
+    if token and url.scheme != "https" and url.host not in {"localhost", "127.0.0.1", "::1"}:
+        parser.error("A verification token requires HTTPS or a loopback URL")
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    with connect() as db, httpx.Client(base_url=url, timeout=30, headers=headers) as client:
         verify(db, client, "2009-12-01", "2011-12-10")
         verify(db, client, "2011-11-01", "2011-12-01", "United Kingdom")
         verify_rfm(db, client)

@@ -3,8 +3,10 @@ import {
   SlidersHorizontal, Telescope, UsersRound,
 } from "lucide-react"
 import { useEffect, useState, type FormEvent } from "react"
-import { blankFilters } from "./api"
+import { blankFilters, setDashboardToken } from "./api"
 import { shiftDate } from "./format"
+import { CommerceAdmin, StaffLogin } from './CommerceAdmin'
+import { Storefront } from './Storefront'
 import { ForecastPage } from "./ForecastPage"
 import { AutomationPage } from "./AutomationPage"
 import { DecisionsPage } from "./DecisionsPage"
@@ -83,12 +85,23 @@ function Content({ route }: { route: Route }) {
 
 export function App() {
   const [route, setRoute] = useState(readRoute)
-  const [token, setToken] = useState("")
+  const [token, setToken] = useState('')
+  const [staffRole, setStaffRole] = useState('')
+  const [path, setPath] = useState(() => window.location.hash.slice(1))
   useEffect(() => {
-    const onHashChange = () => { setRoute(readRoute()); window.scrollTo(0, 0) }
+    const onHashChange = () => { setRoute(readRoute()); setPath(window.location.hash.slice(1)); window.scrollTo(0, 0) }
     window.addEventListener("hashchange", onHashChange)
     return () => window.removeEventListener("hashchange", onHashChange)
   }, [])
+  const login = (value: string, role: string) => {
+    setDashboardToken(value); setToken(value); setStaffRole(role)
+  }
+  const logout = () => login("", "")
+  if (!path || /^\/store(?:[/?]|$)/.test(path)) return <Storefront path={path || "/store"} />
+  if (!staffRole) return <StaffLogin onLogin={login} />
+  if (/^\/commerce-admin(?:[/?]|$)/.test(path)) {
+    return <CommerceAdmin token={token} role={staffRole} path={path} logout={logout} />
+  }
   const page = pages[route.page]
   const key = JSON.stringify(route)
   return <div className="shell">
@@ -112,7 +125,7 @@ export function App() {
     </aside>
     <div className="workspace">
       <header className="topbar"><span>Phân tích vận hành</span>
-        <a href="/docs" target="_blank" rel="noreferrer">Tài liệu API</a></header>
+        <div><a href="#/commerce-admin">Quản trị sandbox</a> · <a href="#/store">Cửa hàng</a> · <button className="button secondary" onClick={logout}>Đăng xuất</button></div></header>
       <main id="content" tabIndex={-1} className="content">
         <header className="page-heading">
           <div><h1>{page.title}</h1><p>{page.intro}</p></div>
@@ -120,7 +133,7 @@ export function App() {
         </header>
         {route.page !== "quality" && route.page !== "forecast" &&
           <FilterBar key={route.page + JSON.stringify(route.filters)} route={route} />}
-        {route.page === "automation" ? <AutomationPage key={key} token={token} setToken={setToken} filters={route.filters} /> : <Content key={key} route={route} />}
+        {route.page === "automation" ? <AutomationPage key={key} token={token} setToken={value => value ? setToken(value) : logout()} filters={route.filters} /> : <Content key={key} route={route} />}
       </main>
     </div>
   </div>
