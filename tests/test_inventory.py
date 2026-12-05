@@ -89,6 +89,7 @@ async def test_purchase_receipt_idempotency_validation_and_reconciliation(operat
         assert (await c.post(base+'/receipts',headers=ADMIN,json=invalid_sum)).status_code == 422
         assert (await c.get(ROOT+'receipts',headers=ADMIN)).json()['items'] == []
         body = receipt_body(po,4)
+        body['items'][0].update(received=5,rejected=1)
         a,b = await asyncio.gather(c.post(base+'/receipts',headers=ADMIN,json=body),c.post(base+'/receipts',headers=ADMIN,json=body))
         assert a.status_code == b.status_code == 201,(a.text,b.text)
         assert a.json()['id'] == b.json()['id']
@@ -110,6 +111,13 @@ async def test_purchase_receipt_idempotency_validation_and_reconciliation(operat
         assert len(costs)==2 and all(r['unit_cost_vnd']==10000 for r in costs)
         detail = (await c.get(ROOT+f"receipts/{a.json()['id']}",headers=ADMIN)).json()
         assert detail['items'][0]['accepted']==4 and detail['items'][0]['unit_cost_vnd']==10000
+        assert detail['items'][0]['rejected']==1  # Rejected physical goods never enter stock.
+        large=await c.post(ROOT+'purchases',headers=ADMIN,json={'code':'TEST-LARGE','supplier_id':po['supplier_id'],
+            'document':'TEST exact money boundary','items':[{'product_id':pid,'ordered':999999,'unit_cost_vnd':9999999999}]})
+        assert large.status_code==201,large.text
+        expected=str(999999*9999999999)
+        assert large.json()['total_vnd']==expected
+        assert (await c.get(ROOT+'purchases?q=TEST-LARGE',headers=ADMIN)).json()['items'][0]['total_vnd']==expected
         assert (await c.post(f'/api/v1/store/staff/products/{pid}/receipt',headers=ADMIN,json={'quantity':1,'evidence':'TEST legacy bypass'})).status_code == 409
 
 

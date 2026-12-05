@@ -63,7 +63,7 @@ cost/expiry chưa biết giữ null. Không tự gán chứng từ/cost/hạn. T
 projection lô chỉ thay đổi qua movement, constraint `0 <= reserved <= on_hand`.
 API nhận cũ chỉ được mở bằng flag explicit trong fixture tương thích; UI vận hành nhận qua PO.
 Giá nhập PO/chứng từ khác giá vốn theo batch, khác giá tham chiếu và sale price đã duyệt.
-Chưa có promotion; chưa tính profit/doanh thu tự động.
+Chưa có promotion; chưa tính profit/doanh thu tự động. Tổng PO/cost value qua JSON là chuỗi số nguyên, UI định dạng BigInt để giữ đúng cả tổng >2^53.
 
 Checkout khóa customer/idempotency rồi SKU có thứ tự và FEFO batches. Phân bổ reservation lưu theo order/batch.
 Backend worker có thể kiểm hạn giữ mỗi 30 giây, xử lý tối đa 100 đơn/lượt, dùng order row lock/SKIP LOCKED.
@@ -199,8 +199,11 @@ Tham chiếu API đã đối chiếu: [PostgreSQL 16 locking](https://www.postgr
 
 ## Bàn giao runtime
 
-Kết quả cuối: 37 PostgreSQL tests passed / 57.59s, TypeScript/build/pip check đạt.
+Kết quả cuối: 37 PostgreSQL tests passed / 57.17s, TypeScript/build/pip check đạt.
 Local 4173/8000/5678/55432 đã nâng cấp và healthy. Inventory run qua Master live 34ms,
 report c6be1b88-90a1-4c9a-b2e7-10cf08a3b55d còn draft, 100/118 alert hết hàng có truncated=true.
 Đây là phân tích thật của retail chưa có chứng từ tồn, không phải sales hoặc dữ liệu mô phỏng.
 Không gửi tin thật. Bằng chứng chi tiết/branch/PR nằm trong PROGRESS.
+
+Ảnh kiểm tra Storefront vận hành: [catalog thật, chưa có hàng để đặt](inventory/store-live-no-stock.png).
+Đã chạy thật stop/start/status; sau restart giữ nguyên volume, 118 SKU và nháp Inventory, không có giao dịch kho giả.

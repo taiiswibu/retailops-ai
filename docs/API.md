@@ -106,7 +106,7 @@ Các tuyến dưới dùng `/api/v1/store/staff/inventory`, Bearer Admin/Manager
 Anonymous 401, role service không có quyền staff 403; UUID không tồn tại 404;
 dữ liệu sai 422, stale version hoặc trạng thái/xung đột nghiệp vụ 409.
 List dùng `q`, `limit=20` (tối đa 100), `offset` và trả `{items,has_more}`.
-Tiền VND nguyên; API không nhận tổng tiền/available do frontend tự tính.
+Tiền VND nguyên; tổng tiền PO và giá trị tồn có giá vốn trả chuỗi số nguyên để không mất chính xác trên JavaScript. Frontend dùng BigInt để định dạng. API không nhận tổng tiền/available do frontend tự tính.
 
 | Method + phần đường dẫn | Hợp đồng |
 |---|---|

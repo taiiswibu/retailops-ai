@@ -138,7 +138,8 @@ def purchase_detail(db, purchase_id):
     row = required(db,"SELECT * FROM retail.purchase_orders WHERE id=%s",(purchase_id,))
     row["items"] = db.execute("""SELECT i.*,p.sku,p.expiry_required FROM retail.purchase_items i
         JOIN retail.products p ON p.id=i.product_id WHERE purchase_id=%s ORDER BY p.sku""",(purchase_id,)).fetchall()
-    row["total_vnd"] = sum(i["ordered"]*i["unit_cost_vnd"] for i in row["items"])
+    # Decimal integer string avoids JSON/JavaScript rounding above 2**53.
+    row["total_vnd"] = str(sum(i["ordered"]*i["unit_cost_vnd"] for i in row["items"]))
     row["receipts"] = db.execute("""SELECT id,document,actor,received_at FROM retail.goods_receipts
         WHERE purchase_id=%s ORDER BY received_at,id""",(purchase_id,)).fetchall()
     return row
@@ -149,7 +150,7 @@ def purchases(db: DB, role: Staff, q: str = Query(default="",max_length=100),
               status: Literal['draft','submitted','approved','partially_received','received','cancelled','rejected'] | None = None,
               limit: Limit = 20, offset: Offset = 0):
     rows = db.execute("""SELECT o.*,s.name AS supplier,
-        (SELECT sum(ordered::bigint*unit_cost_vnd) FROM retail.purchase_items WHERE purchase_id=o.id) AS total_vnd
+        (SELECT sum(ordered::bigint*unit_cost_vnd)::text FROM retail.purchase_items WHERE purchase_id=o.id) AS total_vnd
         FROM retail.purchase_orders o JOIN retail.suppliers s ON s.id=o.supplier_id
         WHERE (o.code ILIKE %(q)s OR s.name ILIKE %(q)s) AND (%(status)s::text IS NULL OR o.status=%(status)s)
         ORDER BY o.created_at DESC,o.id LIMIT %(limit)s OFFSET %(offset)s""",
