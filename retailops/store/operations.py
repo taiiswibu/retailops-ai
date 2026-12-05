@@ -1,5 +1,4 @@
 """Operational orders, support and reporting. All business reads use retail.*."""
-import os
 import re
 from typing import Annotated
 from uuid import UUID
@@ -10,6 +9,7 @@ from pydantic import Field
 from retailops.automation import delivery
 from retailops.catalog.api import enqueue
 from retailops.commerce.auth import DB, STORE_AUTH, Credentials, Input, authenticate, digest, rate_limit, session_account
+from retailops.store import operating_store
 from retailops.store.catalog import Service, Staff, search, locked_product, record_audit
 
 router = APIRouter(prefix="/api/v1/store", tags=["retail operations"])
@@ -17,7 +17,7 @@ router = APIRouter(prefix="/api/v1/store", tags=["retail operations"])
 
 @router.get("/status")
 def mode():
-    return {"operating": os.getenv("RETAILOPS_OPERATING_STORE", "1") == "1"}
+    return {"operating": operating_store()}
 
 
 def browser_write(request: Request):
