@@ -1,5 +1,13 @@
 # Tiến độ · 05/12/2026
 
+## Admin Portal và BI retail
+
+- Quản lý dùng Dashboard/Decision Center để chọn giá, ảnh và tồn cần xử lý. Owner theo card. Baseline SQL/template và KPI khớp retail. Tái sử dụng Metric/Panel/Empty/Chart, catalog forms; giữ giao diện Storefront.
+- Đã triển khai sidebar nhóm nghiệp vụ, Dashboard/BI, drill-down, trang đơn/khách/tồn/movement, taxonomy, nguồn và audit. Registry Sales/Admin/AI Ops/Support có thực thi local và telemetry mới. Data Collection là pipeline job, Agent nâng cao giữ backlog.
+- Report 008 có revision/evidence, trình/duyệt/từ chối, stale version 409, gửi có digest và khóa một lượt. Backfill report cũ thành version 1. Backup PostgreSQL local trước migration. Lịch Master không đổi.
+- Kiểm thử `python -m pytest -q --tb=short` với PostgreSQL fixture có 26 test đạt trong 32,25 giây; `python -m pip check` không có xung đột. TypeScript/Vite build đạt, bundle chính có cảnh báo >500 kB. SQL độc lập live khớp 118 sản phẩm/công bố, 0 khách và đơn. Playwright Edge chạy login, điều hướng/drill-down, catalog editor, Agent, approval version 2 tới Telegram mock, monitoring, workflow, empty state, guest 401/historical 404 và mobile 390 px. n8n manual tạo draft retail và run Sales succeeded.
+- Telemetry là số đo local, provider/token/cost null khi chưa đo. Workflow Center đang dùng log nghiệp vụ backend và job, chưa mirror toàn bộ n8n execution. System Telegram là trạng thái cấu hình và chưa gửi probe. Incident, QA/OpenClaw, lô/hạn/payment, forecast/RFM/market basket còn backlog theo điều kiện dữ liệu. [Bàn giao và ảnh](ADMIN_PORTAL.md).
+
 ## Product Catalog và chuyển đổi vận hành
 
 - PostgreSQL và n8n đã backup ngoài repo và thử khôi phục trong container biệt lập. So số đếm UCI/đơn/khách/catalog/báo cáo khớp. SQLite quick check và kiểm giải mã credential đạt. Migration chỉ thêm schema retail. Các schema cũ được bảo toàn.

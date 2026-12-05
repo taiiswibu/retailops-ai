@@ -129,9 +129,10 @@ async def test_operating_report_fences_telegram(operating, monkeypatch):
         assert (await browser.post(root + "service/report", headers=MANAGER)).status_code == 403
         report = (await browser.post(root + "service/report", headers=SERVICE)).json()
         assert report["state"] == "draft"
-        send = root + f"staff/reports/{report['id']}/send"
+        send = root + f"staff/reports/{report['id']}/send?expected_version=1"
         assert (await browser.post(send, headers=MANAGER)).status_code == 409
-        assert (await browser.post(root + f"staff/reports/{report['id']}/approve", headers=MANAGER)).status_code == 200
+        assert (await browser.post(root + f"staff/reports/{report['id']}/review/submit", headers=MANAGER, json={"version":1})).status_code == 200
+        assert (await browser.post(root + f"staff/reports/{report['id']}/review/approve", headers=MANAGER, json={"version":1})).status_code == 200
         assert (await browser.post(send, headers=MANAGER)).json()["state"] == "sent"
         assert (await browser.post(send, headers=MANAGER)).status_code == 409
         assert len(sent) == 1 and "Doanh thu: chưa có dữ liệu" in sent[0] and "GBP" not in sent[0]

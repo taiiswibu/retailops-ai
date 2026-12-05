@@ -28,3 +28,9 @@ Ba script cá nhân ở ngoài Git và dùng Docker Desktop cùng dữ liệu đ
 | AI, kiểm thử và handoff | [AI Automation](docs/AI_AUTOMATION.md) · [Test Strategy](docs/TEST_STRATEGY.md) · [Progress](docs/PROGRESS.md) |
 
 Dữ liệu lịch sử UCI, catalog tham chiếu và đơn sandbox có nhãn và phạm vi riêng. Dữ liệu nghiệp vụ tương lai phải có nguồn, không suy ra giá bán, tồn kho hoặc doanh thu từ dữ liệu crawl.
+
+## Admin Portal vận hành
+
+Mở /#/admin để xem Dashboard, BI, Decision Center, quản lý cửa hàng, AI Agent Center, Approval Center, Workflow Center và giám sát hệ thống. Portal dùng PostgreSQL retail, các biểu đồ chưa có đơn hoặc thanh toán sẽ hiển thị trống. Báo cáo có phiên bản và phải trình, duyệt trước khi gửi Telegram.
+
+[Phạm vi, API, kiểm thử và ảnh Admin](docs/ADMIN_PORTAL.md)

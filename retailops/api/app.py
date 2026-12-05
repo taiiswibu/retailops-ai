@@ -26,6 +26,7 @@ from retailops.catalog.collect import worker as catalog_worker
 from retailops.commerce.api import router as commerce_router
 from retailops.commerce.outbox import run_worker
 from retailops.store import operating_store
+from retailops.store.admin import router as admin_router
 from retailops.store.catalog import router as store_catalog_router
 from retailops.store.operations import router as store_operations_router
 from retailops.forecast_contract import ForecastEvaluation, ForecastResult, read_artifact
@@ -160,6 +161,7 @@ app.include_router(commerce_router)
 app.include_router(catalog_router)
 app.include_router(store_catalog_router)
 app.include_router(store_operations_router)
+app.include_router(admin_router)
 
 
 @app.middleware("http")
