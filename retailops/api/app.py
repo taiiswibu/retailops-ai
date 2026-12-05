@@ -25,12 +25,15 @@ from retailops.catalog.api import router as catalog_router
 from retailops.catalog.collect import worker as catalog_worker
 from retailops.commerce.api import router as commerce_router
 from retailops.commerce.outbox import run_worker
+from retailops.store.catalog import router as store_catalog_router
+from retailops.store.operations import router as store_operations_router
 from retailops.forecast_contract import ForecastEvaluation, ForecastResult, read_artifact
 
 @asynccontextmanager
 async def lifespan(_app):
     stop = asyncio.Event()
-    worker = asyncio.create_task(run_worker(stop)) if os.getenv("RETAILOPS_ORDER_WEBHOOK_URL") else None
+    archive = os.getenv("RETAILOPS_OPERATING_STORE", "1") != "1"
+    worker = asyncio.create_task(run_worker(stop)) if archive and os.getenv("RETAILOPS_ORDER_WEBHOOK_URL") else None
     collector = asyncio.create_task(catalog_worker(stop)) if os.getenv("RETAILOPS_CATALOG_WORKER") == "1" else None
     try:
         yield
@@ -154,14 +157,20 @@ app.include_router(master_router)
 
 app.include_router(commerce_router)
 app.include_router(catalog_router)
+app.include_router(store_catalog_router)
+app.include_router(store_operations_router)
 
 
 @app.middleware("http")
 async def protect_staff_dashboard(request, call_next):
     path = request.url.path
+    store = path.startswith("/api/v1/store/")
     sandbox = path.startswith("/api/v1/commerce/")
+    if (os.getenv("RETAILOPS_OPERATING_STORE", "1") == "1" and path.startswith("/api/v1/")
+            and path != "/api/v1/health" and not store):
+        return JSONResponse(status_code=404, content={"detail": "Tuyến này thuộc bản lưu trữ"})
     if (os.getenv("RETAILOPS_REQUIRE_STAFF") == "1" and path.startswith("/api/v1/")
-            and path != "/api/v1/health" and not sandbox
+            and path != "/api/v1/health" and not sandbox and not store
             and not path.startswith("/api/v1/automation/")):
         provided = request.headers.get("Authorization", "").encode()
         roles = ("ADMIN", "MANAGER", "SERVICE")
@@ -169,7 +178,7 @@ async def protect_staff_dashboard(request, call_next):
         if not any(token and compare_digest(provided, f"Bearer {token}".encode()) for token in tokens):
             return JSONResponse(status_code=401, content={"detail": "Cần mã truy cập nhân viên"})
     response = await call_next(request)
-    if sandbox or path.startswith("/api/v1/automation/"):
+    if store or sandbox or path.startswith("/api/v1/automation/"):
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
     return response
@@ -177,6 +186,6 @@ async def protect_staff_dashboard(request, call_next):
 
 @app.exception_handler(RequestValidationError)
 async def safe_validation_error(request, error):
-    if request.url.path.startswith("/api/v1/commerce/"):
+    if request.url.path.startswith(("/api/v1/commerce/", "/api/v1/store/")):
         return JSONResponse(status_code=422, content={"detail": "Dữ liệu yêu cầu không hợp lệ"})
     return await request_validation_exception_handler(request, error)

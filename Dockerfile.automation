@@ -4,4 +4,4 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY retailops ./retailops
 COPY sql ./sql
-CMD ["sh","-c","python -m retailops.automation.migrate && python -m retailops.commerce.migrate && exec uvicorn retailops.api.app:app --host 0.0.0.0 --port 8000"]
+CMD ["sh","-c","python -m retailops.automation.migrate && python -m retailops.commerce.migrate && python -m retailops.store.migrate && exec uvicorn retailops.api.app:app --host 0.0.0.0 --port 8000"]

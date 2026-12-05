@@ -1,0 +1,265 @@
+"""Operational orders, support and reporting. All business reads use retail.*."""
+import os
+import re
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from pydantic import Field
+
+from retailops.automation import delivery
+from retailops.catalog.api import enqueue
+from retailops.commerce.auth import DB, STORE_AUTH, Credentials, Input, authenticate, digest, rate_limit, session_account
+from retailops.store.catalog import Service, Staff, search, locked_product, record_audit
+
+router = APIRouter(prefix="/api/v1/store", tags=["retail operations"])
+
+
+@router.get("/status")
+def mode():
+    return {"operating": os.getenv("RETAILOPS_OPERATING_STORE", "1") == "1"}
+
+
+def browser_write(request: Request):
+    if request.headers.get("X-RetailOps-Action") != "store":
+        raise HTTPException(403, "Thiếu xác nhận yêu cầu")
+
+
+def optional_customer(request: Request, db: DB):
+    return session_account(request, db, STORE_AUTH)
+
+
+def require_customer(account: Annotated[dict | None, Depends(optional_customer)]):
+    if account is None:
+        raise HTTPException(401, "Đăng nhập vào cửa hàng để tiếp tục")
+    return account
+
+
+Customer = Annotated[dict, Depends(require_customer)]
+WRITE = [Depends(browser_write)]
+
+
+@router.get("/session")
+def session(account: Annotated[dict | None, Depends(optional_customer)]):
+    return account
+
+
+@router.post("/register", status_code=201, dependencies=WRITE)
+def register(request: Request, response: Response, db: DB, body: Credentials):
+    return authenticate(request, response, db, body, register=True, scope=STORE_AUTH)
+
+
+@router.post("/login", dependencies=WRITE)
+def login(request: Request, response: Response, db: DB, body: Credentials):
+    return authenticate(request, response, db, body, register=False, scope=STORE_AUTH)
+
+
+@router.post("/logout", dependencies=WRITE, status_code=204)
+def logout(request: Request, db: DB):
+    _, cookie, path = STORE_AUTH
+    token = request.cookies.get(cookie)
+    if token:
+        db.execute("DELETE FROM retail.sessions WHERE token_hash=%s", (digest(token),))
+    response = Response(status_code=204)
+    response.delete_cookie(cookie, path=path)
+    return response
+
+
+class Line(Input):
+    product_id: UUID
+    quantity: int = Field(strict=True, ge=1, le=99)
+
+
+class Checkout(Input):
+    key: UUID
+    items: list[Line] = Field(min_length=1, max_length=30)
+
+
+@router.post("/orders", status_code=201, dependencies=WRITE)
+def checkout(body: Checkout, db: DB, account: Customer):
+    quantities = {line.product_id: line.quantity for line in body.items}
+    if len(quantities) != len(body.items):
+        raise HTTPException(422, "Mỗi sản phẩm chỉ xuất hiện một lần trong giỏ")
+    fingerprint = delivery.digest({str(key): value for key, value in quantities.items()})
+    with db.transaction():
+        db.execute("SELECT 1 FROM retail.customers WHERE id=%s FOR UPDATE", (account["id"],))
+        order = db.execute("""
+            SELECT id,total_vnd,status FROM retail.orders WHERE customer_id=%s AND checkout_key=%s
+            AND fingerprint=%s
+        """, (account["id"], body.key, fingerprint)).fetchone()
+        if order:
+            return order
+        if db.execute("SELECT 1 FROM retail.orders WHERE customer_id=%s AND checkout_key=%s",
+                      (account["id"], body.key)).fetchone():
+            raise HTTPException(409, "Khóa đặt hàng đã dùng cho giỏ khác")
+        total = 0
+        products = []
+        for product_id in sorted(quantities):
+            locked_product(db, product_id)
+            records = search(db, product_id=product_id)
+            units = quantities[product_id]
+            if not records or not records[0]["can_order"] or records[0]["available"] < units:
+                raise HTTPException(409, "Sản phẩm chưa có giá bán được duyệt hoặc không còn đủ tồn")
+            product = records[0]
+            total += units * product["sale_vnd"]
+            products.append(product)
+        order = db.execute("""
+            INSERT INTO retail.orders(customer_id,checkout_key,fingerprint,total_vnd) VALUES (%s,%s,%s,%s)
+            RETURNING id,total_vnd,status
+        """, (account["id"], body.key, fingerprint, total)).fetchone()
+        for product in products:
+            product_id = product["id"]
+            units = quantities[product_id]
+            db.execute("""
+                INSERT INTO retail.order_items(order_id,product_id,sku,name,price_vnd,quantity)
+                VALUES (%s,%s,%s,%s,%s,%s)
+            """, (order["id"], product_id, product["sku"], product["name_vi"] or product["name"],
+                  product["sale_vnd"], units))
+            db.execute("""
+                INSERT INTO retail.stock_movements(product_id,kind,quantity,evidence,actor,order_id)
+                VALUES (%s,'reserve',%s,%s,'customer',%s)
+            """, (product_id, -units, str(order["id"]), order["id"]))
+    return order
+
+
+@router.get("/orders")
+def order_list(db: DB, account: Customer):
+    return db.execute("""
+        SELECT id,total_vnd,status,created_at FROM retail.orders WHERE customer_id=%s
+        ORDER BY created_at DESC,id LIMIT 100
+    """, (account["id"],)).fetchall()
+
+
+@router.post("/orders/{order_id}/cancel", dependencies=WRITE)
+def cancel(order_id: UUID, db: DB, account: Customer):
+    with db.transaction():
+        order = db.execute("""
+            SELECT id,status FROM retail.orders WHERE id=%s AND customer_id=%s FOR UPDATE
+        """, (order_id, account["id"])).fetchone()
+        if not order:
+            raise HTTPException(404, "Không tìm thấy đơn")
+        if order["status"] == "cancelled":
+            return order
+        for row in db.execute("SELECT product_id,quantity FROM retail.order_items WHERE order_id=%s ORDER BY product_id",
+                              (order_id,)).fetchall():
+            locked_product(db, row["product_id"])
+            db.execute("""
+                INSERT INTO retail.stock_movements(product_id,kind,quantity,evidence,actor,order_id)
+                VALUES (%s,'release',%s,%s,'customer',%s)
+            """, (row["product_id"], row["quantity"], str(order_id), order_id))
+        db.execute("UPDATE retail.orders SET status='cancelled' WHERE id=%s", (order_id,))
+    return {"id": order_id, "status": "cancelled"}
+
+
+class Question(Input):
+    message: str = Field(min_length=1, max_length=400)
+    max_vnd: int | None = Field(default=None, strict=True, ge=0, le=9999999999)
+
+
+@router.post("/support", dependencies=WRITE)
+def ask(body: Question, request: Request, db: DB):
+    peer = request.client.host if request.client else "local"
+    rate_limit(db, f"support:{peer}", 30, scope=STORE_AUTH)
+    question = body.message.strip().lower()
+    if any(word in question for word in ("đơn hàng", "đơn của", "thanh toán")):
+        return {"answer": "Đăng nhập và mở Đơn của tôi để xem yêu cầu giữ hàng. Cửa hàng chưa thu tiền trực tuyến.",
+                "items": []}
+    terms = re.sub(r"\b(?:giá|mua|tìm|bao nhiêu|sản phẩm|cho tôi|cho tui)\b", "", question).strip(" ?.!:")
+    if not terms and body.max_vnd is None:
+        return {"answer": "Nhập tên, thương hiệu, SKU hoặc mức giá để tra cứu catalog đang công bố.", "items": []}
+    items = search(db, q=terms, limit=5, budget=body.max_vnd)
+    answer = "Kết quả từ catalog đang công bố. Giá tham chiếu và giá bán được hiển thị riêng."
+    if not items:
+        answer = "Chưa có dữ liệu phù hợp trong catalog cửa hàng."
+    return {"answer": answer, "items": items}
+
+
+def metrics(db):
+    return db.execute("""
+      SELECT (SELECT count(*) FROM retail.products WHERE active AND published_version IS NOT NULL) AS published,
+       (SELECT count(*) FROM retail.customers) AS customers,
+       (SELECT count(*) FROM retail.orders WHERE status='reserved') AS reservations,
+       (SELECT coalesce(sum(total_vnd),0)::bigint FROM retail.orders WHERE status='reserved') AS reserved_vnd
+    """).fetchone()
+
+
+@router.get("/staff/summary")
+def summary(db: DB, role: Staff):
+    return metrics(db)
+
+
+@router.post("/service/catalog/runs", status_code=202)
+def service_collect(db: DB, role: Service):
+    return enqueue(db, "retail-master")
+
+
+@router.post("/staff/catalog/runs", status_code=202)
+def manual_collect(db: DB, role: Staff):
+    return enqueue(db, f"retail-{role}")
+
+
+@router.post("/staff/report", status_code=201)
+def staff_report(db: DB, role: Staff):
+    return create_report(db, role)
+
+
+@router.post("/service/report", status_code=201)
+def master_report(db: DB, role: Service):
+    return create_report(db, "retail-master")
+
+
+def create_report(db, actor):
+    values = metrics(db)
+    content = (
+        "RetailOps · Tình trạng cửa hàng VND\n"
+        f"Sản phẩm công bố: {values['published']}\n"
+        f"Tài khoản cửa hàng: {values['customers']}\n"
+        f"Đơn giữ hàng: {values['reservations']} · {values['reserved_vnd']:,} VND đang giữ\n"
+        "Doanh thu: chưa có dữ liệu bán hàng đã ghi nhận."
+    )
+    return db.execute("""
+        INSERT INTO retail.reports(content,generated_by) VALUES (%s,%s) RETURNING id,state
+    """, (content, actor)).fetchone()
+
+
+@router.get("/staff/reports")
+def reports(db: DB, role: Staff):
+    return db.execute("""
+        SELECT id,content,state,created_at,delivery_mode FROM retail.reports ORDER BY created_at DESC,id LIMIT 20
+    """).fetchall()
+
+
+def locked_report(db, report_id):
+    report = db.execute("SELECT * FROM retail.reports WHERE id=%s FOR UPDATE", (report_id,)).fetchone()
+    if not report:
+        raise HTTPException(404, "Không tìm thấy báo cáo")
+    return report
+
+
+@router.post("/staff/reports/{report_id}/approve")
+def approve_report(report_id: UUID, db: DB, role: Staff):
+    target = delivery.destination()
+    with db.transaction():
+        report = locked_report(db, report_id)
+        if report["state"] != "draft":
+            raise HTTPException(409, "Báo cáo không còn là bản nháp")
+        db.execute("UPDATE retail.reports SET state='approved',approved_by=%s,delivery_digest=%s WHERE id=%s",
+                   (role, delivery.digest([target, report["content"]]), report_id))
+        record_audit(db, role, "report_approved", detail=str(report_id))
+    return {"state": "approved"}
+
+
+@router.post("/staff/reports/{report_id}/send")
+def send_report(report_id: UUID, db: DB, role: Staff):
+    target = delivery.destination()
+    with db.transaction():
+        report = locked_report(db, report_id)
+        if report["state"] != "approved" or report["delivery_digest"] != delivery.digest([target, report["content"]]):
+            raise HTTPException(409, "Chưa duyệt đúng nội dung và đích Telegram")
+        db.execute("UPDATE retail.reports SET state='sending' WHERE id=%s", (report_id,))
+    outcome, message_id, error = delivery.send(target, report["content"])
+    with db.transaction():
+        db.execute("UPDATE retail.reports SET state=%s,delivery_mode=%s,message_id=%s WHERE id=%s",
+                   (outcome, target[0], message_id, report_id))
+        record_audit(db, role, "report_" + outcome, detail=f"{report_id};{error or 'ok'}")
+    return {"state": outcome}
