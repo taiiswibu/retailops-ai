@@ -207,3 +207,5 @@ Không gửi tin thật. Bằng chứng chi tiết/branch/PR nằm trong PROGRES
 
 Ảnh kiểm tra Storefront vận hành: [catalog thật, chưa có hàng để đặt](inventory/store-live-no-stock.png).
 Đã chạy thật stop/start/status; sau restart giữ nguyên volume, 118 SKU và nháp Inventory, không có giao dịch kho giả.
+
+Git: [PR #9](https://github.com/taiiswibu/retailops-ai/pull/9), head feature/inventory, base feature/admin-portal, phụ thuộc PR #8. Chưa merge main.
