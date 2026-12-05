@@ -32,6 +32,8 @@ from retailops.store.operations import router as store_operations_router
 from retailops.store.inventory import router as inventory_router
 from retailops.store.inventory import service_router as inventory_service_router
 from retailops.store.stock import expiration_worker
+from retailops.store.stocktaking import router as stocktaking_router
+from retailops.store.inventory_analysis import router as inventory_analysis_router
 from retailops.forecast_contract import ForecastEvaluation, ForecastResult, read_artifact
 
 @asynccontextmanager
@@ -40,7 +42,7 @@ async def lifespan(_app):
     archive = not operating_store()
     worker = asyncio.create_task(run_worker(stop)) if archive and os.getenv("RETAILOPS_ORDER_WEBHOOK_URL") else None
     collector = asyncio.create_task(catalog_worker(stop)) if os.getenv("RETAILOPS_CATALOG_WORKER") == "1" else None
-    expiration = asyncio.create_task(expiration_worker(stop)) if not archive else None
+    expiration = asyncio.create_task(expiration_worker(stop)) if not archive and os.getenv('RETAILOPS_EXPIRATION_WORKER') == '1' else None
     try:
         yield
     finally:
@@ -51,6 +53,8 @@ async def lifespan(_app):
 app = FastAPI(title="RetailOps AI", version="0.4.1", lifespan=lifespan)
 app.include_router(inventory_router)
 app.include_router(inventory_service_router)
+app.include_router(stocktaking_router)
+app.include_router(inventory_analysis_router)
 api = APIRouter(prefix="/api/v1")
 DB = Annotated[psycopg.Connection, Depends(database)]
 logger = logging.getLogger(__name__)

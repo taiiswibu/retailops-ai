@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 
 export type Product = {
-  expiry_required: boolean; stock_unit: string; minimum_stock: number
+  expiry_required: boolean; expiry_policy_confirmed: boolean; stock_unit: string; minimum_stock: number
   id: string; sku: string; barcode: string | null; version: number; current_version: number; published_version: number | null
   name: string; name_vi: string | null; brand: string | null; category: string | null; brand_id: string | null
   category_id: string | null; package: string | null; description: string | null

@@ -45,7 +45,7 @@ def create():
 def serve():
     os.environ.update(PGDATABASE=TEST_DATABASE,RETAILOPS_OPERATING_STORE='1',RETAILOPS_DELIVERY='mock',
         RETAILOPS_ADMIN_TOKEN='fixture-admin',RETAILOPS_MANAGER_TOKEN='fixture-manager',RETAILOPS_SERVICE_TOKEN='fixture-service',
-        RETAILOPS_REQUIRE_STAFF='1',RETAILOPS_CATALOG_WORKER='0')
+        RETAILOPS_REQUIRE_STAFF='1',RETAILOPS_CATALOG_WORKER='0',RETAILOPS_EXPIRATION_WORKER='1')
     import uvicorn
     uvicorn.run('retailops.api.app:app',host='127.0.0.1',port=8001)
 

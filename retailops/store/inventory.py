@@ -255,7 +255,9 @@ def receive_goods(purchase_id: UUID, body: GoodsReceipt, db: DB, role: Staff):
                 raise HTTPException(409,"Số chấp nhận vượt PO; tạo PO bổ sung để duyệt ngoại lệ")
             if item.unit_cost_vnd != line['unit_cost_vnd']:
                 raise HTTPException(409,"Giá nhập khác PO đã duyệt; cần PO bổ sung")
-            product = required(db,"SELECT expiry_required FROM retail.products WHERE id=%s",(line['product_id'],))
+            product = required(db,"SELECT expiry_required,expiry_policy_confirmed FROM retail.products WHERE id=%s",(line['product_id'],))
+            if item.accepted and not product['expiry_policy_confirmed']:
+                raise HTTPException(409,'Quản lý cần xác nhận chính sách hạn sử dụng cho SKU trước khi nhận hàng')
             if (item.accepted and product['expiry_required'] and not item.expires_on
                 or item.manufactured_on and item.manufactured_on>today
                 or item.expires_on and item.manufactured_on and item.expires_on<item.manufactured_on
@@ -333,7 +335,7 @@ def product_policy(product_id: UUID, body: ProductPolicy, db: DB, role: Staff):
             unit = required(db,"SELECT stock_unit FROM retail.products WHERE id=%s",(product_id,))['stock_unit']
             if unit != body.stock_unit:
                 raise HTTPException(409,"Không đổi đơn vị khi lô còn hàng")
-        db.execute("UPDATE retail.products SET expiry_required=%s,stock_unit=%s,minimum_stock=%s WHERE id=%s",
+        db.execute("UPDATE retail.products SET expiry_required=%s,expiry_policy_confirmed=true,stock_unit=%s,minimum_stock=%s WHERE id=%s",
                    (body.expiry_required,body.stock_unit,body.minimum_stock,product_id))
         record_audit(db,role,"product_inventory_policy",product_id,detail=body.evidence)
     return {"updated":True}
@@ -342,10 +344,11 @@ def product_policy(product_id: UUID, body: ProductPolicy, db: DB, role: Staff):
 @router.get("/balances")
 def balances(db: DB, role: Staff, q: str = Query(default="",max_length=100),
              issue: Literal['all','out','low'] = 'all',limit: Limit = 20,offset: Offset = 0):
-    rows = db.execute("""SELECT * FROM retail.inventory_balances WHERE sku ILIKE %(q)s
-        AND (%(issue)s='all' OR (%(issue)s='out' AND sellable=0) OR (%(issue)s='low' AND sellable<minimum_stock))
-        ORDER BY sku,product_id LIMIT %(limit)s OFFSET %(offset)s""",
-        {'q':'%'+q+'%','issue':issue,'limit':limit+1,'offset':offset}).fetchall()
+    rows = db.execute("""SELECT i.* FROM retail.inventory_balances i JOIN retail.products p ON p.id=i.product_id
+        WHERE (i.sku ILIKE %(q)s OR p.barcode=%(raw)s)
+        AND (%(issue)s='all' OR (%(issue)s='out' AND sellable=0) OR (%(issue)s='low' AND sellable<i.minimum_stock))
+        ORDER BY i.sku,i.product_id LIMIT %(limit)s OFFSET %(offset)s""",
+        {'q':'%'+q+'%','raw':q,'issue':issue,'limit':limit+1,'offset':offset}).fetchall()
     return page(rows,limit)
 
 
@@ -354,7 +357,7 @@ def batches(db: DB, role: Staff, q: str = Query(default="",max_length=100), prod
             state: Literal['all','valid','near','expired','stocked','empty'] = 'all',limit: Limit = 20,offset: Offset = 0):
     rows = db.execute("""SELECT b.*,p.sku,p.stock_unit FROM retail.batches b JOIN retail.products p ON p.id=b.product_id
         CROSS JOIN retail.inventory_policy pol
-        WHERE (p.sku ILIKE %(q)s OR b.supplier_lot ILIKE %(q)s)
+        WHERE (p.sku ILIKE %(q)s OR b.supplier_lot ILIKE %(q)s OR p.barcode=%(raw)s)
         AND (%(product)s::uuid IS NULL OR b.product_id=%(product)s)
         AND (%(state)s='all' OR (%(state)s='valid' AND (expires_on IS NULL OR expires_on>= (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date))
         OR (%(state)s='near' AND on_hand>0 AND expires_on BETWEEN (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date
@@ -362,7 +365,7 @@ def batches(db: DB, role: Staff, q: str = Query(default="",max_length=100), prod
         OR (%(state)s='expired' AND expires_on<(now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date)
         OR (%(state)s='stocked' AND on_hand>0) OR (%(state)s='empty' AND on_hand=0))
         ORDER BY expires_on NULLS LAST,received_at,b.id LIMIT %(limit)s OFFSET %(offset)s""",
-        {'q':'%'+q+'%','state':state,'product':product_id,'limit':limit+1,'offset':offset}).fetchall()
+        {'q':'%'+q+'%','raw':q,'state':state,'product':product_id,'limit':limit+1,'offset':offset}).fetchall()
     return page(rows,limit)
 
 
@@ -372,6 +375,20 @@ def movements(db: DB, role: Staff, q: str = Query(default="",max_length=100),lim
         JOIN retail.products p ON p.id=m.product_id LEFT JOIN retail.batches b ON b.id=m.batch_id
         WHERE p.sku ILIKE %s OR m.evidence ILIKE %s ORDER BY m.id DESC LIMIT %s OFFSET %s""",
         ('%'+q+'%','%'+q+'%',limit+1,offset)).fetchall(),limit)
+
+
+@router.get('/cost-history')
+def cost_history(db: DB, role: Staff, q: str = Query(default='',max_length=100),limit: Limit = 20,offset: Offset = 0):
+    rows=db.execute("""SELECT p.sku,b.supplier_lot,b.unit_cost_vnd,b.on_hand,b.received_at,
+        r.document,o.code AS purchase_code,s.code AS supplier_code,i.accepted
+        FROM retail.batches b JOIN retail.products p ON p.id=b.product_id
+        LEFT JOIN retail.receipt_items i ON i.id=b.receipt_item_id
+        LEFT JOIN retail.goods_receipts r ON r.id=i.receipt_id
+        LEFT JOIN retail.purchase_orders o ON o.id=r.purchase_id
+        LEFT JOIN retail.suppliers s ON s.id=o.supplier_id
+        WHERE p.sku ILIKE %s OR b.supplier_lot ILIKE %s
+        ORDER BY b.received_at DESC,b.id LIMIT %s OFFSET %s""",('%'+q+'%','%'+q+'%',limit+1,offset)).fetchall()
+    return page(rows,limit)
 
 
 @router.get("/reconciliation")

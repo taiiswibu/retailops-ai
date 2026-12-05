@@ -28,7 +28,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "http://automation-api:8000/api/v1/automation/workflows/WF10",
+        "url": "http://automation-api:8000/api/v1/store/service/workflow-errors",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,

@@ -138,7 +138,7 @@ _COLUMNS = """
   r.source_id, r.source_item_url, r.observed_at, r.price_observed_on, r.reference_vnd, r.reference_url,
   r.brand_id, r.category_id, b.name AS brand, c.name AS category,
   s.name AS source, s.url AS source_url, s.license,
-  p.expiry_required,p.stock_unit,p.minimum_stock,
+  p.expiry_required,p.expiry_policy_confirmed,p.stock_unit,p.minimum_stock,
   price.amount_vnd AS sale_vnd, greatest(coalesce(stock.quantity, 0), 0) AS available,
   (p.active AND p.published_version = r.version AND price.amount_vnd IS NOT NULL
     AND coalesce(stock.quantity, 0) > 0) AS can_order
@@ -180,7 +180,8 @@ def search(db, *, public=True, q="", category=None, brand=None, product_id=None,
                 WHEN p.published_version=p.current_version THEN 'published' ELSE 'draft' END=%(state)s)
           AND (%(budget)s::bigint IS NULL OR price.amount_vnd <= %(budget)s)
           AND (NOT %(priced)s OR price.amount_vnd IS NOT NULL)
-        ORDER BY p.sku LIMIT %(limit)s OFFSET %(offset)s
+        ORDER BY CASE WHEN p.sku=upper(%(q)s) OR p.barcode=%(q)s THEN 0 ELSE 1 END,p.sku
+        LIMIT %(limit)s OFFSET %(offset)s
     """, {"public": public, "q": q.strip(), "category": category, "brand": brand, "product": product_id,
           "limit": limit, "offset": offset, "state": state, "budget": budget, "priced": priced_only}).fetchall()
 

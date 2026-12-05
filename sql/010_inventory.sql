@@ -1,4 +1,5 @@
 ALTER TABLE retail.products ADD COLUMN IF NOT EXISTS expiry_required boolean NOT NULL DEFAULT false;
+ALTER TABLE retail.products ADD COLUMN IF NOT EXISTS expiry_policy_confirmed boolean NOT NULL DEFAULT false;
 ALTER TABLE retail.products ADD COLUMN IF NOT EXISTS stock_unit text NOT NULL DEFAULT 'pack';
 ALTER TABLE retail.products ADD COLUMN IF NOT EXISTS minimum_stock integer NOT NULL DEFAULT 0 CHECK(minimum_stock>=0);
 CREATE TABLE IF NOT EXISTS retail.inventory_policy (

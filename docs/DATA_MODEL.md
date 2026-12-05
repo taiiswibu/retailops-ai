@@ -61,3 +61,24 @@ erDiagram
 | Automation và QA | WorkflowRun, AgentRun, VersionedArtifact, Approval, AuditEvent, OutboxEvent, TestRun, Incident | Unique correlation/event key, index retry/state/created_at. Approval gắn actor, phiên bản và target. Audit append-only. Incident opened/triaged/mitigated/resolved, test evidence gắn commit và fixture. |
 
 Legacy `historical`, `sandbox`, `automation` và `open_catalog` giữ dữ liệu hiện có. Store vận hành mới dùng schema riêng, không backfill khách hàng/đơn từ fixture. Các ranh giới và cách chuyển đổi ở [Data Migration](DATA_MIGRATION.md).
+# Schema kho đã triển khai
+
+Migration 009–012 mở rộng `retail`, giữ các schema archive/reference hiện có.
+
+| Bảng/view thực tế | Grain và ràng buộc |
+|---|---|
+| suppliers / supplier_products | Supplier UUID, code unique, version optimistic; liên kết supplier/product PK composite, evidence/actor/time bắt buộc. Không xóa lịch sử khi inactive. |
+| purchase_orders / purchase_items | PO code unique, state/version/approver, giá nhập VND nguyên; mỗi SKU một dòng/PO, 0 <= accepted cumulative (`received`) <= ordered. |
+| goods_receipts / receipt_items | request_key UUID unique toàn cục + fingerprint; received = accepted + rejected; mỗi dòng PO một dòng trong phiếu. Reject không tăng stock. |
+| batches | Product + receipt_item unique, source evidence, mã lô, ngày thật, cost nullable cho legacy, on_hand/reserved/version; 0 <= reserved <= on_hand. Composite FK movement(batch_id,product_id) chống nhầm SKU. |
+| reservations | PK order/batch, quantity dương, held/released/consumed; expires_at ở order. FEFO allocation trong transaction. |
+| stock_movements | Bổ sung batch_id, sale/adjustment và các loại vật lý dự kiến; identity cũ giữ nguyên, trigger append-only và projection balance, unique product/kind/evidence. Return/damage mới có loại ở ledger, chưa có quy trình trả/hỏng riêng trên UI. |
+| inventory_balances | View on_hand/reserved/available/sellable theo SKU, đơn vị, threshold, giá trị phần có cost và số lượng thiếu cost; không cộng khác đơn vị. |
+| inventory_policy / products | TTL và ngưỡng cận hạn versioned; SKU có stock_unit, minimum_stock, expiry_required, expiry_policy_confirmed. Nhận PO đòi quản lý xác nhận chính sách hạn, không tự phân loại từ tên hàng. |
+| stocktakes / stocktake_items | Header state/version, batch snapshot quantity/version, counted/reason; approval stale 409 và adjustment movement có audit. |
+| workflow_events | event_key PK, error/manual_check, actor/time; WF10 operating không cần gọi archive. |
+
+Index hỗ trợ supplier active, PO status/time, receipt purchase, batch product/expiry/time,
+order reserved/expiry và các lookup cũ. Migrate giữ advisory lock trong transaction và chạy lại an toàn.
+Chi phí theo batch nhập, không bình quân từ giá tham chiếu. Chưa có promotion, thuế hoặc lợi nhuận tự suy ra.
+Xem [semantics, migration/rollback và bằng chứng](INVENTORY_MANAGEMENT.md).

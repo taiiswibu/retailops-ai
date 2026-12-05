@@ -23,4 +23,8 @@ Mỗi mốc đi qua feature branch, commit tiếng Việt có dấu, hồi quy v
 | Forecast | Sales timeline đủ dài, ngày đóng cửa, hết hàng, mùa vụ. Seasonal naive | Holdout theo thời gian, WAPE/MAE theo nhóm, không leakage. Dùng giá crawl không thể huấn luyện doanh số. |
 | Anomaly | Chuỗi event tồn/tiền và incident có nhãn. Baseline ngưỡng và reconciliation | Precision cảnh báo, false positives, thời gian xử lý. Không tự thay đổi tồn/chi tiền. |
 
-Bước kế tiếp là xác minh quyền và chất lượng feed catalog. Khi chưa có feed đạt chuẩn, ưu tiên inventory ledger, lot và reservation trên fixture trước khi mở checkout vận hành.
+Bản `feature/inventory` đã triển khai P0 kho/mua hàng và P1 scanner bàn phím, kiểm kê, analytics,
+Inventory Agent, Master/WF10 và Telegram mock. Bằng chứng và giới hạn ở [hồ sơ kho](INVENTORY_MANAGEMENT.md).
+Gate vận hành vẫn cần chứng từ nhập và giá bán thật, xác nhận role/policy với cửa hàng và feed đủ quyền;
+không dùng fixture để mở bán. Milestone tiếp theo là đơn/thanh toán sandbox khi được yêu cầu,
+bao gồm callback/query và race với hold expiry; chưa bắt đầu trong inventory.

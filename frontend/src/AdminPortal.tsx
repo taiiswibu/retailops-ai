@@ -21,7 +21,7 @@ import {
   type Source,
 } from "./storeApi";
 import "./admin.css";
-import { SupplierPage, PurchasePage, InventoryRecords } from "./InventoryAdmin";
+import { SupplierPage, PurchasePage, InventoryRecords, StocktakePage, InventoryAnalytics } from "./InventoryAdmin";
 
 type Row = Record<string, unknown>;
 type Page = { items: Row[]; has_more: boolean };
@@ -82,6 +82,7 @@ const groups = [
       ["categories", "Danh mục"],
       ["brands", "Thương hiệu"],
       ["prices", "Giá bán"],
+      ["cost-history", "Giá nhập và giá vốn"],
       ["orders", "Đơn hàng"],
       ["customers", "Khách hàng"],
       ["inventory", "Tồn kho"],
@@ -90,6 +91,7 @@ const groups = [
       ["receipts", "Nhận hàng"],
       ["batches", "Quản lý lô"],
       ["expiry", "Hạn sử dụng"],
+      ["stocktakes", "Kiểm kê"],
       ["movements", "Lịch sử nhập, giữ, nhả"],
     ],
   },
@@ -733,7 +735,7 @@ function Agents({
         <a href="#/admin/sources">Mở thực thi và lịch sử thu thập</a>
       </Panel>
       <Panel title="Backlog Agent">
-        <p>QA Agent, Inventory Agent nâng cao và OpenClaw chưa khả dụng.</p>
+        <p>QA Agent và OpenClaw chưa khả dụng.</p>
       </Panel>
     </>
   );
@@ -749,6 +751,7 @@ function Workflows({
   action: Action;
 }) {
   type Workflows = {
+    errors: Row[];
     url: string;
     branches: { name: string; schedule: string; trigger: string | null }[];
     collection: Row[];
@@ -797,6 +800,7 @@ function Workflows({
           <Panel title="Kết quả báo cáo cửa hàng">
             <Table rows={data.reports} />
           </Panel>
+          <Panel title="WF10 · Lỗi và phép kiểm ghi nhận"><Table rows={data.errors} /></Panel>
         </>
       )}
     </Load>
@@ -866,7 +870,6 @@ export function AdminPortal() {
       "sales",
       "products-bi",
       "customers-bi",
-      "inventory-bi",
     ].includes(page)
   )
     content = <Dashboard token={token} revision={revision} page={page} />;
@@ -875,8 +878,10 @@ export function AdminPortal() {
       <CatalogPanel {...shared} facets={facets.data} sources={sources.data} />
     );
   else if (page === "suppliers") content = <SupplierPage {...shared} />;
+  else if (page === "stocktakes") content = <StocktakePage {...shared} />;
+  else if (page === "inventory-bi") content = <InventoryAnalytics {...shared} />;
   else if (page === "purchases") content = <PurchasePage {...shared} />;
-  else if (["inventory", "receipts", "batches", "expiry", "movements"].includes(page)) content = <InventoryRecords key={page} kind={page} {...shared} />;
+  else if (["inventory", "receipts", "batches", "expiry", "movements", "cost-history"].includes(page)) content = <InventoryRecords key={page} kind={page} {...shared} />;
   else if (page === "prices")
     content = (
       <Panel title="Duyệt giá bán">
