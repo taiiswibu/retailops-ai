@@ -1,5 +1,7 @@
 # Nguồn catalog và cổng chất lượng
 
+Cập nhật 07/12/2026: [kiểm tra toàn bộ 118 SKU, nguồn khảo sát, số đo trước/sau và giới hạn](CATALOG_QUALITY.md). Các số pilot bên dưới giữ làm bằng chứng lịch sử.
+
 ## Quyết định và bằng chứng
 
 Ưu tiên feed được cấp phép của nhà cung cấp có SKU/GTIN, tên Việt, ảnh có quyền dùng, giá VND, ngày hiệu lực và điều khoản lưu/hiển thị. Chưa có feed hoặc điều khoản phân phối xác nhận cho RetailOps. Các website bán lẻ Việt Nam từng khảo sát chưa có bằng chứng quyền phát hành lại hình ảnh và catalog. Không cào trang bán lẻ. Nếu nguồn cấp quyền HTML nhưng không có feed, ưu tiên JSON-LD rồi mới xem Crawl4AI/Playwright, tôn trọng robots, rate limit và hàng rào truy cập.
