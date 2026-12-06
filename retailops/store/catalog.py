@@ -282,11 +282,6 @@ def open_data(db: DB, offset: Offset = 0):
     return {"license": "ODbL-1.0", "sources": [OFF, PRICES], "items": rows[:100], "has_more": len(rows) > 100}
 
 
-@router.get("/staff/session")
-def staff_session(role: Staff):
-    return {"role": role}
-
-
 @router.get("/staff/products")
 def admin_products(db: DB, role: Staff, q: Annotated[str, Query(max_length=120)] = "",
                    category: UUID | None = None, brand: UUID | None = None, limit: Limit = 20, offset: Offset = 0,

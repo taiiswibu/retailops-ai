@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import os
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from typing import Annotated
 
 import psycopg
@@ -11,7 +11,6 @@ from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
-from secrets import compare_digest
 
 from retailops.api import decisions, repository as repo, services
 from retailops.api.db import database
@@ -25,6 +24,7 @@ from retailops.catalog.api import router as catalog_router
 from retailops.catalog.collect import worker as catalog_worker
 from retailops.commerce.api import router as commerce_router
 from retailops.commerce.outbox import run_worker
+from retailops.staff import router as staff_router, authorize as authorize_staff
 from retailops.store import operating_store
 from retailops.store.admin import router as admin_router
 from retailops.store.catalog import router as store_catalog_router
@@ -51,6 +51,7 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="RetailOps AI", version="0.4.1", lifespan=lifespan)
+app.include_router(staff_router)
 app.include_router(inventory_router)
 app.include_router(inventory_service_router)
 app.include_router(stocktaking_router)
@@ -185,11 +186,14 @@ async def protect_staff_dashboard(request, call_next):
     if (os.getenv("RETAILOPS_REQUIRE_STAFF") == "1" and path.startswith("/api/v1/")
             and path != "/api/v1/health" and not sandbox and not store
             and not path.startswith("/api/v1/automation/")):
-        provided = request.headers.get("Authorization", "").encode()
-        roles = ("ADMIN", "MANAGER", "SERVICE")
-        tokens = (os.getenv(f"RETAILOPS_{role}_TOKEN", "") for role in roles)
-        if not any(token and compare_digest(provided, f"Bearer {token}".encode()) for token in tokens):
-            return JSONResponse(status_code=401, content={"detail": "Cần mã truy cập nhân viên"})
+        from retailops.commerce.auth import database as staff_database
+        try:
+            with contextmanager(staff_database)() as db:
+                authorize_staff(request, db, ("admin", "manager"))
+        except HTTPException as error:
+            return JSONResponse(status_code=error.status_code, content={"detail": error.detail})
+        except psycopg.Error:
+            return JSONResponse(status_code=503, content={"detail": "Database unavailable"})
     response = await call_next(request)
     if store or sandbox or path.startswith("/api/v1/automation/"):
         response.headers["Cache-Control"] = "no-store"

@@ -12,11 +12,9 @@ from retailops.commerce import orders, outbox
 from retailops.commerce.migrate import migrate
 from retailops.load import load
 from test_load import database, processed_workbook, pytestmark
+from staff_fixtures import ADMIN, MANAGER, SERVICE, seed_staff
 
 ACTION = {"X-RetailOps-Action": "sandbox"}
-ADMIN = {"Authorization": "Bearer fixture-admin"}
-MANAGER = {"Authorization": "Bearer fixture-manager"}
-SERVICE = {"Authorization": "Bearer fixture-service"}
 
 
 @pytest.fixture
@@ -24,6 +22,7 @@ def sandbox(database, tmp_path, monkeypatch):
     _, processed = processed_workbook(tmp_path, "sandbox", 3.1)
     with database() as db:
         load(db, processed)
+        seed_staff(db)
         migrate(db)
         migrate(db)
         monkeypatch.setenv("PGDATABASE", db.info.dbname)

@@ -1,3 +1,4 @@
+from staff_fixtures import headers as staff_headers, seed_staff
 from asyncio import gather
 
 import httpx
@@ -14,6 +15,7 @@ async def test_master_evidence_and_version_bound_delivery(database, tmp_path, mo
     _, processed = processed_workbook(tmp_path, "master", 4.2)
     with database() as connection:
         snapshot = load(connection, processed)["source_sha256"]
+        seed_staff(connection)
         monkeypatch.setenv("PGDATABASE", connection.info.dbname)
     monkeypatch.setenv("RETAILOPS_PROCESSED", str(processed))
     monkeypatch.setenv("RETAILOPS_FORECAST_DIR", str(tmp_path))
@@ -46,7 +48,7 @@ async def test_master_evidence_and_version_bound_delivery(database, tmp_path, mo
                                  base_url="http://test/api/v1/automation/") as client:
         async def call(method, path, body=None, role="service", status=200, params=None):
             response = await client.request(method, path, json=body, params=params,
-                                            headers={"Authorization": "Bearer fixture-" + role})
+                                            headers=staff_headers(role))
             assert response.status_code == status, response.text
             return response.json()
 

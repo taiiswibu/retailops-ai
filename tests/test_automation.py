@@ -1,3 +1,4 @@
+from staff_fixtures import headers as staff_headers, seed_staff
 import asyncio
 from decimal import Decimal
 
@@ -13,6 +14,7 @@ def test_approval_workflow(database, tmp_path, monkeypatch):
     _, processed = processed_workbook(tmp_path, "automation", 4.2)
     with database() as connection:
         snapshot = load(connection, processed)["source_sha256"]
+        seed_staff(connection)
         monkeypatch.setenv("PGDATABASE", connection.info.dbname)
 
     for role in ("manager", "service", "admin"):
@@ -34,7 +36,7 @@ def test_approval_workflow(database, tmp_path, monkeypatch):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
                                      base_url="http://test/api/v1/automation/") as client:
             async def request(method, route, body=None, actor="manager", code=200):
-                headers = {"Authorization": "Bearer fixture-" + actor} if actor else {}
+                headers = staff_headers(actor)
                 response = await client.request(method, route, json=body, headers=headers)
                 assert response.status_code == code, response.text
                 return response.json()
@@ -68,7 +70,7 @@ def test_approval_workflow(database, tmp_path, monkeypatch):
             await request("POST", path + "/approve", two)
 
             async def enqueue():
-                return await client.post(path + "/send", json=two, headers={"Authorization": "Bearer fixture-manager"})
+                return await client.post(path + "/send", json=two, headers=staff_headers("manager"))
 
             received = await asyncio.gather(enqueue(), enqueue())
             assert sorted(item.status_code for item in received) == [200, 409]
