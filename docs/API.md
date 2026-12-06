@@ -25,7 +25,7 @@ Các tuyến ML có phạm vi toàn snapshot và không dùng bộ lọc bán h�
 
 ## Day 3 · Automation
 
-Các tuyến dưới đây thêm tiền tố /api/v1/automation. Header Authorization dùng Bearer token cục bộ. Admin và Manager có quyền đọc, chạy agent, sửa, trình, duyệt, từ chối và xếp hàng gửi. Service account chỉ gọi POST /workflows/{workflow}. Dùng khóa riêng cho từng vai trò. Khóa chỉ nhập vào giao diện theo phiên hoặc cấu hình credential n8n.
+Các tuyến dưới đây thêm tiền tố /api/v1/automation. Admin và Manager dùng cookie session nhân viên để đọc, chạy agent, sửa, trình, duyệt, từ chối và xếp hàng gửi. Service account dùng Bearer token riêng cho các tuyến service/workflow; không dùng token để đăng nhập giao diện. [Đăng nhập và bootstrap](STAFF_AUTHENTICATION.md).
 
 | Tuyến | Nội dung |
 |---|---|
@@ -57,7 +57,7 @@ Tiền tố `/api/v1/commerce`. Đơn vị GBP, giá và tổng là chuỗi th�
 | Khách | `GET /orders`, `GET /orders/{id}` | Đơn của khách đã đăng nhập. Mã đơn sai quyền hoặc không tồn tại cùng trả 404. |
 | Công khai + Khách | `POST /support/ask`, `GET /knowledge` | `message` tối đa 400 ký tự, `mode` tùy chọn gồm auto/catalog/faq/order, có thể gửi `budget_gbp` và `order_id`. Trả `answered`, `needs_support`, `sign_in` và nguồn. Tra đơn cần phiên và quyền sở hữu. |
 | Khách | `POST /support/tickets`, `GET /support/tickets` | Lưu yêu cầu do khách xác nhận, tối đa 1.000 ký tự. Chỉ trả ticket của khách hiện tại. |
-| Admin/Manager | `GET /staff/me`, `GET /staff/orders`, `GET /staff/orders/{id}`, `GET /staff/customers` | Bearer token riêng. Có thể lọc đơn bằng `status`, `q` theo mã hoặc email. Chi tiết cho biết trạng thái có thể chuyển và audit n8n. |
+| Admin/Manager | `GET /staff/me`, `GET /staff/orders`, `GET /staff/orders/{id}`, `GET /staff/customers` | Cookie session nhân viên. Có thể lọc đơn bằng `status`, `q` theo mã hoặc email. Chi tiết cho biết trạng thái có thể chuyển và audit n8n. |
 | Admin/Manager | `PATCH /staff/orders/{id}` | `expected_status` và `status` theo state machine. Thay đổi đồng thời hoặc bước trái quy tắc trả 409. |
 | Admin/Manager | `GET /staff/tickets`, `POST /staff/tickets/{id}/resolve`, `GET /staff/analytics` | Xem yêu cầu, ghi nhận giải quyết và tổng hợp số liệu sandbox. |
 | Admin | `PUT /staff/knowledge/{document_id}` | Nhận `title`, `keywords`, `content`, phát hành phiên bản mới và trả ID chunk. Chỉ dùng văn bản công khai. |
@@ -93,7 +93,7 @@ Các tuyến dưới đây có tiền tố `/api/v1/store`. Chế độ vận h�
 | `POST /register`, `POST /login`, `POST /logout`, `GET /session` | Cookie store có path và schema riêng. Write của trình duyệt gửi `X-RetailOps-Action: store`. |
 | `POST /orders`, `GET /orders`, `POST /orders/{id}/cancel` | Đơn giữ hàng của đúng tài khoản. Checkout nhận UUID key và các cặp product_id/quantity. Chốt giá duyệt, hết hàng trả 409. |
 | `POST /support` | Tìm catalog công bố theo câu hỏi và ngân sách VND. Giá tham chiếu trả riêng. |
-| `/staff/products`, `/staff/products/{id}/history`, `/staff/facets`, `/staff/categories`, `/staff/brands` | Bearer của Admin hoặc Manager. Tạo nháp và cập nhật theo version. |
+| `/staff/products`, `/staff/products/{id}/history`, `/staff/facets`, `/staff/categories`, `/staff/brands` | Cookie session của Admin hoặc Manager. Tạo nháp và cập nhật theo version. |
 | `POST /staff/products/{id}/{publish,retire,price,receipt,verify-image}`, `POST /staff/release` | Duyệt revision, giá bán, nhận chứng từ, kiểm ảnh allowlist và công bố lô. Số lượng nhận không lấy từ nguồn crawl. |
 | `/staff/sources`, `POST /staff/import`, `GET /staff/quality`, `/staff/source-runs` | Khai báo nguồn bằng Admin, nhập feed có bằng chứng, kiểm chất lượng và chuyển kết quả crawl sang nháp. |
 | `/staff/summary`, `/staff/reports`, `POST /staff/report`, `POST /staff/reports/{id}/{approve,send}` | Chỉ tổng quan cửa hàng, giữ tách giá trị giữ hàng và doanh thu. Gửi Telegram cần approval. |
@@ -147,3 +147,17 @@ Service account chỉ có các tác vụ cố định:
 
 Luồng phê duyệt báo cáo dùng các route review hiện có. API nhập tồn cũ trên product chỉ mở ở fixture
 tương thích có flag explicit; UI vận hành dùng PO/receipt. Xem [quy trình kho](INVENTORY_MANAGEMENT.md).
+
+## Staff Authentication
+
+Tiền tố `/api/v1/store/staff`. Cookie nhân viên có path `/api/v1` để dùng chung các API staff và archive khi được bật, tách khỏi cookie khách hàng.
+
+| Tuyến | Điều kiện |
+|---|---|
+| `POST /login` | Username/password; rate limit; không tự đăng ký, không token chung |
+| `GET /session` | Session Admin/Manager đang hoạt động; trả id, username, display_name, role |
+| `POST /logout` | Thu hồi session hiện tại, xóa cookie; header browser write |
+| `GET /users`, `POST /users` | Admin liệt kê/tạo tài khoản riêng; không xuất hash/salt |
+| `PATCH /users/{id}` | Admin khóa/mở bằng active boolean, thu hồi toàn bộ session; không khóa chính mình hoặc Admin cuối |
+
+Mọi tuyến nghiệp vụ staff giữ kiểm quyền backend; actor ghi `staff:<UUID>`. [Vòng đời, giới hạn và kiểm thử](STAFF_AUTHENTICATION.md).
