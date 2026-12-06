@@ -18,13 +18,15 @@ export type Order = { id: string; total_vnd: number; status: "reserved" | "cance
 export type Source = { id: string; name: string; url: string; license: string; evidence: string }
 export type Quality = { total: number; published: number; names_vi: number; image_urls: number; verified_images: number; reference_prices: number; brands: number; categories: number; packages: number; ready_to_sell: number }
 
-export async function store<T>(path: string, options: RequestInit = {}, token = ""): Promise<T> {
+export async function store<T>(path: string, options: RequestInit = {}, _token = ""): Promise<T> {
   const headers = new Headers(options.headers)
   if (options.body) headers.set("Content-Type", "application/json")
   if (options.method && options.method !== "GET") headers.set("X-RetailOps-Action", "store")
-  if (token) headers.set("Authorization", `Bearer ${token}`)
-  const response = await fetch(`/api/v1/store/${path}`, { ...options, headers })
+  const response = await fetch(`/api/v1/store/${path}`, { ...options, headers, credentials: "same-origin" })
   if (!response.ok) {
+    if (response.status === 401 && path.startsWith("staff/") && path !== "staff/login") {
+      window.dispatchEvent(new Event("staff-session-ended"))
+    }
     const error = await response.json().catch(() => null)
     throw new Error(typeof error?.detail === "string" ? error.detail : "Không tải được dữ liệu.")
   }

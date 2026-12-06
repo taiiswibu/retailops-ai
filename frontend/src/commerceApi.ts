@@ -33,13 +33,13 @@ export class CommerceError extends Error {
   constructor(readonly status: number, message: string) { super(message) }
 }
 
-export async function commerce<T>(path: string, options: RequestInit = {}, token = ""): Promise<T> {
+export async function commerce<T>(path: string, options: RequestInit = {}, _token = ""): Promise<T> {
   const headers = new Headers(options.headers)
   if (options.body) headers.set("Content-Type", "application/json")
   if (options.method && options.method !== "GET") headers.set("X-RetailOps-Action", "sandbox")
-  if (token) headers.set("Authorization", `Bearer ${token}`)
   const response = await fetch(`/api/v1/commerce/${path}`, { ...options, headers })
   if (!response.ok) {
+    if (response.status === 401 && path.startsWith("staff/")) window.dispatchEvent(new Event("staff-session-ended"))
     const payload = await response.json().catch(() => null)
     throw new CommerceError(response.status, typeof payload?.detail === "string" ? payload.detail : "Yêu cầu chưa hoàn tất.")
   }

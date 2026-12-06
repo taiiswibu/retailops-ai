@@ -22,6 +22,7 @@ import {
 } from "./storeApi";
 import "./admin.css";
 import { SupplierPage, PurchasePage, InventoryRecords, StocktakePage, InventoryAnalytics } from "./InventoryAdmin";
+import { StaffUsers } from "./StaffUsers";
 
 type Row = Record<string, unknown>;
 type Page = { items: Row[]; has_more: boolean };
@@ -120,6 +121,7 @@ const groups = [
     items: [
       ["system", "System Monitoring"],
       ["audit", "Audit Logs"],
+      ["staff-users", "Tài khoản nhân viên"],
       ["support", "Yêu cầu hỗ trợ"],
     ],
   },
@@ -809,12 +811,21 @@ function Workflows({
 
 export function AdminPortal() {
   const [token, setToken] = useState("");
+  const [checking, setChecking] = useState(true);
   const [page, setPage] = useState(currentPage);
   const [revision, refresh] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [menu, showMenu] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const ended = () => setToken("");
+    window.addEventListener("staff-session-ended", ended);
+    store("staff/session").then(() => { if (active) setToken("session"); })
+      .catch(() => {}).finally(() => { if (active) setChecking(false); });
+    return () => { active = false; window.removeEventListener("staff-session-ended", ended); };
+  }, []);
   useEffect(() => {
     const update = () => {
       setPage(currentPage());
@@ -826,7 +837,7 @@ export function AdminPortal() {
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
-  const identity = useStore<{ role: string }>(
+  const identity = useStore<{ role: string; display_name: string; username: string }>(
     token ? "staff/session" : "",
     token,
   );
@@ -854,6 +865,7 @@ export function AdminPortal() {
     }
   }
   const title = all.find(([id]) => id === page)?.[1] || "Tổng quan";
+  if (checking) return <p role="status">Đang kiểm tra phiên đăng nhập…</p>;
   if (!token)
     return (
       <div className="retail-shell">
@@ -864,7 +876,10 @@ export function AdminPortal() {
     );
   const shared = { token, revision, action };
   let content;
-  if (
+  if (page === "staff-users") content = identity.data?.role === "admin"
+    ? <StaffUsers revision={revision} action={action} />
+    : <p role="alert">Chỉ Admin được quản lý tài khoản nhân viên.</p>;
+  else if (
     [
       "dashboard",
       "sales",
@@ -981,9 +996,11 @@ export function AdminPortal() {
           </button>
           <span>
             RetailOps / Quản trị / {title} ·{" "}
-            {identity.data?.role || "Đang kiểm tra quyền"}
+            {identity.data ? `${identity.data.display_name} (${identity.data.username}) · ${identity.data.role}` : "Đang kiểm tra quyền"}
           </span>
-          <button className="button secondary" onClick={() => setToken("")}>
+          <button className="button secondary" disabled={busy} onClick={async () => {
+            if (await action("staff/logout", json({}))) setToken("");
+          }}>
             Đăng xuất
           </button>
         </header>

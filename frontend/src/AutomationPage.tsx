@@ -1,4 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react"
+import { Login } from "./RetailAdmin"
+import { store, json } from "./storeApi"
+import { useEffect, useState } from "react"
 import type { Filters, Period, Quality } from "./api"
 import { count, coverageText, money, periodText } from "./format"
 
@@ -102,9 +104,10 @@ export function AutomationPage({ token, setToken, filters }: {
 
   async function api<T>(path: string, options?: RequestInit): Promise<T> {
     const response = await fetch(`/api/v1/automation/${path}`, {
-      ...options, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      ...options, headers: { "X-RetailOps-Action": "store", "Content-Type": "application/json" },
     })
     if (!response.ok) {
+      if (response.status === 401) window.dispatchEvent(new Event("staff-session-ended"))
       const body = await response.json().catch(() => ({}))
       throw new Error(typeof body.detail === "string" ? body.detail : `Yêu cầu lỗi (${response.status})`)
     }
@@ -194,20 +197,12 @@ export function AutomationPage({ token, setToken, filters }: {
     else if (result.dispatch === "manual") setDispatchHint("Báo cáo đã vào hàng đợi. Cần chạy workflow gửi trong n8n.")
   }
 
-  function login(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setToken(String(new FormData(event.currentTarget).get("access")).trim())
-  }
-
-  function logout() {
+  async function logout() {
+    await store("staff/logout", json({}))
     setToken(""); setReport(null); setReports([]); setAgents([]); setRuns([]); setWorkflows([]); setMetrics(null); setError("")
   }
 
-  if (!token) return <form onSubmit={login} className="panel automation-panel automation-stack">
-    <h2>Truy cập Automation</h2>
-    <label>Mã truy cập Admin hoặc Manager<input required name="access" type="password" autoComplete="off" /></label>
-    <button className="button primary" type="submit">Mở Automation</button>
-  </form>
+  if (!token) return <Login onLogin={setToken} />
 
   const showReport = report && (tab === "Duyệt báo cáo" || tab === "Lịch sử báo cáo")
   const canEdit = showReport && tab === "Duyệt báo cáo" &&

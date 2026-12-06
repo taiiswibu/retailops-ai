@@ -1,3 +1,5 @@
+import { Login } from "./RetailAdmin"
+import { store } from "./storeApi"
 import { useState, type FormEvent } from "react"
 import { OrderContents, Result, useCommerce } from "./CommerceCommon"
 import { CatalogAdmin } from "./CatalogAdmin"
@@ -5,26 +7,10 @@ import { OrderPager } from "./Storefront"
 import { commerce, dateTime, gbp, json, money, orderAmount, statusLabel, type Order, type OrderDetail, type OrderStatus, type Ticket } from "./commerceApi"
 
 export function StaffLogin({ onLogin }: { onLogin: (token: string, role: string) => void }) {
-  const [error, setError] = useState("")
-  const [busy, setBusy] = useState(false)
-  async function login(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setBusy(true); setError("")
-    const token = String(new FormData(event.currentTarget).get("token")).trim()
-    try {
-      const { role } = await commerce<{ role: string }>("staff/me", {}, token)
-      onLogin(token, role)
-    } catch (failure) { setError((failure as Error).message) }
-    finally { setBusy(false) }
-  }
-  return <div className="shop"><main className="shop-main"><section className="shop-panel shop-narrow">
-    <a className="shop-return" href="#/store">← Cửa hàng demo</a>
-    <h1>Đăng nhập nhân viên</h1>
-    <form className="shop-stack" onSubmit={login}>
-      <label>Mã Admin hoặc Manager<input type="password" name="token" required maxLength={512} autoComplete="off" /></label>
-      <button className="button primary" disabled={busy}>{busy ? "Đang kiểm tra…" : "Vào quản trị"}</button>
-    </form>{error && <p role="alert">{error}</p>}
-  </section></main></div>
+  return <Login onLogin={async () => {
+    const identity = await store<{ role: string }>("staff/session")
+    onLogin("session", identity.role)
+  }} />
 }
 
 function StaffOrder({ token, id }: { token: string; id: string }) {
