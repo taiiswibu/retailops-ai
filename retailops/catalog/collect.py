@@ -73,7 +73,7 @@ def normalize(row):
     image_pattern = r"https://images\.openfoodfacts\.org/images/products/[0-9/]+/(?:front(?:_[a-z-]+)?\.[0-9]+\.[0-9]+|[0-9]+\.[0-9]+)\.jpg"
     if not isinstance(image, str) or not re.fullmatch(image_pattern, image):
         image = None
-    elif "".join(urlsplit(image).path.split("/")[3:-1]) != code:
+    elif "".join(urlsplit(image).path.split("/")[3:-1]).zfill(14) != code.zfill(14):
         image = None
     return {
         "barcode": code, "name": original or vi, "name_vi": vi, "brand": text(row.get("brands")),
