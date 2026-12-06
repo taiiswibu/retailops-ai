@@ -813,6 +813,7 @@ export function AdminPortal() {
   const [token, setToken] = useState("");
   const [checking, setChecking] = useState(true);
   const [page, setPage] = useState(currentPage);
+  const [routeQuery, setRouteQuery] = useState(() => location.hash.split("?")[1] || "");
   const [revision, refresh] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -829,6 +830,7 @@ export function AdminPortal() {
   useEffect(() => {
     const update = () => {
       setPage(currentPage());
+      setRouteQuery(location.hash.split("?")[1] || "");
       setNotice("");
       setError("");
       showMenu(false);
@@ -896,7 +898,7 @@ export function AdminPortal() {
   else if (page === "stocktakes") content = <StocktakePage {...shared} />;
   else if (page === "inventory-bi") content = <InventoryAnalytics {...shared} />;
   else if (page === "purchases") content = <PurchasePage {...shared} />;
-  else if (["inventory", "receipts", "batches", "expiry", "movements", "cost-history"].includes(page)) content = <InventoryRecords key={page} kind={page} {...shared} />;
+  else if (["inventory", "receipts", "batches", "expiry", "movements", "cost-history"].includes(page)) content = <InventoryRecords key={`${page}?${routeQuery}`} kind={page} {...shared} />;
   else if (page === "prices")
     content = (
       <Panel title="Duyệt giá bán">
