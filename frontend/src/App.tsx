@@ -149,6 +149,6 @@ function ArchiveApp() {
 
 
 export function App() {
-  const mode = useStore<{ operating: boolean; test_environment?: boolean }>("status")
-  return <Load result={mode}>{data => <>{data.test_environment && <div className="retail-test-banner" role="status">MÔI TRƯỜNG TEST · Chứng từ, số lượng, giá bán và giao dịch mô phỏng · Telegram mock</div>}{data.operating ? <RetailApp /> : <ArchiveApp />}</>}</Load>
+  const mode = useStore<{ operating: boolean; test_environment?: boolean; demo?: boolean }>("status")
+  return <Load result={mode}>{data => <>{(data.demo || data.test_environment) && <div className="retail-test-banner" role="status">MÔI TRƯỜNG {data.demo ? "DEMO" : "TEST"} · Giá bán, giá vốn, tồn kho và giao dịch mô phỏng · Metadata/giá tham chiếu có nguồn riêng · Telegram mock · Chưa có thanh toán trực tuyến</div>}{data.operating ? <RetailApp /> : <ArchiveApp />}</>}</Load>
 }

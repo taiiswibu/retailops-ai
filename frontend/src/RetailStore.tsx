@@ -41,7 +41,20 @@ function Price({ item }: { item: Product }) {
   </div>
 }
 
-function Listings({ add }: { add: (product: Product) => void }) {
+function Purchase({ item, add }: { item: Product; add: (product: Product, quantity: number) => void }) {
+  const [quantity, setQuantity] = useState(1)
+  const limit = Math.min(99, item.available)
+  return <div className="retail-purchase">
+    <p>Khả dụng: {item.available} {item.stock_unit || "sản phẩm"}</p>
+    <label>Số lượng mua<input aria-label={`Số lượng mua ${label(item)}`} type="number" min={1} max={Math.max(1, limit)} value={quantity} disabled={!item.can_order}
+      onChange={event => { const n = Number(event.target.value); if (Number.isInteger(n) && n >= 1 && n <= limit) setQuantity(n) }} /></label>
+    <button className="button primary" disabled={!item.can_order || quantity > limit} onClick={() => add(item, quantity)}>Thêm vào giỏ</button>
+    <button className="button secondary" disabled={!item.can_order || quantity > limit} onClick={() => { add(item, quantity); location.hash = "#/store/cart" }}>Mua ngay</button>
+    {!item.can_order && <p>{reason(item)}</p>}
+  </div>
+}
+
+function Listings({ add }: { add: (product: Product, quantity: number) => void }) {
   const [filter, setFilter] = useState({ q: "", category: "", brand: "", offset: 0 })
   const facets = useStore<Facets>("facets")
   const params = new URLSearchParams({ q: filter.q, offset: String(filter.offset), limit: "12" })
@@ -67,8 +80,7 @@ function Listings({ add }: { add: (product: Product) => void }) {
       <div className="retail-grid">{page.items.map(item => <article key={item.id} className="retail-card">
         <a href={`#/store/products/${item.id}`}><Photo item={item} /><h2>{label(item)}</h2></a>
         <p>{[item.brand, item.package].filter(Boolean).join(" · ") || item.sku}</p><Price item={item} />
-        {item.can_order ? <button className="button primary" onClick={() => add(item)}>Thêm vào giỏ</button> :
-          <span>{reason(item)} <a href={`#/store/products/${item.id}`}>Xem thông tin</a></span>}
+        <Purchase item={item} add={add} />
       </article>)}</div>
       <div className="retail-actions">
         {filter.offset > 0 && <button className="button secondary" onClick={() => setFilter({ ...filter, offset: filter.offset - 12 })}>Trang trước</button>}
@@ -78,7 +90,7 @@ function Listings({ add }: { add: (product: Product) => void }) {
   </>
 }
 
-function Detail({ id, add }: { id: string; add: (product: Product) => void }) {
+function Detail({ id, add }: { id: string; add: (product: Product, quantity: number) => void }) {
   return <Load result={useStore<Product>(`products/${encodeURIComponent(id)}`)}>{item => <section className="retail-detail">
     <Photo key={item.id} item={item} /><div><a href="#/store">← Danh mục</a><h1>{label(item)}</h1>
       <p>{[item.brand, item.category, item.package].filter(Boolean).join(" · ")}</p>
@@ -94,8 +106,7 @@ function Detail({ id, add }: { id: string; add: (product: Product) => void }) {
       </p>}
       <p>Thu thập ngày {item.observed_at.slice(0, 10)}</p>
       {item.reference_url && <p><a href={item.reference_url} rel="noreferrer" target="_blank">Quan sát giá tham chiếu</a></p>}
-      {item.can_order ? <button className="button primary" onClick={() => add(item)}>Thêm vào giỏ</button> :
-        <p>{reason(item)}</p>}
+      <Purchase item={item} add={add} />
     </div></section>}</Load>
 }
 
@@ -177,7 +188,7 @@ return <section className="retail-panel"><h1>Sổ địa chỉ</h1><form key={ed
 
 const states: Record<string,string>={held:"Đang giữ hàng",pending_payment:"Chờ thanh toán",confirmed:"Đã xác nhận",preparing:"Đang chuẩn bị",shipping:"Đang giao / chờ nhận",completed:"Hoàn thành",cancelled:"Đã hủy",expired:"Hết hạn giữ",unpaid:"Chưa thanh toán",pending:"Đang chờ",not_started:"Chưa giao",in_transit:"Đang giao",delivered:"Đã bàn giao"}
 export const orderLabel=(value:string)=>states[value]||value
-function reason(item:Product){return !item.sale_vnd?"Chưa có giá bán được duyệt; chưa thể mua.":item.available<=0?"Chưa có tồn đủ điều kiện bán.":"Sản phẩm chưa đủ điều kiện đặt hàng."}
+function reason(item:Product){return [!item.sale_vnd && "Chưa có giá bán được duyệt.", item.available <= 0 && "Hết hàng hoặc chưa có tồn đủ điều kiện bán."].filter(Boolean).join(" ") || "Sản phẩm chưa đủ điều kiện đặt hàng."}
 
 function Orders(){const [revision,refresh]=useState(0);const [selected,select]=useState("");const [error,setError]=useState("");const list=useStore<(Order&{order_state:string;payment_state:string})[]>("orders","",revision);const detail=useStore<OrderView>(selected?`orders/${selected}`:"","",revision)
 async function action(path:string,body?:unknown){try{await store(path,body?json(body):{method:"POST"});refresh(v=>v+1)}catch(e){setError((e as Error).message)}}
@@ -224,11 +235,11 @@ export function RetailApp() {
   const route = path.split("?")[0]
   const id = route.match(/^\/store\/products\/([0-9a-f-]{36})$/i)?.[1]
   if (staffRoute.test(path)) return <RetailAdmin />
-  function add(item: Product) {
+  function add(item: Product, quantity: number) {
     setCart(current => {
       const row = current.lines.find(l => l.item.id === item.id)
-      const lines = row ? current.lines.map(l => l === row ? { ...l, quantity: Math.min(l.quantity + 1, 99) } : l) :
-        [...current.lines, { item, quantity: 1 }]
+      const lines = row ? current.lines.map(l => l === row ? { ...l, quantity: Math.min(l.quantity + quantity, item.available, 99) } : l) :
+        [...current.lines, { item, quantity: Math.min(quantity, item.available, 99) }]
       return { key: crypto.randomUUID(), lines }
     })
     setNotice(`Đã thêm ${label(item)} vào giỏ`)

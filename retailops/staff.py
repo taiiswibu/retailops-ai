@@ -13,7 +13,7 @@ from pydantic import Field, field_validator
 
 from retailops.commerce.auth import DB, Input, digest, rate_limit
 
-COOKIE = "retailops_staff_session"
+COOKIE = "retailops_staff_session" + ("_demo" if os.getenv("RETAILOPS_DEMO") == "1" else "")
 COOKIE_PATH = "/api/v1"
 SCHEME = "scrypt-131072-8-1"
 router = APIRouter(prefix="/api/v1/store/staff", tags=["staff authentication"])

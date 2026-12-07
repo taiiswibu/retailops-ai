@@ -1,5 +1,6 @@
 """Operational orders, support and reporting. All business reads use retail.*."""
 import re
+import os
 from time import perf_counter
 from psycopg.types.json import Jsonb
 from typing import Annotated
@@ -19,7 +20,10 @@ router = APIRouter(prefix="/api/v1/store", tags=["retail operations"])
 
 @router.get("/status")
 def mode(db: DB):
-    return {"operating": operating_store(), "test_environment": db.info.dbname.startswith('retailops_test_')}
+    demo = os.getenv("RETAILOPS_DEMO") == "1"
+    return {"operating": operating_store(), "test_environment": db.info.dbname.startswith('retailops_test_'),
+            "demo": demo, "environment": "DEMO" if demo else "LIVE", "database": db.info.dbname if demo else None,
+            "revision": os.getenv("RETAILOPS_REVISION")}
 
 
 def browser_write(request: Request):

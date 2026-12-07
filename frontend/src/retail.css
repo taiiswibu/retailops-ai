@@ -41,3 +41,8 @@
 .retail-controls select { width:auto; max-width:100%; }
 @media (max-width:650px) { .retail-detail { grid-template-columns:1fr; } .retail-bar { padding:13px; } }
 .retail-test-banner { background: #fde68a; color: #422006; padding: 12px 18px; text-align: center; font-weight: 700; }
+
+.retail-purchase { display:grid; gap:8px; margin-top:auto; }
+.retail-purchase label { display:flex; gap:8px; align-items:center; }
+.retail-purchase input { width:80px; min-width:0; }
+.retail-purchase button:disabled { opacity:.55; cursor:not-allowed; }

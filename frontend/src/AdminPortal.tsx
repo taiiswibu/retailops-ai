@@ -533,6 +533,7 @@ function Approval({
   action: Action;
 }) {
   const reports = useStore<Report[]>("staff/reports", token, revision);
+  const mode = useStore<{ demo?: boolean }>("status");
   const [id, setId] = useState("");
   const detail = useStore<ReportDetail>(
     id ? `staff/reports/${id}` : "",
@@ -655,11 +656,11 @@ function Approval({
                   <button
                     className="button primary"
                     onClick={() => {
-                      if (confirm("Gửi báo cáo này đến Telegram đã cấu hình?"))
+                      if (confirm(mode.data?.demo ? "Gửi mô phỏng DEMO, không gửi Telegram thật?" : "Gửi báo cáo này đến Telegram đã cấu hình?"))
                         void review("send", r.version);
                     }}
                   >
-                    Gửi Telegram sau duyệt
+                    {mode.data?.demo ? "Gửi mô phỏng sau duyệt" : "Gửi Telegram sau duyệt"}
                   </button>
                 )}
               </div>

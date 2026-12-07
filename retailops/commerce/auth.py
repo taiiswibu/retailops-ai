@@ -11,9 +11,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from retailops.load import connect
 
-COOKIE = "retailops_customer"
+COOKIE = "retailops_customer" + ("_demo" if os.getenv("RETAILOPS_DEMO") == "1" else "")
 ARCHIVE_AUTH = ("sandbox", COOKIE, "/api/v1/commerce")
-STORE_AUTH = ("retail", "retailops_store_session", "/api/v1/store")
+STORE_AUTH = ("retail", "retailops_store_session" + ("_demo" if os.getenv("RETAILOPS_DEMO") == "1" else ""), "/api/v1/store")
 EMAIL = re.compile(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+", re.ASCII)
 
 

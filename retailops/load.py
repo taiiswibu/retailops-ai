@@ -20,6 +20,8 @@ TABLES = (
 
 
 def connect():
+    if os.getenv("RETAILOPS_DEMO") == "1" and os.getenv("PGDATABASE") != "retailops_demo":
+        raise RuntimeError("DEMO requires its dedicated retailops_demo database")
     return psycopg.connect(
         host=os.getenv("PGHOST", "127.0.0.1"),
         port=os.getenv("PGPORT", "55432"),
