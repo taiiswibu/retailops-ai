@@ -111,8 +111,9 @@ def parse_price(row):
 
 
 class Collector:
-    def __init__(self, db, run_id, client):
+    def __init__(self, db, run_id, client, selection='both', automation=False):
         self.db, self.run_id, self.client = db, run_id, client
+        self.selection, self.automation = selection, automation
         self.last_request = 0.0
 
     def fetch(self, source, endpoint, params):
@@ -132,6 +133,9 @@ class Collector:
             try:
                 with self.client.stream("GET", host + endpoint, params=params) as response:
                     status = response.status_code
+                    if self.automation:
+                        from retailops.catalog.automation import event
+                        event(self.db, self.run_id, 'request', f'{source} {endpoint}; attempt={attempt + 1}; HTTP {status}')
                     if status in (429, 502, 503, 504):
                         retry_after = response.headers.get("Retry-After")
                     elif status != 200:
@@ -191,7 +195,7 @@ class Collector:
             self.db.execute("UPDATE open_catalog.crawl_runs SET next_page = %s WHERE id = %s", (checkpoint, self.run_id))
 
     def collect(self, start):
-        for page in range(start, PAGES + 1):
+        for page in range(start, PAGES + 1) if self.selection != 'prices' else ():
             payload = self.fetch("off", "/api/v2/search", {"countries_tags": "vietnam", "page_size": PAGE_SIZE,
                                                           "page": page, "fields": ",".join(PRODUCT_FIELDS)})
             rows = payload.get("products")
@@ -201,7 +205,7 @@ class Collector:
             if not rows:
                 break
 
-        rows = self.collect_price_pages()
+        rows = self.collect_price_pages() if self.selection != 'off' else []
         # Enrich exact VND matches absent from the Vietnam-tagged food search.
         for code in dict.fromkeys(parsed[1] for row in rows if (parsed := parse_price(row)) is not None):
             saved = self.db.execute("""
@@ -252,15 +256,19 @@ class Collector:
                 if parsed is None:
                     rejected += 1
                     continue
-                added = self.db.execute("""
+                self.db.execute("""
                     INSERT INTO open_catalog.price_observations
                     (run_id, source_price_id, barcode, amount, original_amount, currency, observed_on, market, source_url)
                     SELECT %s, %s, %s, %s, %s, 'VND', %s, 'VN', %s WHERE EXISTS (
                         SELECT 1 FROM open_catalog.product_sources WHERE run_id=%s AND barcode=%s
                     ) ON CONFLICT DO NOTHING
                 """, (self.run_id, *parsed, self.run_id, parsed[1]))
-                matched += added.rowcount
-                unmatched += not added.rowcount
+                exists = self.db.execute('SELECT 1 FROM open_catalog.price_observations WHERE run_id=%s AND source_price_id=%s',
+                                         (self.run_id, parsed[0])).fetchone()
+                matched += bool(exists)
+                unmatched += not exists
+            matched = self.db.execute('SELECT count(*) AS n FROM open_catalog.price_observations WHERE run_id=%s',
+                                      (self.run_id,)).fetchone()['n']
             self.db.execute("""
                 UPDATE open_catalog.data_quality_results q SET captured_prices=%s, unmatched_prices=%s,
                     unqualified_prices=%s, new_products=counts.new, changed_products=counts.changed
@@ -273,9 +281,16 @@ class Collector:
                     WHERE p.run_id=%s
                 ) AS counts WHERE q.run_id=%s
             """, (matched, unmatched, rejected, self.run_id, self.run_id))
-            self.db.execute("""
-                UPDATE open_catalog.crawl_runs SET state='ready', finished_at=now(), error=NULL WHERE id=%s
-            """, (self.run_id,))
+            if not self.automation:
+                self.db.execute("""
+                    UPDATE open_catalog.crawl_runs SET state='ready', finished_at=now(), error=NULL WHERE id=%s
+                """, (self.run_id,))
+        if self.automation:
+            from retailops.catalog.automation import prepare, event
+            prepare(self.db, self.run_id, self.client)
+            with self.db.transaction():
+                self.db.execute("UPDATE open_catalog.crawl_runs SET state='ready',finished_at=now(),error=NULL WHERE id=%s", (self.run_id,))
+                event(self.db, self.run_id, 'ready', 'Staging hoàn tất; chờ quản lý duyệt từng digest')
 
 
 def process():
@@ -286,7 +301,7 @@ def process():
             return
         run = db.execute("""
             UPDATE open_catalog.crawl_runs SET state='running'
-            WHERE state IN ('queued', 'running') RETURNING id, next_page
+            WHERE state IN ('queued', 'running') RETURNING id, next_page, source_selection, automation
         """).fetchone()
         if not run:
             return
@@ -295,10 +310,14 @@ def process():
             with httpx.Client(timeout=8, trust_env=False, follow_redirects=False,
                               headers={"User-Agent": "RetailOpsAI/0.4.1 (https://github.com/taiiswibu/retailops-ai)",
                                        "Accept": "application/json"}) as client:
-                Collector(db, run["id"], client).collect(run["next_page"])
-        except CollectionError as error:
+                Collector(db, run["id"], client, run['source_selection'], run['automation']).collect(run["next_page"])
+        except (CollectionError, ValueError, TypeError, KeyError) as error:
+            message = str(error) if isinstance(error, CollectionError) else f'validation_{type(error).__name__}'
             db.execute("UPDATE open_catalog.crawl_runs SET state='failed', error=%s, finished_at=now() WHERE id=%s",
-                       (str(error), run["id"]))
+                       (message, run["id"]))
+            if run['automation']:
+                from retailops.catalog.automation import event
+                event(db, run['id'], 'failed', message)
     finally:
         context.close()
 

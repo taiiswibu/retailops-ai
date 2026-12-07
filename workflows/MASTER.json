@@ -1147,7 +1147,7 @@
         "height": 435,
         "width": 1020,
         "color": 4,
-        "content": "## 10 · Data collection and catalog review\nAuthenticated manual webhook queues a bounded asynchronous job in FastAPI. Python validates data and saves checkpoints in PostgreSQL. Staff preview quality and Admin approves publication in RetailOps. Check monitoring there for job status and failures. Schedule stays disabled."
+        "content": "## Data automation · DEMO acceptance\nAuthenticated manual webhook: body.source = prices | off | both. HTTPX worker normalizes GTIN, deduplicates, verifies image pixels, checkpoints proposals, and logs real HTTP outcomes. Admin approves a payload/base-version/image digest in Thu thập dữ liệu. No automatic publish, selling-price/stock writes or Telegram. New endpoint requires retailops_demo; existing LIVE jobs use legacy route. Schedules remain disabled."
       }
     },
     {
@@ -1213,12 +1213,15 @@
       ],
       "parameters": {
         "method": "POST",
-        "url": "http://automation-api:8000/api/v1/store/service/catalog/runs",
+        "url": "http://automation-api:8000/api/v1/store/service/collection/runs",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
           "timeout": 10000
-        }
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {source: $json.body?.source ?? \"prices\"} }}"
       },
       "credentials": {
         "httpHeaderAuth": {

@@ -16,6 +16,7 @@ def migrate(connection):
     connection.execute(path.with_name("014_catalog_quality.sql").read_text(encoding="utf-8"))
     connection.execute(path.with_name("015_checkout.sql").read_text(encoding="utf-8"))
     connection.execute(path.with_name("016_payment.sql").read_text(encoding="utf-8"))
+    connection.execute(path.with_name("017_data_automation.sql").read_text(encoding="utf-8"))
 
 
 def main():

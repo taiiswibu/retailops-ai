@@ -27,7 +27,7 @@ def configure(root):
                       PGUSER='retailops', PGPASSWORD=settings['POSTGRES_PASSWORD'],
                       PGDATABASE=DATABASE, RETAILOPS_DEMO='1', RETAILOPS_OPERATING_STORE='1',
                       RETAILOPS_DELIVERY='mock', RETAILOPS_REQUIRE_STAFF='1',
-                      RETAILOPS_CATALOG_WORKER='0', RETAILOPS_EXPIRATION_WORKER='1',
+                      RETAILOPS_CATALOG_WORKER='1', RETAILOPS_EXPIRATION_WORKER='1',
                       RETAILOPS_SERVICE_TOKEN='demo-local-service-only', APP_ENV='demo')
     os.environ['RETAILOPS_REVISION'] = subprocess.check_output(
         ['git', 'rev-parse', 'HEAD'], cwd=Path(__file__).resolve().parents[1], text=True).strip()
