@@ -5,7 +5,6 @@ import {
   BarChart3,
   Bot,
   Boxes,
-  Database,
   LayoutGrid,
   Menu,
 } from "lucide-react";
@@ -65,7 +64,7 @@ type ReportDetail = Report & {
 
 const groups = [
   {
-    label: "Điều hành",
+    label: "Tổng quan",
     icon: LayoutGrid,
     items: [
       ["dashboard", "Tổng quan"],
@@ -77,7 +76,7 @@ const groups = [
     ],
   },
   {
-    label: "Cửa hàng",
+    label: "Quản lý cửa hàng",
     icon: Boxes,
     items: [
       ["catalog", "Sản phẩm"],
@@ -98,15 +97,6 @@ const groups = [
     ],
   },
   {
-    label: "Dữ liệu",
-    icon: Database,
-    items: [
-      ["sources", "Data Intelligence"],
-      ["quality", "Data Quality"],
-      ["reference-prices", "Lịch sử giá tham chiếu"],
-    ],
-  },
-  {
     label: "AI & Automation",
     icon: Bot,
     items: [
@@ -121,12 +111,16 @@ const groups = [
     icon: Activity,
     items: [
       ["system", "System Monitoring"],
+      ["sources", "Nguồn dữ liệu"],
+      ["quality", "Chất lượng dữ liệu"],
+      ["reference-prices", "Giá tham chiếu"],
       ["audit", "Audit Logs"],
       ["staff-users", "Tài khoản nhân viên"],
       ["support", "Yêu cầu hỗ trợ"],
     ],
   },
 ];
+const primaryPages = new Set(["dashboard", "catalog", "orders", "customers", "inventory", "agents", "approvals", "workflows", "system", "staff-users"]);
 const all = groups.flatMap((g) => g.items);
 function currentPage() {
   const path = location.hash.split("?")[0].split("/").slice(2).join("/");
@@ -974,15 +968,15 @@ export function AdminPortal() {
                 <g.icon size={17} />
                 {g.label}
               </summary>
-              {g.items.map(([id, text]) => (
-                <a
-                  key={id}
-                  href={`#/admin/${id}`}
-                  aria-current={id === page ? "page" : undefined}
-                >
-                  {text}
-                </a>
+              {g.items.filter(([id]) => primaryPages.has(id)).map(([id, text]) => (
+                <a key={id} href={`#/admin/${id}`} aria-current={id === page ? "page" : undefined}>{text}</a>
               ))}
+              <details key={`${g.label}-${page}`} open={g.items.some(([id]) => id === page && !primaryPages.has(id))}>
+                <summary>Chức năng nâng cao</summary>
+                {g.items.filter(([id]) => !primaryPages.has(id)).map(([id, text]) => (
+                  <a key={id} href={`#/admin/${id}`} aria-current={id === page ? "page" : undefined}>{text}</a>
+                ))}
+              </details>
             </details>
           ))}
         </nav>
