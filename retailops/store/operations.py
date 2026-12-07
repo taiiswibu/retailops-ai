@@ -154,7 +154,10 @@ def checkout(body: Checkout, db: DB, account: Customer):
 @router.get("/orders")
 def order_list(db: DB, account: Customer):
     return db.execute("""
-        SELECT id,total_vnd,status,order_state,payment_state,shipping_state,version,shipping_fee_vnd,fee_accepted,created_at,expires_at FROM retail.orders WHERE customer_id=%s
+        SELECT id,total_vnd,status,order_state,payment_state,shipping_state,version,shipping_fee_vnd,fee_accepted,created_at,expires_at,
+          (SELECT coalesce(jsonb_agg(jsonb_build_object('name',i.name,'quantity',i.quantity) ORDER BY i.sku),'[]'::jsonb)
+           FROM retail.order_items i WHERE i.order_id=o.id) AS items
+        FROM retail.orders o WHERE customer_id=%s
         ORDER BY created_at DESC,id LIMIT 100
     """, (account["id"],)).fetchall()
 

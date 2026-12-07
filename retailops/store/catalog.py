@@ -183,7 +183,9 @@ def search(db, *, public=True, q="", category=None, brand=None, product_id=None,
                 WHEN p.published_version=p.current_version THEN 'published' ELSE 'draft' END=%(state)s)
           AND (%(budget)s::bigint IS NULL OR price.amount_vnd <= %(budget)s)
           AND (NOT %(priced)s OR price.amount_vnd IS NOT NULL)
-        ORDER BY CASE WHEN p.sku=upper(%(q)s) OR p.barcode=%(q)s THEN 0 ELSE 1 END,p.sku
+        ORDER BY CASE WHEN p.sku=upper(%(q)s) OR p.barcode=%(q)s THEN 0 ELSE 1 END,
+          CASE WHEN %(public)s THEN (p.active AND p.published_version=r.version
+            AND price.amount_vnd IS NOT NULL AND coalesce(stock.quantity,0)>0) ELSE false END DESC,p.sku
         LIMIT %(limit)s OFFSET %(offset)s
     """, {"public": public, "q": q.strip(), "category": category, "brand": brand, "product": product_id,
           "limit": limit, "offset": offset, "state": state, "budget": budget, "priced": priced_only}).fetchall()

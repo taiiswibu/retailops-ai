@@ -35,6 +35,13 @@ async def test_address_snapshot_quote_ownership_and_staff_lifecycle(operating,mo
         assert (await other.post('/api/v1/store/orders',json=payload)).status_code==404
         order=await c.post('/api/v1/store/orders',json=payload);assert order.status_code==201,order.text
         oid=order.json()['id'];path='/api/v1/store/orders/'+oid
+        own = (await c.get('/api/v1/store/orders')).json()
+        assert own[0]['id'] == oid and own[0]['created_at']
+        assert own[0]['items'] == [{'name': 'Xốt cà chua húng quế Basilico', 'quantity': 1}]
+        assert (await other.get('/api/v1/store/orders')).json() == []
+        short_code = oid[:13].upper()
+        matching = (await c.get('/api/v1/store/staff/order-management', headers=ADMIN, params={'q': short_code})).json()
+        assert [row['id'] for row in matching] == [oid]
         assert (await c.post('/api/v1/store/orders',json=payload)).json()['id']==oid
         assert (await c.post('/api/v1/store/orders',json={**payload,'fulfillment':'pickup'})).status_code==409
         assert (await other.get(path)).status_code==404
@@ -82,3 +89,22 @@ async def test_concurrent_duplicate_price_refresh_and_expiry(operating,monkeypat
         assert r.status_code==200 and r.json()['order_state']=='expired'
         assert (await other.post('/api/v1/store/orders',json={**body,'key':str(uuid4())})).status_code==201
         assert (await c.get(ROOT+'reconciliation',headers=ADMIN)).json()==[]
+
+
+@pytest.mark.anyio
+async def test_public_catalog_prioritizes_buyable_across_pages(operating, monkeypatch):
+    from test_operating_catalog import SOURCE
+    async with client() as c:
+        pid = await stock(c, monkeypatch)
+        unavailable = {**ITEM, 'sku': 'AAA-UNAVAILABLE', 'barcode': None, 'name': 'Unavailable fixture'}
+        assert (await c.post('/api/v1/store/staff/import', headers=MANAGER,
+                             json={'source': SOURCE, 'items': [unavailable]})).status_code == 201
+        draft = (await c.get('/api/v1/store/staff/products?q=AAA-UNAVAILABLE', headers=MANAGER)).json()['items'][0]
+        assert (await c.post('/api/v1/store/staff/release', headers=MANAGER, json={
+            'items': [{'id': draft['id'], 'version': 1}], 'evidence': 'TEST release without stock'})).status_code == 200
+        first = (await c.get('/api/v1/store/products?limit=1')).json()
+        assert first['items'][0]['id'] == pid and first['items'][0]['can_order'] and first['has_more']
+        second = (await c.get('/api/v1/store/products?limit=1&offset=1')).json()
+        assert second['items'][0]['id'] == draft['id'] and not second['items'][0]['can_order']
+        exact = (await c.get('/api/v1/store/products?q=AAA-UNAVAILABLE')).json()
+        assert exact['items'][0]['id'] == draft['id']
