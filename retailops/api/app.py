@@ -21,6 +21,7 @@ from retailops.api.schemas import (
 from retailops.automation.api import router as automation_router
 from retailops.automation.master import router as master_router
 from retailops.catalog.api import router as catalog_router
+from retailops.catalog.automation import router as collection_router
 from retailops.catalog.collect import worker as catalog_worker
 from retailops.commerce.api import router as commerce_router
 from retailops.commerce.outbox import run_worker
@@ -179,6 +180,7 @@ app.include_router(master_router)
 
 app.include_router(commerce_router)
 app.include_router(catalog_router)
+app.include_router(collection_router)
 app.include_router(store_catalog_router)
 app.include_router(store_operations_router)
 app.include_router(admin_router)

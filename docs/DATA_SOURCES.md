@@ -1,5 +1,7 @@
 # Nguồn catalog và cổng chất lượng
 
+07/12/2026: [pipeline DEMO có chọn nguồn, kiểm ảnh, staging và duyệt digest](DATA_AUTOMATION.md); số đo thật và giới hạn nằm trong báo cáo này. Không thay ngưỡng độ phủ của catalog đầy đủ bên dưới.
+
 Cập nhật 07/12/2026: [kiểm tra toàn bộ 118 SKU, nguồn khảo sát, số đo trước/sau và giới hạn](CATALOG_QUALITY.md). Các số pilot bên dưới giữ làm bằng chứng lịch sử.
 
 ## Quyết định và bằng chứng

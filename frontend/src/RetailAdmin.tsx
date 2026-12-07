@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react"
+import { DataCollection } from './DataCollection'
 import { Load, Terms } from "./RetailStore"
 import { store, useStore, json, label, vnd, type Facets, type Product, type Quality, type Result, type Source } from "./storeApi"
 
@@ -158,6 +159,8 @@ export function SourcePanel({ token, revision, action, sources, admin = true }: 
     if (await action("staff/import", json({ source: { name, url, license, evidence }, items }))) form.reset()
   }
   return <div className="retail-admin">
+    <DataCollection token={token} admin={admin} />
+    <details><summary>Nâng cao: chất lượng, feed có quyền và lịch sử cũ</summary>
     <section className="retail-panel"><h2>Chất lượng dữ liệu</h2>
       <Load result={quality}>{data => <p>{data.published}/{data.total} mục đã công bố · {data.names_vi} tên Việt · {data.verified_images}/{data.image_urls} ảnh đã kiểm HTTP · {data.reference_prices} giá tham chiếu · {data.ready_to_sell} SKU đủ điều kiện bán.<br />
         {data.brands} có thương hiệu · {data.categories} có danh mục · {data.packages} có quy cách.</p>}</Load>
@@ -189,6 +192,7 @@ export function SourcePanel({ token, revision, action, sources, admin = true }: 
           onClick={() => action(`staff/source-runs/${row.id}/stage`, { method: "POST" })}>Đưa vào bản nháp</button>}
       </li>)}</ul> : <p>Chưa có job.</p>}</Load>
     </section>
+    </details>
   </div>
 }
 
