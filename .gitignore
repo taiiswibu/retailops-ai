@@ -26,6 +26,7 @@ data/processed/
 # Frontend
 node_modules/
 dist/
+dist-demo/
 
 # Logs
 *.log

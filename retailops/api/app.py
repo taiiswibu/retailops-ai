@@ -38,6 +38,11 @@ from retailops.forecast_contract import ForecastEvaluation, ForecastResult, read
 
 @asynccontextmanager
 async def lifespan(_app):
+    if os.getenv("RETAILOPS_DEMO") == "1":
+        if (os.getenv("PGDATABASE") != "retailops_demo" or
+                os.getenv("RETAILOPS_DELIVERY") != "mock" or
+                any(os.getenv(key) for key in ("GEMINI_API_KEY", "GROQ_API_KEY", "TELEGRAM_BOT_TOKEN", "RETAILOPS_ORDER_WEBHOOK_URL"))):
+            raise RuntimeError("Unsafe DEMO configuration: isolated database and mock-only delivery required")
     stop = asyncio.Event()
     archive = not operating_store()
     worker = asyncio.create_task(run_worker(stop)) if archive and os.getenv("RETAILOPS_ORDER_WEBHOOK_URL") else None
