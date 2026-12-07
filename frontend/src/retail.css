@@ -67,3 +67,22 @@
 .retail-checkout,.retail-payment-form { grid-template-columns:repeat(2,minmax(0,1fr)); max-width:880px; }
 .retail-payment-form h3,.retail-payment-form p { grid-column:1/-1; }
 @media(max-width:650px) { .retail-checkout,.retail-payment-form { grid-template-columns:1fr; } }
+.shopping-widget { position: fixed; bottom: 18px; right: 18px; z-index: 50; font-size: 14px; }
+.shopping-launcher { margin-left: auto; display: flex; gap: 8px; box-shadow: 0 6px 24px #1234; }
+.shopping-chat { width: min(420px, calc(100vw - 24px)); height: min(690px, calc(100dvh - 105px)); display: flex; flex-direction: column; margin-bottom: 10px; background: #fff; border: 1px solid #b9cdc5; border-radius: 16px; box-shadow: 0 10px 45px #1234; color: #17372c; overflow: hidden; }
+.shopping-chat header { display: flex; justify-content: space-between; align-items: center; padding: 14px; background: #edf6f1; }
+.shopping-chat header small { display: block; margin-top: 4px; }
+.shopping-chat header button { border: 0; background: transparent; cursor: pointer; }
+.shopping-messages { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 14px; min-height: 0; overflow-wrap: anywhere; }
+.shopping-note, .shopping-mode { color: #52665d; font-size: 12px; }
+.shopping-question { background: #e8f1fb; border-radius: 12px; padding: 10px; margin-left: 24px; }
+.shopping-answer { white-space: pre-line; }
+.shopping-turn { padding-bottom: 12px; border-bottom: 1px solid #dce8e0; }
+.shopping-product { display: grid; grid-template-columns: 64px 1fr; gap: 10px; border: 1px solid #dce8e0; border-radius: 10px; padding: 10px; margin: 10px 0; text-decoration: none; color: inherit; }
+.shopping-product img { width: 64px; height: 82px; object-fit: contain; }
+.shopping-product div { display: grid; gap: 4px; }
+.shopping-product span { font-size: 12px; }
+.shopping-chat form { padding: 12px; border-top: 1px solid #dce8e0; }
+.shopping-chat form > div { display: flex; gap: 8px; margin-top: 6px; }
+.shopping-chat input { min-width: 0; flex: 1; border: 1px solid #b9cdc5; border-radius: 8px; padding: 10px; }
+@media(max-width: 500px) { .shopping-widget { right: 12px; bottom: 12px; } }

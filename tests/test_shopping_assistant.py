@@ -149,6 +149,20 @@ def test_billing_and_demo_namespace_are_fail_closed(monkeypatch):
     assert shopping.prefix()=='RETAILOPS_DEMO_SHOPPING_'
 
 
+def test_named_comparison_does_not_reuse_unrelated_context(monkeypatch):
+    p=shopping.prefix()
+    monkeypatch.setenv(p+'ENABLED','1');monkeypatch.setenv(p+'FREE_TIER_CONFIRMED','1')
+    def forbidden(*args):raise AssertionError('explicit names have a deterministic plan')
+    plan,attempts,mode,_,_=shopping.select_plan('So sánh Hảo Hảo với Basilico',None,
+        {'product_ids':[str(uuid4()),str(uuid4())]},forbidden)
+    assert mode=='local' and attempts==[]
+    assert [c['arguments']['query'] for c in plan]==['hảo hảo','basilico']
+    assert shopping.select_plan('Nguồn giá tham chiếu Basilico?',None,{},forbidden)[0][0] == {
+        'name':'get_store_policy','arguments':{'topic':'sources'}}
+    assert shopping.budget_and_query('Tìm Basilico dưới 20,5k')[1] == 20500
+    assert shopping.budget_and_query('Tìm Basilico dưới 20.5k')[1] == 20500
+
+
 def test_session_eviction_expiry_and_auth_rotation(monkeypatch):
     shopping._sessions.clear()
     monkeypatch.setattr(shopping,'monotonic',lambda:10000)

@@ -696,7 +696,7 @@ function Agents({
               <Panel key={a.id} title={a.name} subtitle={a.purpose}>
                 <p>Nguồn / công cụ {a.tools.join(" · ")}</p>
                 <p>
-                  Chế độ {a.mode} ·{" "}
+                  Chế độ {String(a.latest?.mode || a.mode)} ·{" "}
                   {a.latest ? display(a.latest.state) : "Chưa có lượt chạy"}
                 </p>
                 {a.latest && (
@@ -705,6 +705,11 @@ function Agents({
                     {display(a.latest.duration_ms)} ms
                   </p>
                 )}
+                {a.id === "support" && a.latest && <p>
+                  {String(a.latest.provider || "Local fallback")} · {String(a.latest.model || "Quy tắc + SQL")}
+                  {" · "}Token: {display(a.latest.tokens)} · Dự phòng: {display(a.latest.fallback)}
+                  {" · "}Lỗi: {display(a.latest.error)}
+                </p>}
                 {a.manual ? (
                   <button
                     className="button primary"
@@ -732,6 +737,12 @@ function Agents({
         </p>
         <a href="#/admin/sources">Mở thực thi và lịch sử thu thập</a>
       </Panel>
+      <Load result={useStore<{summary:Row;attempts:Row[]}>("staff/shopping-metrics",token,revision)}>{m =>
+        <Panel title="Shopping Assistant · số đo runtime">
+          <p>{String(m.summary.runs)} lượt hỏi · {String(m.summary.local_runs)} local · {String(m.summary.fallback_runs)} lượt dự phòng · Trung bình {display(m.summary.latency_ms)} ms</p>
+          <Table rows={m.attempts} columns={["provider","model","calls","errors","latency_ms","input_tokens","output_tokens"]} />
+          <p>Token chỉ có khi provider trả usage. Không suy ra chi phí; log không lưu nội dung chat hoặc đơn khách.</p>
+        </Panel>}</Load>
       <Panel title="Backlog Agent">
         <p>QA Agent và OpenClaw chưa khả dụng.</p>
       </Panel>

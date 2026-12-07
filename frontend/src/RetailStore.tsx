@@ -3,6 +3,7 @@ import { Package, Search, ShoppingBasket, Store as StoreIcon } from "lucide-reac
 import { store, useStore, vnd, json, label, type Account, type Facets, type Product, type Order, type Result, type Term } from "./storeApi"
 import { AdminPortal as RetailAdmin } from "./AdminPortal"
 import "./retail.css"
+import { ShoppingChat } from "./ShoppingChat"
 
 type Cart = { key: string; lines: { item: Product; quantity: number }[] }
 const emptyCart = (): Cart => ({ key: crypto.randomUUID(), lines: [] })
@@ -218,7 +219,7 @@ export type OrderView={id:string;created_at:string;total_vnd:number;status:strin
 export function OrderSummary({order:o}:{order:OrderView}){return <section><h2>Chi tiết đơn {shortOrderId(o.id)}</h2><p>Ngày đặt: {orderDate(o.created_at)}</p><p>Thanh toán: {orderLabel(o.payment_method)}</p><p>{orderLabel(o.order_state)} · {orderLabel(o.payment_state)} · {orderLabel(o.shipping_state)}</p><p>{o.fulfillment==="pickup"?"Nhận tại cửa hàng":"Giao đến địa chỉ"} · {Object.values(o.recipient||{}).join(" · ")}</p><ul>{o.items.map(i=><li key={i.sku}>{i.name} × {i.quantity} · {vnd(i.price_vnd*i.quantity)}</li>)}</ul><p>Tiền hàng {vnd(o.total_vnd)} · Phí giao {o.fulfillment==="pickup"?vnd(0):o.shipping_fee_vnd===null?"Chưa báo phí":vnd(o.shipping_fee_vnd)} · <strong>Tổng {o.fulfillment==="pickup"?vnd(o.total_vnd):o.shipping_fee_vnd===null?"Chờ báo phí":vnd(o.total_vnd+o.shipping_fee_vnd)}</strong></p><p>Hạn giữ: {new Date(o.expires_at).toLocaleString("vi-VN")}</p><h3>Lịch sử thanh toán</h3>{!o.payments.length&&<p>Chưa có chứng từ thu tiền.</p>}<ul>{o.payments.map((p,i)=><li key={i}>{orderLabel(p.method)} · {vnd(p.amount_vnd)} · {p.reference} · {p.actor} · {p.evidence} · {orderDate(p.created_at)}{p.review_required&&<strong> · Cần nhân viên kiểm tra/hoàn tiền; không tự khôi phục đơn.</strong>}</li>)}</ul><details className="retail-extra"><summary>Lịch sử và mã đầy đủ</summary><p>{o.id}</p><ul>{o.payment_checks.map((c,i)=><li key={"p"+i}>{c.source} · {c.result} · {c.actor} · {orderDate(c.created_at)}</li>)}</ul><ul>{o.events.map((e,i)=><li key={i}>{orderLabel(e.state)} · {e.actor} · {e.evidence} · {new Date(e.created_at).toLocaleString("vi-VN")}</li>)}</ul></details></section>}
 
 function Support() {
-  const [answer, setAnswer] = useState<{ answer: string; items: Product[] }>()
+  const [answer, setAnswer] = useState<{ answer: string; items: Product[]; mode:string; provider:string|null; model:string|null }>()
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
   async function ask(event: FormEvent<HTMLFormElement>) {
@@ -233,7 +234,7 @@ function Support() {
       <label>Ngân sách tối đa VND <input type="number" name="budget" min={0} max={9999999999} /></label>
       <button className="button primary" disabled={loading}>Tra cứu catalog</button></form>
     {error && <p role="alert">{error}</p>}
-    {answer && <div role="status"><p>{answer.answer}</p><ul className="retail-rows">{answer.items.map(item => <li key={item.id}>
+    {answer && <div role="status"><p>{answer.answer}</p><p>{answer.mode === "llm_tools" ? `${answer.provider} · ${answer.model} chọn công cụ; trả lời từ dữ liệu` : "Local fallback · tra cứu quy tắc"}</p><ul className="retail-rows">{answer.items.map(item => <li key={item.id}>
       <span><a href={`#/store/products/${item.id}`}>{label(item)}</a><br />{item.source}</span><Price item={item} />
     </li>)}</ul></div>}
   </section>
@@ -275,8 +276,15 @@ export function RetailApp() {
       {id ? <Detail key={id} id={id} add={add} /> : route === "/store/cart" ? <CartPage cart={cart} change={setCart} account={account} /> :
         route === "/store/support" ? <Support /> : route === "/store/orders" ?
           account ? <Orders /> : <p><a href="#/store/account">Đăng nhập</a> để xem đơn.</p> :
+        route.startsWith("/store/policies/") ? <StorePolicy topic={route.split("/").pop() || ""} /> :
         route === "/store/addresses" ? account ? <AddressBook/> : <p>Đăng nhập để quản lý địa chỉ.</p> : route === "/store/account" ? <SignIn account={account} refresh={() => setVersion(v => v + 1)} /> : <Listings add={add} />}
     </main>
     <footer className="retail-footer"><span>RetailOps · Việt Nam · VND</span><a href="/api/v1/store/open-data">Dữ liệu mở ODbL</a><a href="#/admin">Nhân viên</a></footer>
+    <ShoppingChat key={account?.id || "guest"} />
   </div>
+}
+
+function StorePolicy({ topic }: { topic: string }) {
+  return <Load result={useStore<{title:string;content:string;version:number;source:string}>(`policies/${encodeURIComponent(topic)}`)}>{p =>
+    <section className="retail-panel"><h1>{p.title}</h1><p>{p.content}</p><p>Nguồn: {p.source} · phiên bản {p.version}</p></section>}</Load>
 }

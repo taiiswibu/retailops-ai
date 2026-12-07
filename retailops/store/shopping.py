@@ -5,6 +5,7 @@ import re
 import unicodedata
 from collections import OrderedDict
 from datetime import datetime, timezone
+from decimal import Decimal
 from secrets import token_urlsafe
 from threading import Lock
 from time import monotonic, perf_counter
@@ -82,7 +83,12 @@ def budget_and_query(message, maximum=None):
     q = normalize(message)
     budget = re.search(r'(?:dưới|tối đa|ngân sách|không quá|under)\s*([0-9][0-9.,]*)(\s*(?:k|nghìn|ngàn))?', q)
     if budget:
-        amount = min(9999999999, int(re.sub(r'[.,]', '', budget[1])) * (1000 if budget[2] else 1))
+        digits = budget[1]
+        if budget[2] and digits.count('.') + digits.count(',') <= 1:
+            amount = int(Decimal(digits.replace(',', '.')) * 1000)
+        else:
+            amount = int(re.sub(r'[.,]', '', digits)) * (1000 if budget[2] else 1)
+        amount = min(9999999999, amount)
         maximum = min(maximum, amount) if maximum is not None else amount
         q = q[:budget.start()] + q[budget.end():]
     q = re.sub(r'\b(?:tôi muốn|tui muốn|tìm|gợi ý|sản phẩm|giá|mua|cho tôi|cho tui|bao nhiêu|còn hàng|có sẵn|tồn kho|so sánh|với|và|vnd|đồng)\b', ' ', q)
@@ -175,7 +181,10 @@ def select_plan(message, maximum, context, call=None):
     attempts = []
     p = prefix()
     if (os.getenv(p + 'ENABLED') != '1' or os.getenv(p + 'FREE_TIER_CONFIRMED') != '1'
-            or plan[0]['name'] == 'get_my_orders'):
+            or plan[0]['name'] in ('get_my_orders', 'get_store_policy')
+            # Explicit new names outrank stale context IDs. This intent already
+            # has an exact read-only plan; do not ask a model to reinterpret it.
+            or ('so sánh' in normalize(message) and len(plan) == 2)):
         return plan, attempts, 'local', None, None
     for provider, model, key in providers.settings(p):
         if not key or not re.fullmatch(r'[a-zA-Z0-9_.-]+(?:/[a-zA-Z0-9_.-]+)?', model) or (provider == 'gemini' and '/' in model):

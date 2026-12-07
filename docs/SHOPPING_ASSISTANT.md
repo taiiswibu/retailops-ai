@@ -10,7 +10,7 @@
 
 ## Kiến trúc thực dùng
 
-React chat nổi tái dùng POST `/api/v1/store/support` và client `storeApi`. FastAPI/Pydantic kiểm input, cookie/rate limit, native function calling qua HTTPX client mở rộng từ `automation/providers.py`. Gemini primary, Groq fallback, rồi baseline local. Server thực thi allowlist và dựng tiếng Việt từ bằng chứng; không hiển thị văn xuôi do LLM tạo. Đây là retrieval + tool planning + grounded rendering, không phải chatbot sinh văn bản tự do.
+React chat nổi tái dùng POST `/api/v1/store/support` và client `storeApi`. FastAPI/Pydantic kiểm input, cookie/rate limit, native function calling qua HTTPX client mở rộng từ `automation/providers.py`. Gemini primary, Groq fallback cho tìm kiếm cần diễn giải. Ý định đơn, policy đã nhận diện và so sánh hai tên rõ ràng dùng baseline xác định; lỗi provider cũng về local. Server thực thi allowlist và dựng tiếng Việt từ bằng chứng; không hiển thị văn xuôi do LLM tạo. Đây là retrieval + tool planning + grounded rendering, không phải chatbot sinh văn bản tự do.
 
 | Tool | Nguồn và giới hạn |
 |---|---|
@@ -43,12 +43,12 @@ Chủ tài khoản xác nhận cả hai Free tier chưa billing và cho phép th
 | Local mới | 30/30 tiêu chí; retrieval 14/14 |
 | Provider thật + fallback | 30/30 tiêu chí; retrieval 14/14 |
 | Giá/tồn tất cả kết quả | Khớp SQL đối chiếu, không có giá/tồn do LLM điền |
-| Generation requests trong lượt cuối | 30 requests thật: Gemini 16 ok/4 timeout/3 HTTP503; Groq 6 ok/1 HTTP400 |
-| Cách hoàn tất 30 câu | 22 câu có tool plan provider thành công; 7 câu local do quyền/guardrail; 1 so sánh local sau cả hai lỗi |
-| Usage trong response thành công | 14.833 token tổng input/output có báo; request timeout/lỗi chưa có usage, không suy ra chi phí 0 |
-| Độ trễ hàm cả local/provider | Median theo cách chọn upper-middle 2.137 ms, max 9.628 ms; không phải SLA |
+| Generation requests trong lượt cuối | 21 requests thật: Gemini 13 ok/1 timeout/3 HTTP503; Groq 4 ok |
+| Cách hoàn tất 30 câu | 17 câu có tool plan provider thành công; 13 câu local theo quyền/guardrail/policy/so sánh rõ tên |
+| Usage trong response thành công | 11.508 token tổng input/output có báo; request timeout/lỗi chưa có usage, không suy ra chi phí 0 |
+| Độ trễ hàm cả local/provider | Median 1.172,5 ms, max 9.437 ms; không phải SLA |
 
-Lượt đầu trước sửa: local 28/30, provider+fallback 29/30. Sửa stop words, so sánh chọn một SKU mỗi tên, câu hỏi giá/tồn không ẩn SKU chưa bán rồi chạy lại đủ 30. Baseline mới đã đạt mục tiêu trên tập này nên chưa cần semantic search. Không chứng minh semantic retrieval kém hơn; câu tự nhiên chưa thấy, lỗi gõ và đồng nghĩa ngoài tập còn có thể không tìm được.
+Lượt đầu trước sửa: local 28/30, provider+fallback 29/30. Browser nhiều lượt phát hiện model tái dùng ID cũ khi nêu hai tên mới; một lượt đo khác model chọn search thay vì policy nguồn giá. Đã chuyển so sánh hai tên và policy nhận diện được sang local, thêm hồi quy context rồi chạy lại toàn bộ 30 câu. Sửa stop words, so sánh chọn một SKU mỗi tên, câu hỏi giá/tồn không ẩn SKU chưa bán rồi chạy lại đủ 30. Baseline mới đã đạt mục tiêu trên tập này nên chưa cần semantic search. Không chứng minh semantic retrieval kém hơn; câu tự nhiên chưa thấy, lỗi gõ và đồng nghĩa ngoài tập còn có thể không tìm được.
 
 Lệnh tái lập (venv hiện có, root là workspace chứa config local):
 
@@ -59,8 +59,17 @@ npm.cmd run check
 ./scripts/demo.ps1 -Action start -Root D:/Code/project_AI/RetailOps_AI -Revision feature/shopping-assistant -NoBrowser
 ```
 
-Chỉ dùng `--live` khi đã xác nhận Free tier. Artifact `output/playwright/shopping-assistant/evaluation-live.json` là dữ liệu local thật; tests fixture/provider MockTransport là mock, phân biệt rõ. API `/staff/shopping-metrics` và Agent Center tái dùng `retail.agent_runs`: số lượt hỏi, attempts theo provider/model, latency, lỗi, usage khi có và fallback. Không log nội dung người dùng, không tự điền cost hoặc token thiếu.
+Chỉ dùng `--live` khi đã xác nhận Free tier. Artifact `output/playwright/shopping-assistant/evaluation-live.json` là dữ liệu local thật; tests fixture/provider MockTransport là mock, phân biệt rõ. Evaluation gọi hàm trực tiếp và ghi artifact riêng, không cộng vào số lượt HTTP runtime. API `/staff/shopping-metrics` và Agent Center tái dùng `retail.agent_runs`: số lượt hỏi, attempts theo provider/model, latency, lỗi, usage khi có và fallback. Không log nội dung người dùng, không tự điền cost hoặc token thiếu.
 
 ## Giới hạn và bước tiếp
 
 Không sinh tư vấn công dụng/thành phần; so sánh chỉ metadata, giá và tồn. Provider lỗi hoặc quota đổi vẫn dùng local với nhãn rõ. Policies là sự thật kỹ thuật từ implementation, cần quản lý xác nhận chính sách thương mại trước pilot. Context chỉ tham chiếu ID gần nhất; không nhớ toàn bộ hội thoại hay lưu bền qua restart. Chưa đo người dùng thật/ROI hoặc production load. Chủ máy nghiệm thu chat ở `http://127.0.0.1:4180/#/store`, kiểm thẻ nguồn và Agent Center; chỉ mở rộng retrieval khi có câu lỗi thực tế và mục tiêu đo được.
+
+
+## Nghiệm thu cuối local
+
+- Wrapper Python venv nạp duy nhất PG settings trong RAM, `pytest.main` chạy test_shopping_assistant/operating_catalog/demo_isolation/admin_portal/checkout/support_evaluation. Lượt 16 test sau sửa context đạt; kết quả thời gian cụ thể trong PROGRESS. Provider trong tests là mock, database fixture riêng.
+- TypeScript check, launcher build DEMO, pip check và diff check đạt; bundle567,18kB còn warning>500kB cũ. Không full suite/CI hoặc production deploy.
+- PlaywrightCLI/Edge thật mở4180, hỏi Basilico bằng Gemini, thẻ19.000VND/tồn30, click đúng UUID. Script Playwright Edge `output/playwright/shopping-assistant/acceptance.cjs` chạy6 câu: gợi ý dưới20k/đối chiếu API giá+tồn, click chi tiết, tham chiếu món trước, so sánh Hảo Hảo/Basilico, policy, guest đơn, injection; desktop1440/mobile390 không overflow,0pageerror. Agent Center và metrics HTTP200; log thực có provider/model/calls/errors/latency/token/fallback. Không trace hoặc credential trong ảnh.
+- Ảnh ngoài Git: `01-chat-desktop.png`, `02-product-click.png`, `03-chat-mobile.png`, `04-budget-cards.png`, `05-click-detail.png`, `06-mobile-conversation.png`, `07-agent-center.png`, `08-agent-mobile.png`; JSON `browser-results.json`, `models-verified.json`, `evaluation-live.json`, `database-final.json` cùng thư mục.
+- SQL chỉ đọc snapshot cuối: DEMO118SKU/237revision/10đơn/48movement/24giá bán/on_hand711/reserved0; LIVE118SKU/237revision/0đơn/0movement/0giá bán. Không có snapshot đầu phiên độc lập để khẳng định toàn bộ DEMO giữ nguyên so với9đơn bàn giao trước đó. Công cụ shopping chỉ đọc nghiệp vụ; browser task này chỉ gửi Support và đăng nhập staff, không tạo đơn. Đây là tiền/stock/chứng từ mô phỏng, không dữ liệu mua hàng thật.
