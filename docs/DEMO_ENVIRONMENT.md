@@ -4,13 +4,13 @@
 
 Người trình diễn cần thử mua hàng và quản lý đơn trên catalog thật mà không đưa giá/tồn giả vào LIVE. Baseline là database riêng và quy trình SQL/API hiện có, không LLM. Metadata 118 SKU, nguồn, ảnh, barcode và giá tham chiếu được sao chép chỉ đọc; giá bán, giá vốn, supplier, PO, lô, hạn dùng và giao dịch DEMO là mô phỏng. Không suy ra giá thị trường hay doanh thu thật từ Demo.
 
-Tiêu chí: ít nhất 20 SKU có giá được duyệt và tồn qua receipt/ledger; browser thực hiện giỏ nhiều sản phẩm, tài khoản, địa chỉ, checkout và staff xử lý đơn. Người vận hành chịu trách nhiệm bảo quản mật khẩu và dữ liệu Demo. Không thanh toán trực tuyến hoặc thông báo thật.
+Tiêu chí: ít nhất 20 SKU có giá được duyệt và tồn qua receipt/ledger; browser thực hiện giỏ nhiều sản phẩm, tài khoản, địa chỉ, checkout và staff xử lý đơn. Người vận hành chịu trách nhiệm bảo quản mật khẩu và dữ liệu Demo. Có ghi nhận thu COD mô phỏng; không thu tiền trực tuyến hoặc thông báo thật.
 
 ## Khởi động bền vững
 
 API Demo chỉ loopback `8016`, frontend `4180`, database cố định `retailops_demo`. PostgreSQL local hiện có được tái sử dụng; không xóa volume. Demo không khởi động hoặc đổi n8n. Cookie nhân viên/khách có hậu tố `_demo`; localStorage giỏ khác origin cổng. Dashboard/Agent dùng database đang chạy, không truy vấn chéo LIVE.
 
-Ba script cá nhân ngoài Git mặc định DEMO khi không truyền môi trường hoặc worktree/revision; `-Live` luôn chọn LIVE riêng. Cấu hình Git local `retailops.demoWorktree` / `retailops.demoRevision` đang chọn worktree `RetailOps_AI_day3`, nhánh `fix/user-experience`. Script không được đưa vào PR. Từ workspace chính:
+Ba script cá nhân ngoài Git mặc định DEMO khi không truyền môi trường hoặc worktree/revision; `-Live` luôn chọn LIVE riêng. Cấu hình Git local `retailops.demoWorktree` / `retailops.demoRevision` đang chọn worktree `RetailOps_AI_day3`, nhánh `feature/payment`. Script không được đưa vào PR. Từ workspace chính:
 
 ```powershell
 .\start.ps1 -NoBrowser
@@ -46,7 +46,7 @@ Seed `python -m retailops.demo_seed` chỉ chấp nhận database `retailops_dem
 
 ## Giới hạn
 
-Payment Provider chưa tích hợp; trạng thái thanh toán vẫn unpaid. Mua ngay chỉ thêm vào giỏ rồi chuyển đến kiểm tra checkout, không bỏ bước xác thực giá/tồn/người nhận. Phiên bản DEMO này không chứng nhận production và không cung cấp giá thị trường cho SKU chưa có nguồn khớp.
+COD đã có chứng từ/audit mô phỏng; hoàn thành đơn vẫn unpaid đến khi staff ghi nhận thu. VNPAY Sandbox có adapter, thiếu merchant nên bị khóa trên UI; chưa đạt integration provider thật. [Chi tiết Payment](PAYMENT.md). Mua ngay chỉ thêm vào giỏ rồi chuyển đến kiểm tra checkout, không bỏ bước xác thực giá/tồn/người nhận. Phiên bản DEMO này không chứng nhận production và không cung cấp giá thị trường cho SKU chưa có nguồn khớp.
 
 Kết quả thực đo, nguồn giá và đường dẫn bằng chứng được ghi trong PROGRESS khi bàn giao.
 
@@ -54,6 +54,6 @@ Kết quả thực đo, nguồn giá và đường dẫn bằng chứng được
 
 Catalog ưu tiên hàng mua được trước khi phân trang; tìm chính xác SKU/barcode vẫn được ưu tiên. Ảnh, tên, giá, quy cách và thao tác mua là nội dung chính; metadata và attribution nằm trong “Thông tin bổ sung và nguồn”. Giỏ có ảnh, đơn giá, số lượng, thành tiền và tổng tiền hàng; phí giao chưa được báo vẫn được ghi rõ.
 
-Đơn của tôi dùng 12 ký tự UUID đầu (giữ dấu gạch) để đọc nhanh; mã đầy đủ ở lịch sử/chi tiết, API vẫn dùng UUID và xác thực chủ đơn. Admin có bảng 30 đơn/trang, tìm theo mã ngắn/email/người nhận và lọc trạng thái. Bảng cuộn ngang riêng trên mobile. Hệ thống vẫn kiểm tra quyền, giá, tồn, phiên bản và transaction ở backend. Menu có bốn nhóm; các trang chuyên sâu được giữ trong mục thu gọn. Không tích hợp thêm thanh toán hoặc Agent.
+Đơn của tôi dùng 12 ký tự UUID đầu (giữ dấu gạch) để đọc nhanh; mã đầy đủ ở lịch sử/chi tiết, API vẫn dùng UUID và xác thực chủ đơn. Admin có bảng 30 đơn/trang, tìm theo mã ngắn/email/người nhận và lọc trạng thái. Bảng cuộn ngang riêng trên mobile. Hệ thống vẫn kiểm tra quyền, giá, tồn, phiên bản và transaction ở backend. Menu có bốn nhóm; các trang chuyên sâu được giữ trong mục thu gọn. Payment mở rộng theo [PAYMENT.md](PAYMENT.md); không tích hợp Agent mới.
 
 [Bằng chứng nghiệm thu UX](USER_EXPERIENCE.md).

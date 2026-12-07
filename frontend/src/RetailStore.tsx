@@ -145,6 +145,8 @@ function CartPage({ cart, change, account }: { cart: Cart; change: (cart: Cart) 
   const [fresh, setFresh] = useState<Product[]>([])
   const [ready, setReady] = useState(false)
   const [method, setMethod] = useState("pickup")
+  const [paymentMethod, setPaymentMethod] = useState("cod")
+  const paymentOptions = useStore<{vnpay_sandbox:boolean}>("payments/options")
   const [selected, setSelected] = useState("")
   const addresses = useStore<{id:string;recipient:string;phone:string;address_line:string;locality:string}[]>(account ? "addresses" : "")
   useEffect(() => { let active=true; setReady(false); Promise.all(cart.lines.map(l=>store<Product>(`products/${l.item.id}`)))
@@ -157,7 +159,7 @@ function CartPage({ cart, change, account }: { cart: Cart; change: (cart: Cart) 
     try {
       const recipient=Object.fromEntries(["recipient","phone","address_line","locality"].map(k=>[k,form.get(k)]))
       await store("orders", json({ key: cart.key, items: cart.lines.map(l => ({ product_id: l.item.id, quantity: l.quantity })),
-        fulfillment:method,expected_total_vnd:total,...(selected?{address_id:selected}:{recipient}) }))
+        fulfillment:method,payment_method:paymentMethod,expected_total_vnd:total,...(selected?{address_id:selected}:{recipient}) }))
       change(emptyCart()); location.hash = "#/store/orders"
     } catch (failure) { setError((failure as Error).message) }
     finally { setBusy(false) }
@@ -171,13 +173,14 @@ function CartPage({ cart, change, account }: { cart: Cart; change: (cart: Cart) 
       <strong>Thành tiền: {item.sale_vnd?vnd(item.sale_vnd*line.quantity):"Chưa xác định"}</strong>
       <button className="button secondary" disabled={busy} onClick={()=>change({key:crypto.randomUUID(),lines:cart.lines.filter(l=>l.item.id!==item.id)})}>Bỏ</button></li>})}</ul>
       <p>Tổng tiền hàng: <strong>{ready?vnd(total):"Đang kiểm tra…"}</strong></p>
-      {account ? <form className="retail-form" onSubmit={submit}>
+      {account ? <form className="retail-form retail-checkout" onSubmit={submit}>
         <label>Phương thức nhận<select value={method} onChange={e=>setMethod(e.target.value)}><option value="pickup">Nhận tại cửa hàng · không phí giao</option><option value="delivery">Giao đến địa chỉ · chờ báo phí riêng</option></select></label>
+        <label>Phương thức thanh toán<select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)}><option value="cod">Thanh toán khi nhận hàng (COD)</option><option value="vnpay" disabled={!paymentOptions.data?.vnpay_sandbox}>VNPAY Sandbox{paymentOptions.data?.vnpay_sandbox?"":" · chưa cấu hình merchant"}</option></select></label>
         <label>Địa chỉ đã lưu<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Nhập thông tin mới</option>{addresses.data?.map(a=><option value={a.id} key={a.id}>{a.recipient} · {a.address_line}, {a.locality}</option>)}</select></label>
         {!selected&&<AddressFields/>}<a href="#/store/addresses">Quản lý sổ địa chỉ</a>
         <p>{method==="delivery"?"Tổng hiện tại chỉ gồm tiền hàng. Nhân viên báo phí; bạn phải duyệt phí trước khi xác nhận giao.":"Nhận tại cửa hàng, thanh toán khi nhận. Chưa thu tiền trực tuyến."}</p>
         <label><input type="checkbox" required/>Tôi đã kiểm tra sản phẩm, số lượng, thông tin nhận và tiền hàng.</label>
-        <button className="button primary" disabled={busy||blocked}>Xác nhận đặt giữ hàng</button>
+        <button className="button primary" disabled={busy||blocked}>Đặt hàng</button>
       </form>:<a href="#/store/account">Đăng nhập để đặt giữ hàng</a>}</>}
     {error&&<p role="alert">{error}</p>}
   </section>
@@ -189,7 +192,7 @@ function AddressBook(){const [revision,refresh]=useState(0);const [error,setErro
 return <section className="retail-panel"><h1>Sổ địa chỉ</h1><form key={editing?.id||"new"} className="retail-form" onSubmit={async e=>{e.preventDefault();try{await store(editing?`addresses/${editing.id}`:"addresses",json(Object.fromEntries(new FormData(e.currentTarget)),editing?"PUT":"POST"));setEditing(null);refresh(v=>v+1)}catch(e){setError((e as Error).message)}}}>
 {editing?<>{["recipient","phone","address_line","locality"].map(k=><label key={k}>{({recipient:"Người nhận",phone:"Điện thoại",address_line:"Địa chỉ",locality:"Tỉnh/thành, phường/xã"} as Record<string,string>)[k]}<input name={k} defaultValue={editing[k]} required/></label>)}</>:<AddressFields/>}<button>Lưu địa chỉ</button></form>{error&&<p role="alert">{error}</p>}<Load result={result}>{rows=><ul>{rows.map(a=><li key={a.id}>{a.recipient} · {a.address_line}, {a.locality} <button onClick={()=>setEditing(a)}>Sửa</button><button onClick={async()=>{try{await store(`addresses/${a.id}`,{method:"DELETE"});refresh(v=>v+1)}catch(e){setError((e as Error).message)}}}>Xóa</button></li>)}</ul>}</Load></section>}
 
-const states: Record<string,string>={held:"Đang giữ hàng",pending_payment:"Chờ thanh toán",confirmed:"Đã xác nhận",preparing:"Đang chuẩn bị",shipping:"Đang giao / chờ nhận",completed:"Hoàn thành",cancelled:"Đã hủy",expired:"Hết hạn giữ",unpaid:"Chưa thanh toán",pending:"Đang chờ",not_started:"Chưa giao",in_transit:"Đang giao",delivered:"Đã bàn giao"}
+const states: Record<string,string>={held:"Đang giữ hàng",pending_payment:"Chờ thanh toán",confirmed:"Đã xác nhận",preparing:"Đang chuẩn bị",shipping:"Đang giao / chờ nhận",completed:"Hoàn thành",cancelled:"Đã hủy",expired:"Hết hạn giữ",unpaid:"Chưa thanh toán",paid:"Đã thu tiền",failed:"Thanh toán thất bại",cod:"Thanh toán khi nhận hàng (COD)",vnpay:"VNPAY Sandbox",unspecified:"Chưa xác định phương thức",pending:"Đang chờ",not_started:"Chưa giao",in_transit:"Đang giao",delivered:"Đã bàn giao"}
 export const orderLabel=(value:string)=>states[value]||value
 function reason(item:Product){return [!item.sale_vnd && "Chưa có giá bán được duyệt.", item.available <= 0 && "Hết hàng hoặc chưa có tồn đủ điều kiện bán."].filter(Boolean).join(" ") || "Sản phẩm chưa đủ điều kiện đặt hàng."}
 
@@ -208,11 +211,11 @@ function Orders(){
       <div className="retail-actions"><button className="button secondary" onClick={()=>select(o.id)}>Xem chi tiết</button>
       {o.status==="reserved"&&<button disabled={busy} onClick={()=>action(`orders/${o.id}/cancel`)}>Hủy giữ hàng</button>}</div>
     </li>)}</ul>:<p>Chưa có đơn hàng. <a href="#/store">Chọn sản phẩm</a></p>}</Load>
-    {selected&&<Load result={detail}>{o=><><OrderSummary order={o}/>{o.fulfillment==="delivery"&&!o.fee_accepted&&o.shipping_fee_vnd!==null&&o.status==="reserved"&&<button disabled={busy} onClick={()=>action(`orders/${o.id}/accept-fee`,{version:o.version,evidence:"Khách xác nhận phí"})}>Chấp nhận phí {vnd(o.shipping_fee_vnd)}</button>}</>}</Load>}
+    {selected&&<Load result={detail}>{o=><><OrderSummary order={o}/>{o.payment_method==="vnpay"&&o.payment_state!=="paid"&&!["cancelled","expired","completed"].includes(o.order_state)&&<button disabled={busy} onClick={async()=>{setBusy(true);try{const r=await store<{payment_url:string}>(`orders/${o.id}/payment`,{method:"POST"});location.assign(r.payment_url)}catch(e){setError((e as Error).message)}finally{setBusy(false)}}}>Mở VNPAY Sandbox</button>}{o.fulfillment==="delivery"&&!o.fee_accepted&&o.shipping_fee_vnd!==null&&o.status==="reserved"&&<button disabled={busy} onClick={()=>action(`orders/${o.id}/accept-fee`,{version:o.version,evidence:"Khách xác nhận phí"})}>Chấp nhận phí {vnd(o.shipping_fee_vnd)}</button>}</>}</Load>}
   </section>
 }
-export type OrderView={id:string;created_at:string;total_vnd:number;status:string;order_state:string;payment_state:string;shipping_state:string;fulfillment:string;version:number;shipping_fee_vnd:number|null;fee_accepted:boolean;recipient:Record<string,string>|null;expires_at:string;items:{sku:string;name:string;price_vnd:number;quantity:number}[];events:{state:string;actor:string;evidence:string;created_at:string}[]}
-export function OrderSummary({order:o}:{order:OrderView}){return <section><h2>Chi tiết đơn {shortOrderId(o.id)}</h2><p>Ngày đặt: {orderDate(o.created_at)}</p><p>{orderLabel(o.order_state)} · {orderLabel(o.payment_state)} · {orderLabel(o.shipping_state)}</p><p>{o.fulfillment==="pickup"?"Nhận tại cửa hàng":"Giao đến địa chỉ"} · {Object.values(o.recipient||{}).join(" · ")}</p><ul>{o.items.map(i=><li key={i.sku}>{i.name} × {i.quantity} · {vnd(i.price_vnd*i.quantity)}</li>)}</ul><p>Tiền hàng {vnd(o.total_vnd)} · Phí giao {o.fulfillment==="pickup"?vnd(0):o.shipping_fee_vnd===null?"Chưa báo phí":vnd(o.shipping_fee_vnd)} · <strong>Tổng {o.fulfillment==="pickup"?vnd(o.total_vnd):o.shipping_fee_vnd===null?"Chờ báo phí":vnd(o.total_vnd+o.shipping_fee_vnd)}</strong></p><p>Hạn giữ: {new Date(o.expires_at).toLocaleString("vi-VN")} · Chưa thu tiền trực tuyến</p><details className="retail-extra"><summary>Lịch sử và mã đầy đủ</summary><p>{o.id}</p><ul>{o.events.map((e,i)=><li key={i}>{orderLabel(e.state)} · {e.actor} · {e.evidence} · {new Date(e.created_at).toLocaleString("vi-VN")}</li>)}</ul></details></section>}
+export type OrderView={id:string;created_at:string;total_vnd:number;status:string;order_state:string;payment_state:string;payment_method:string;payments:{method:string;amount_vnd:number;reference:string;actor:string;evidence:string;review_required:boolean;created_at:string}[];payment_checks:{source:string;result:string;actor:string;created_at:string}[];shipping_state:string;fulfillment:string;version:number;shipping_fee_vnd:number|null;fee_accepted:boolean;recipient:Record<string,string>|null;expires_at:string;items:{sku:string;name:string;price_vnd:number;quantity:number}[];events:{state:string;actor:string;evidence:string;created_at:string}[]}
+export function OrderSummary({order:o}:{order:OrderView}){return <section><h2>Chi tiết đơn {shortOrderId(o.id)}</h2><p>Ngày đặt: {orderDate(o.created_at)}</p><p>Thanh toán: {orderLabel(o.payment_method)}</p><p>{orderLabel(o.order_state)} · {orderLabel(o.payment_state)} · {orderLabel(o.shipping_state)}</p><p>{o.fulfillment==="pickup"?"Nhận tại cửa hàng":"Giao đến địa chỉ"} · {Object.values(o.recipient||{}).join(" · ")}</p><ul>{o.items.map(i=><li key={i.sku}>{i.name} × {i.quantity} · {vnd(i.price_vnd*i.quantity)}</li>)}</ul><p>Tiền hàng {vnd(o.total_vnd)} · Phí giao {o.fulfillment==="pickup"?vnd(0):o.shipping_fee_vnd===null?"Chưa báo phí":vnd(o.shipping_fee_vnd)} · <strong>Tổng {o.fulfillment==="pickup"?vnd(o.total_vnd):o.shipping_fee_vnd===null?"Chờ báo phí":vnd(o.total_vnd+o.shipping_fee_vnd)}</strong></p><p>Hạn giữ: {new Date(o.expires_at).toLocaleString("vi-VN")}</p><h3>Lịch sử thanh toán</h3>{!o.payments.length&&<p>Chưa có chứng từ thu tiền.</p>}<ul>{o.payments.map((p,i)=><li key={i}>{orderLabel(p.method)} · {vnd(p.amount_vnd)} · {p.reference} · {p.actor} · {p.evidence} · {orderDate(p.created_at)}{p.review_required&&<strong> · Cần nhân viên kiểm tra/hoàn tiền; không tự khôi phục đơn.</strong>}</li>)}</ul><details className="retail-extra"><summary>Lịch sử và mã đầy đủ</summary><p>{o.id}</p><ul>{o.payment_checks.map((c,i)=><li key={"p"+i}>{c.source} · {c.result} · {c.actor} · {orderDate(c.created_at)}</li>)}</ul><ul>{o.events.map((e,i)=><li key={i}>{orderLabel(e.state)} · {e.actor} · {e.evidence} · {new Date(e.created_at).toLocaleString("vi-VN")}</li>)}</ul></details></section>}
 
 function Support() {
   const [answer, setAnswer] = useState<{ answer: string; items: Product[] }>()

@@ -48,12 +48,30 @@ function OrderActions({ order, refresh }: { order: OrderView; refresh: () => voi
   </>
 }
 
+function PaymentActions({order,refresh}:{order:OrderView;refresh:()=>void}) {
+  const [key] = useState(()=>crypto.randomUUID()), [busy,setBusy]=useState(false), [error,setError]=useState("")
+  const eligible=order.payment_method==="cod"&&order.payment_state!=="paid"&&["shipping","completed"].includes(order.order_state)
+  return <>{eligible&&<form className="retail-form retail-payment-form" onSubmit={async e=>{
+    e.preventDefault();setBusy(true);setError("");const data=new FormData(e.currentTarget)
+    try {await store(`staff/payments/orders/${order.id}/cod`,json({key,version:order.version,amount_vnd:Number(data.get("amount_vnd")),reference:String(data.get("reference")),evidence:String(data.get("receipt_evidence"))}));refresh()}
+    catch(e){setError((e as Error).message)}finally{setBusy(false)}
+  }}><h3>Ghi nhận thu tiền COD</h3><p>Chỉ xác nhận khi đã nhận đủ tiền và có chứng từ. Giao thành công không tự ghi nhận thanh toán.</p>
+    <label>Số tiền đã thu (VND)<input name="amount_vnd" type="number" required min={1} step={1} defaultValue={order.total_vnd+(order.shipping_fee_vnd||0)} disabled={busy}/></label>
+    <label>Mã chứng từ thu tiền<input name="reference" required minLength={3} maxLength={100} pattern="[A-Za-z0-9][A-Za-z0-9._/-]+" disabled={busy}/></label>
+    <label>Căn cứ thu tiền<input name="receipt_evidence" required minLength={3} maxLength={240} disabled={busy}/></label>
+    <label><input type="checkbox" required disabled={busy}/>Tôi xác nhận đã thu đủ tiền theo chứng từ.</label>
+    <button className="button primary" disabled={busy}>Xác nhận đã thu tiền</button>
+  </form>}{order.payment_method==="vnpay"&&<button disabled={busy} onClick={async()=>{setBusy(true);try{await store(`staff/payments/orders/${order.id}/reconcile`,{method:"POST"});refresh()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}}>Đối soát VNPAY Sandbox</button>}{error&&<p role="alert">{error}</p>}</>
+}
+
 export function CheckoutAdmin() {
   const [q, setQ] = useState(""), [state, setState] = useState("all"), [offset, setOffset] = useState(0)
   const [id, select] = useState(""), [revision, refresh] = useState(0)
   const rows = useStore<(OrderView & { email: string })[]>(`staff/order-management?q=${encodeURIComponent(q)}&state=${state}&offset=${offset}`, "", revision)
+  const totals = useStore<{environment:string;collected_vnd:number;outstanding_vnd:number;awaiting_fee_orders:number;review_required:number;scope:string;as_of:string}>("staff/payments/summary", "", revision)
   const detail = useStore<OrderView>(id ? `staff/order-management/${id}` : "", "", revision)
   return <section className="retail-panel"><h2>Xử lý đơn hàng</h2>
+    <Load result={totals}>{t=><section aria-label="Thống kê thanh toán"><strong>{t.environment} · Thanh toán VND</strong><p>Đã thu: {vnd(t.collected_vnd)} · Chưa thu: {vnd(t.outstanding_vnd)} · Chờ phí: {t.awaiting_fee_orders} đơn · Cần kiểm tra: {t.review_required}</p><p>{t.scope} · Cập nhật {orderDate(t.as_of)}</p></section>}</Load>
     <div className="retail-form">
       <label>Tìm mã đơn, email, người nhận<input value={q} onChange={event => { setQ(event.target.value); setOffset(0) }}/></label>
       <label>Trạng thái<select value={state} onChange={event => { setState(event.target.value); setOffset(0) }}>
@@ -68,7 +86,7 @@ export function CheckoutAdmin() {
             <th>Mã đơn</th><th>Ngày đặt</th><th>Khách hàng</th><th>Tiền hàng</th><th>Trạng thái</th><th>Thanh toán</th><th>Thao tác</th>
           </tr></thead><tbody>{orders.map(order => <tr key={order.id}>
             <td>{shortOrderId(order.id)}</td><td>{orderDate(order.created_at)}</td><td>{order.email}</td>
-            <td>{vnd(order.total_vnd)}</td><td>{orderLabel(order.order_state)}</td><td>{orderLabel(order.payment_state)}</td>
+            <td>{vnd(order.total_vnd)}</td><td>{orderLabel(order.order_state)}</td><td>{orderLabel(order.payment_method)}<br/>{orderLabel(order.payment_state)}</td>
             <td><button className="button secondary" onClick={() => select(order.id)}>Chi tiết / xử lý</button></td>
           </tr>)}</tbody></table>
         </div>
@@ -81,6 +99,7 @@ export function CheckoutAdmin() {
     </>}</Load>
     {id && <Load result={detail}>{order => <>
       <OrderSummary order={order}/>
+      <PaymentActions key={`payment-${order.id}-${order.version}`} order={order} refresh={()=>refresh(value=>value+1)}/>
       <OrderActions key={`${order.id}-${order.version}`} order={order} refresh={() => refresh(value => value + 1)}/>
     </>}</Load>}
   </section>
