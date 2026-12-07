@@ -82,6 +82,7 @@ class Checkout(Input):
     address_id: UUID | None = None
     recipient: dict | None = None
     fulfillment: str = Field(default='pickup',pattern='^(pickup|delivery)$')
+    payment_method: str = Field(default='cod',pattern='^(cod|vnpay)$')
     expected_total_vnd: int | None = Field(default=None,strict=True,ge=0)
 
 
@@ -101,7 +102,7 @@ def checkout(body: Checkout, db: DB, account: Customer):
         raise HTTPException(422,'Thông tin người nhận không hợp lệ') from None
     fingerprint = delivery.digest({'items':{str(key): value for key,value in quantities.items()},
         'address_id':str(body.address_id) if body.address_id else None,'recipient':snapshot,
-        'fulfillment':body.fulfillment,'expected_total':body.expected_total_vnd})
+        'fulfillment':body.fulfillment,'payment_method':body.payment_method,'expected_total':body.expected_total_vnd})
     with db.transaction():
         db.execute("SELECT 1 FROM retail.customers WHERE id=%s FOR UPDATE", (account["id"],))
         order = db.execute("""
@@ -135,8 +136,8 @@ def checkout(body: Checkout, db: DB, account: Customer):
             VALUES (%s,%s,%s,%s,now()+(SELECT hold_minutes FROM retail.inventory_policy)*interval '1 minute')
             RETURNING id,total_vnd,status,expires_at
         """, (account["id"], body.key, fingerprint, total)).fetchone()
-        db.execute('UPDATE retail.orders SET recipient=%s,fulfillment=%s,managed=%s,shipping_fee_vnd=%s,fee_accepted=%s WHERE id=%s',
-                   (Jsonb(snapshot) if snapshot else None,body.fulfillment,managed,0 if body.fulfillment=='pickup' else None,body.fulfillment=='pickup',order['id']))
+        db.execute('UPDATE retail.orders SET recipient=%s,fulfillment=%s,managed=%s,shipping_fee_vnd=%s,fee_accepted=%s,payment_method=%s WHERE id=%s',
+                   (Jsonb(snapshot) if snapshot else None,body.fulfillment,managed,0 if body.fulfillment=='pickup' else None,body.fulfillment=='pickup',body.payment_method,order['id']))
         db.execute("INSERT INTO retail.order_events(order_id,state,actor,evidence) VALUES (%s,'held',%s,'checkout')",(order['id'],'customer:'+str(account['id'])))
         for product in products:
             product_id = product["id"]
@@ -154,7 +155,7 @@ def checkout(body: Checkout, db: DB, account: Customer):
 @router.get("/orders")
 def order_list(db: DB, account: Customer):
     return db.execute("""
-        SELECT id,total_vnd,status,order_state,payment_state,shipping_state,version,shipping_fee_vnd,fee_accepted,created_at,expires_at,
+        SELECT id,total_vnd,status,order_state,payment_method,payment_state,shipping_state,version,shipping_fee_vnd,fee_accepted,created_at,expires_at,
           (SELECT coalesce(jsonb_agg(jsonb_build_object('name',i.name,'quantity',i.quantity) ORDER BY i.sku),'[]'::jsonb)
            FROM retail.order_items i WHERE i.order_id=o.id) AS items
         FROM retail.orders o WHERE customer_id=%s
