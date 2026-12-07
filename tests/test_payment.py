@@ -24,7 +24,7 @@ BASE='/api/v1/store/'
 def merchant(monkeypatch):
     for key,value in {'SANDBOX':'1','TMN_CODE':'TESTONLY','HASH_SECRET':'fixture-secret-only',
                       'RETURN_URL':'https://merchant.example/return','IPN_URL':'https://merchant.example/ipn'}.items():
-        monkeypatch.setenv('RETAILOPS_VNPAY_'+key,value)
+        monkeypatch.setenv('RETAILOPS_TEST_VNPAY_'+key,value)
     return configured_provider()
 
 
@@ -156,6 +156,13 @@ def test_encoding_signature_and_demo_configuration_isolation(monkeypatch):
     assert p.signature(payload)==expected
     assert p.verify_notification({**payload,'vnp_SecureHash':expected})['vnp_Amount']=='1500000'
     merchant(monkeypatch);monkeypatch.setenv('RETAILOPS_DEMO','1')
+    assert isinstance(configured_provider(),UnavailableProvider)
+
+
+def test_live_never_enables_sandbox_even_with_merchant_in_environment(monkeypatch):
+    merchant(monkeypatch)
+    monkeypatch.setenv('PGDATABASE','retailops')
+    monkeypatch.setenv('RETAILOPS_DEMO','0')
     assert isinstance(configured_provider(),UnavailableProvider)
 
 

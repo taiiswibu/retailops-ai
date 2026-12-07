@@ -35,7 +35,13 @@ def environment():
 
 
 def configured_provider():
-    prefix = 'RETAILOPS_DEMO_VNPAY_' if environment() == 'DEMO' else 'RETAILOPS_VNPAY_'
+    if environment() == 'DEMO':
+        prefix = 'RETAILOPS_DEMO_VNPAY_'
+    elif os.getenv('PGDATABASE', '').startswith('retailops_test_'):
+        prefix = 'RETAILOPS_TEST_VNPAY_'
+    else:
+        # A sandbox receipt must never enter the operational LIVE database.
+        return UnavailableProvider()
     values = [os.getenv(prefix + key, '') for key in ('TMN_CODE','HASH_SECRET','RETURN_URL','IPN_URL')]
     if os.getenv(prefix + 'SANDBOX') != '1' or not all(values):
         return UnavailableProvider()
