@@ -73,7 +73,7 @@ function Read-DemoStatus {
     $api = Get-DemoListener 8016
     $front = Get-DemoListener 4180
     if ($api) {
-        $runtime = Invoke-RestMethod 'http://127.0.0.1:8016/api/v1/store/status'
+        $runtime = Invoke-RestMethod 'http://127.0.0.1:8016/api/v1/store/status' -TimeoutSec 3
         if (-not $runtime.demo -or $runtime.database -ne 'retailops_demo') { throw 'API không phải Demo riêng.' }
         if (-not (Test-Path -LiteralPath $statePath)) { throw 'Thiếu Demo runtime manifest.' }
         $manifest = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
@@ -130,7 +130,7 @@ try {
     $ready = $false
     foreach ($attempt in 1..40) {
         try {
-            $status = Invoke-RestMethod 'http://127.0.0.1:4180/api/v1/store/status'
+            $status = Invoke-RestMethod 'http://127.0.0.1:4180/api/v1/store/status' -TimeoutSec 3
             if ($status.demo -and $status.database -eq 'retailops_demo') { $ready=$true; break }
         } catch { }
         Start-Sleep -Milliseconds 500
