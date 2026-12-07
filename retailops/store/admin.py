@@ -20,7 +20,7 @@ AGENTS = {
  "sales": ("Sales Agent", "Soạn báo cáo đơn giữ và giá trị VND", ["Đơn retail", "SQL tổng hợp"]),
  "admin": ("Admin Agent", "Soát catalog và việc cần duyệt", ["Catalog retail", "Chất lượng"]),
  "ai-ops": ("AI Ops Agent", "Soát thực thi và lỗi", ["Agent runs retail"]),
- "support": ("Customer Support Agent", "Tra catalog và chuyển hướng hỗ trợ", ["Catalog công bố"]),
+ "support": ("AI Shopping Assistant", "Tìm/so sánh sản phẩm, chính sách và đơn của chính khách", ["search_products", "get_product", "check_stock", "compare_products", "get_my_orders", "get_store_policy"]),
  "inventory": ("Inventory Agent", "Soát tồn, hạn dùng, PO và đối soát sổ kho", ["SQL retail", "Chính sách cửa hàng", "Báo cáo chờ duyệt"]),
 }
 ProductFilter = Literal["all","missing_price","missing_stock","missing_image","ready"]
@@ -200,8 +200,22 @@ def execute(db, agent, actor, key):
 def agents(db: DB, role: Staff):
     return [{"id":key,"name":name,"purpose":purpose,"tools":tools,"mode":"local",
              "manual":key!="support","latest":db.execute(
-               "SELECT state,started_at,duration_ms,error FROM retail.agent_runs WHERE agent=%s ORDER BY started_at DESC LIMIT 1",
+               "SELECT state,started_at,duration_ms,error,mode,provider,model,tokens,fallback FROM retail.agent_runs WHERE agent=%s ORDER BY started_at DESC LIMIT 1",
                (key,)).fetchone()} for key,(name,purpose,tools) in AGENTS.items()]
+
+
+@router.get('/staff/shopping-metrics')
+def shopping_metrics(db: DB, role: Staff):
+    summary = db.execute("""SELECT count(*) runs,count(*) FILTER(WHERE mode='local') local_runs,
+        count(*) FILTER(WHERE fallback IS NOT NULL) fallback_runs,round(avg(duration_ms))::integer latency_ms,
+        sum(tokens) tokens FROM retail.agent_runs WHERE agent='support'""").fetchone()
+    attempts = db.execute("""SELECT a->>'provider' provider,a->>'model' model,count(*) calls,
+        count(*) FILTER(WHERE a->>'outcome'<>'ok') errors,
+        round(avg((a->>'latency_ms')::numeric))::integer latency_ms,
+        sum((a->>'input_tokens')::bigint) input_tokens,sum((a->>'output_tokens')::bigint) output_tokens
+        FROM retail.agent_runs r CROSS JOIN LATERAL jsonb_array_elements(r.result->'attempts') a
+        WHERE r.agent='support' GROUP BY a->>'provider',a->>'model' ORDER BY provider,model""").fetchall()
+    return {'summary':summary,'attempts':attempts}
 
 
 @router.post("/staff/agents/{agent}/run")

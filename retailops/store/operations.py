@@ -178,18 +178,40 @@ def cancel(order_id: UUID, db: DB, account: Customer):
 
 
 class Question(Input):
-    message: str = Field(min_length=1, max_length=400)
+    message: str = Field(min_length=1, max_length=400, pattern=r'\S')
     max_vnd: int | None = Field(default=None, strict=True, ge=0, le=9999999999)
 
 
+@router.get('/policies/{topic}')
+def store_policy(topic: str):
+    from retailops.store.shopping import POLICIES
+    if topic not in POLICIES:
+        raise HTTPException(404, 'Chưa có chính sách được xác nhận')
+    title, content, source = POLICIES[topic]
+    return {'id':topic,'title':title,'content':content,'version':1,'source':source}
+
+
 @router.post("/support", dependencies=WRITE)
-def ask(body: Question, request: Request, db: DB):
+def ask(body: Question, request: Request, response: Response, db: DB):
+    from retailops.store import shopping
+    peer = request.client.host if request.client else 'local'
+    rate_limit(db, f'shopping:{peer}', 30, scope=STORE_AUTH)
+    account = optional_customer(request, db)
+    key, context = shopping.conversation(request, response, account)
     started=perf_counter()
     run=db.execute("INSERT INTO retail.agent_runs(agent,state) VALUES ('support','running') RETURNING id").fetchone()
     try:
-        result=answer_support(body,request,db)
-        db.execute("UPDATE retail.agent_runs SET state='succeeded',finished_at=now(),duration_ms=%s,result=%s WHERE id=%s",
-                   (round((perf_counter()-started)*1000),Jsonb({"matches":len(result["items"]),"evidence":"retail catalog"}),run["id"]))
+        result=shopping.answer(db,body.message,body.max_vnd,context,account)
+        shopping.remember(key,result)
+        attempts = result['attempts']
+        token_counts = [a[k] for a in attempts for k in ('input_tokens','output_tokens') if a[k] is not None]
+        errors = [a['outcome'] for a in attempts if a['outcome'] != 'ok']
+        db.execute("""UPDATE retail.agent_runs SET state='succeeded',finished_at=now(),duration_ms=%s,
+                   mode=%s,provider=%s,model=%s,tokens=%s,fallback=%s,error=%s,retry_count=%s,result=%s WHERE id=%s""",
+                   (result['duration_ms'],result['mode'],result['provider'],result['model'],
+                    sum(token_counts) if token_counts else None,result['fallback'],','.join(errors) or None,
+                    max(0,len(attempts)-1),Jsonb({'matches':len(result['items']),'evidence':'retail published + policy v1',
+                    'tool_calls':len(result['tools']),'tools':result['tools'],'attempts':attempts}),run['id']))
         return result
     except Exception:
         db.execute("UPDATE retail.agent_runs SET state='failed',finished_at=now(),error='support_failed',duration_ms=%s WHERE id=%s",

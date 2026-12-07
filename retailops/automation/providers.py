@@ -15,11 +15,56 @@ class PrioritySelection(BaseModel):
     ids: list[str] = Field(min_length=1, max_length=3)
 
 
-def settings():
+def settings(prefix=""):
     return [
-        (name, os.getenv(f"{name.upper()}_MODEL", ""), os.getenv(f"{name.upper()}_API_KEY", ""))
+        (name, os.getenv(f"{prefix}{name.upper()}_MODEL", ""), os.getenv(f"{prefix}{name.upper()}_API_KEY", ""))
         for name in ("gemini", "groq")
     ]
+
+
+def shopping_call(provider, model, key, prompt, declarations):
+    """Native read-tool selection; deliberately discard all generated prose.
+
+    Same HTTPX transport/settings as the existing report client. No hosted tools,
+    search grounding, retries, arbitrary URLs or provider-side actions.
+    """
+    with httpx.Client(timeout=httpx.Timeout(8, connect=3), trust_env=False) as client:
+        if provider == "gemini":
+            # Gemini's protobuf Schema excludes additionalProperties. Keep the
+            # complete strict schema in our dispatcher and Groq declarations.
+            def gemini_schema(value):
+                if isinstance(value, dict):
+                    return {k: gemini_schema(v) for k, v in value.items() if k not in {'additionalProperties', 'title'}}
+                if isinstance(value, list):
+                    return [gemini_schema(v) for v in value]
+                return value
+            response = client.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                headers={"x-goog-api-key": key}, json={
+                    "systemInstruction": {"parts": [{"text": prompt["system"]}]},
+                    "contents": [{"role": "user", "parts": [{"text": prompt["user"]}]}],
+                    "tools": [{"functionDeclarations": gemini_schema(declarations)}],
+                    "toolConfig": {"functionCallingConfig": {"mode": "ANY",
+                        "allowedFunctionNames": [d["name"] for d in declarations]}},
+                    "generationConfig": {"temperature": 0, "maxOutputTokens": 512},
+                })
+            response.raise_for_status()
+            data = response.json()
+            usage = data.get("usageMetadata", {})
+            calls = [p["functionCall"] for p in data["candidates"][0]["content"]["parts"] if "functionCall" in p]
+            return [{"name": c["name"], "arguments": c.get("args", {})} for c in calls], usage.get("promptTokenCount"), usage.get("candidatesTokenCount")
+        response = client.post("https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": f"Bearer {key}"}, json={
+                "model": model, "messages": [{"role": "system", "content": prompt["system"]},
+                                             {"role": "user", "content": prompt["user"]}],
+                "tools": [{"type": "function", "function": d} for d in declarations],
+                "tool_choice": "required", "temperature": 0, "max_completion_tokens": 512,
+            })
+        response.raise_for_status()
+        data = response.json()
+        usage = data.get("usage", {})
+        calls = data["choices"][0]["message"].get("tool_calls", [])
+        return [{"name": c["function"]["name"], "arguments": json.loads(c["function"]["arguments"])} for c in calls], usage.get("prompt_tokens"), usage.get("completion_tokens")
 
 
 def provider_call(provider, model, key, priorities):

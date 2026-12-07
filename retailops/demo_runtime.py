@@ -31,6 +31,17 @@ def configure(root):
                       RETAILOPS_SERVICE_TOKEN='demo-local-service-only', APP_ENV='demo')
     os.environ['RETAILOPS_REVISION'] = subprocess.check_output(
         ['git', 'rev-parse', 'HEAD'], cwd=Path(__file__).resolve().parents[1], text=True).strip()
+    # Separate explicit shopping config, never reuse operational report credentials.
+    prefix = 'RETAILOPS_DEMO_SHOPPING_'
+    allowed = {prefix + k for k in ('ENABLED','FREE_TIER_CONFIRMED','GEMINI_API_KEY','GEMINI_MODEL','GROQ_API_KEY','GROQ_MODEL')}
+    for key in allowed:
+        os.environ.pop(key, None)
+    shopping = Path(root) / '.env.demo-shopping'
+    if shopping.exists():
+        for line in shopping.read_text(encoding='utf-8-sig').splitlines():
+            key, sep, value = line.partition('=')
+            if sep and key in allowed:
+                os.environ[key] = value.strip().strip('"').strip("'")
 
 
 def verify():
