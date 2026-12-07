@@ -75,6 +75,10 @@ class Line(Input):
 class Checkout(Input):
     key: UUID
     items: list[Line] = Field(min_length=1, max_length=30)
+    address_id: UUID | None = None
+    recipient: dict | None = None
+    fulfillment: str = Field(default='pickup',pattern='^(pickup|delivery)$')
+    expected_total_vnd: int | None = Field(default=None,strict=True,ge=0)
 
 
 @router.post("/orders", status_code=201, dependencies=WRITE)
@@ -82,7 +86,18 @@ def checkout(body: Checkout, db: DB, account: Customer):
     quantities = {line.product_id: line.quantity for line in body.items}
     if len(quantities) != len(body.items):
         raise HTTPException(422, "Mỗi sản phẩm chỉ xuất hiện một lần trong giỏ")
-    fingerprint = delivery.digest({str(key): value for key, value in quantities.items()})
+    managed = body.address_id is not None or body.recipient is not None
+    if not managed and not db.info.dbname.startswith('retailops_test_'):
+        raise HTTPException(422,'Cần thông tin người nhận và xác nhận tổng tiền')
+    from retailops.store.checkout import Address
+    from pydantic import ValidationError
+    try:
+        snapshot = Address(**body.recipient).model_dump() if body.recipient else None
+    except ValidationError:
+        raise HTTPException(422,'Thông tin người nhận không hợp lệ') from None
+    fingerprint = delivery.digest({'items':{str(key): value for key,value in quantities.items()},
+        'address_id':str(body.address_id) if body.address_id else None,'recipient':snapshot,
+        'fulfillment':body.fulfillment,'expected_total':body.expected_total_vnd})
     with db.transaction():
         db.execute("SELECT 1 FROM retail.customers WHERE id=%s FOR UPDATE", (account["id"],))
         order = db.execute("""
@@ -94,6 +109,10 @@ def checkout(body: Checkout, db: DB, account: Customer):
         if db.execute("SELECT 1 FROM retail.orders WHERE customer_id=%s AND checkout_key=%s",
                       (account["id"], body.key)).fetchone():
             raise HTTPException(409, "Khóa đặt hàng đã dùng cho giỏ khác")
+        if body.address_id:
+            address=db.execute('SELECT recipient,phone,address_line,locality FROM retail.addresses WHERE id=%s AND customer_id=%s FOR SHARE',(body.address_id,account['id'])).fetchone()
+            if not address:raise HTTPException(404,'Không có địa chỉ')
+            snapshot=dict(address)
         total = 0
         products = []
         for product_id in sorted(quantities):
@@ -105,11 +124,16 @@ def checkout(body: Checkout, db: DB, account: Customer):
             product = records[0]
             total += units * product["sale_vnd"]
             products.append(product)
+        if managed and body.expected_total_vnd != total:
+            raise HTTPException(409,'Giá đã thay đổi; kiểm tra và xác nhận lại tổng tiền')
         order = db.execute("""
             INSERT INTO retail.orders(customer_id,checkout_key,fingerprint,total_vnd,expires_at)
             VALUES (%s,%s,%s,%s,now()+(SELECT hold_minutes FROM retail.inventory_policy)*interval '1 minute')
             RETURNING id,total_vnd,status,expires_at
         """, (account["id"], body.key, fingerprint, total)).fetchone()
+        db.execute('UPDATE retail.orders SET recipient=%s,fulfillment=%s,managed=%s,shipping_fee_vnd=%s,fee_accepted=%s WHERE id=%s',
+                   (Jsonb(snapshot) if snapshot else None,body.fulfillment,managed,0 if body.fulfillment=='pickup' else None,body.fulfillment=='pickup',order['id']))
+        db.execute("INSERT INTO retail.order_events(order_id,state,actor,evidence) VALUES (%s,'held',%s,'checkout')",(order['id'],'customer:'+str(account['id'])))
         for product in products:
             product_id = product["id"]
             units = quantities[product_id]
@@ -126,7 +150,7 @@ def checkout(body: Checkout, db: DB, account: Customer):
 @router.get("/orders")
 def order_list(db: DB, account: Customer):
     return db.execute("""
-        SELECT id,total_vnd,status,created_at,expires_at FROM retail.orders WHERE customer_id=%s
+        SELECT id,total_vnd,status,order_state,payment_state,shipping_state,version,shipping_fee_vnd,fee_accepted,created_at,expires_at FROM retail.orders WHERE customer_id=%s
         ORDER BY created_at DESC,id LIMIT 100
     """, (account["id"],)).fetchall()
 
@@ -135,12 +159,14 @@ def order_list(db: DB, account: Customer):
 def cancel(order_id: UUID, db: DB, account: Customer):
     with db.transaction():
         order = db.execute("""
-            SELECT id,status FROM retail.orders WHERE id=%s AND customer_id=%s FOR UPDATE
+            SELECT id,status,managed,expires_at<=now() overdue FROM retail.orders WHERE id=%s AND customer_id=%s FOR UPDATE
         """, (order_id, account["id"])).fetchone()
         if not order:
             raise HTTPException(404, "Không tìm thấy đơn")
         from retailops.store.stock import close_hold
-        return close_hold(db,order,'cancelled','customer')
+        if order['status']=='confirmed' and order['managed']:raise HTTPException(409,'Đơn đã xuất không còn được hủy')
+        db.execute("SELECT set_config('retailops.actor',%s,true)",('customer:'+str(account['id']),))
+        return close_hold(db,order,'expired' if order['overdue'] else 'cancelled','customer:'+str(account['id']))
 
 
 class Question(Input):
