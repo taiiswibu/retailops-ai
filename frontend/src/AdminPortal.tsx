@@ -111,7 +111,7 @@ const groups = [
     icon: Activity,
     items: [
       ["system", "System Monitoring"],
-      ["sources", "Nguồn dữ liệu"],
+      ["sources", "Thu thập dữ liệu"],
       ["quality", "Chất lượng dữ liệu"],
       ["reference-prices", "Giá tham chiếu"],
       ["audit", "Audit Logs"],
@@ -120,7 +120,7 @@ const groups = [
     ],
   },
 ];
-const primaryPages = new Set(["dashboard", "catalog", "orders", "customers", "inventory", "agents", "approvals", "workflows", "system", "staff-users"]);
+const primaryPages = new Set(["dashboard", "catalog", "orders", "customers", "inventory", "agents", "approvals", "workflows", "system", "staff-users", "sources"]);
 const all = groups.flatMap((g) => g.items);
 function currentPage() {
   const path = location.hash.split("?")[0].split("/").slice(2).join("/");
@@ -782,7 +782,7 @@ function Workflows({
               </button>
               <button
                 className="button secondary"
-                onClick={() => action("staff/catalog/runs", { method: "POST" })}
+                onClick={() => action("staff/collection/runs", json({source:"prices"}))}
               >
                 Xếp job catalog
               </button>
