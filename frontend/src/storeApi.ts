@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react"
 
 export type Product = {
+  name_vi_origin?: "source" | "editorial_translation" | null;
+  quality_warnings?: string[] | null;
   expiry_required: boolean; expiry_policy_confirmed: boolean; stock_unit: string; minimum_stock: number
   id: string; sku: string; barcode: string | null; version: number; current_version: number; published_version: number | null
   name: string; name_vi: string | null; brand: string | null; category: string | null; brand_id: string | null

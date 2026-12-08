@@ -1,5 +1,7 @@
 # Catalog vận hành và chuyển đổi dữ liệu
 
+Cập nhật 07/12/2026: [kiểm tra toàn bộ 118 SKU, nguồn khảo sát, số đo trước/sau và giới hạn](CATALOG_QUALITY.md). Các số pilot bên dưới giữ làm bằng chứng lịch sử.
+
 ## Quyết định
 
 Người mua cần phân biệt thông tin tham chiếu với giá có thể đặt. Quản lý cần giữ bằng chứng cho nguồn, giá bán và chứng từ nhập. Baseline dùng PostgreSQL, xét duyệt có phiên bản và tìm kiếm toàn văn. Tiêu chí là cửa hàng chỉ đọc schema vận hành, giá tham chiếu không tự chuyển thành giá bán và hai người tranh phần tồn cuối chỉ một người giữ được hàng. Đây là kiểm chứng kỹ thuật, chưa phải số đo ở cửa hàng thật.

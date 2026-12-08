@@ -1,5 +1,7 @@
 # RetailOps AI — AI-Powered Retail Management & E-commerce Automation Platform
 
+[Catalog Quality: kiểm tra 118 SKU, tên Việt/ảnh và nguồn dữ liệu thực tế](docs/CATALOG_QUALITY.md).
+
 Đăng nhập nhân viên bằng tài khoản và mật khẩu; tạo Admin đầu tiên với `docker exec -it retailops_ai-automation-api-1 python -m retailops.staff admin`. [Hướng dẫn tài khoản, quyền và chạy local trên nhánh Staff](docs/STAFF_AUTHENTICATION.md). Token Admin/Manager cũ không còn đăng nhập được.
 
 

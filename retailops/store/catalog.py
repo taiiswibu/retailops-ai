@@ -1,7 +1,7 @@
 import os
 import re
 from datetime import date, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -56,6 +56,7 @@ class Source(Input):
 class Revision(Input):
     name: Text
     name_vi: Text | None = None
+    name_vi_origin: Literal['source','editorial_translation'] | None = None
     brand_id: UUID | None = None
     category_id: UUID | None = None
     package: Small | None = None
@@ -134,7 +135,9 @@ class Feed(Input):
 
 _COLUMNS = """
   p.id, p.sku, p.barcode, p.current_version, p.published_version, p.active,
-  r.version, r.name, r.name_vi, r.package, r.description, r.image_url, r.image_checked_at,
+  r.version, r.name, r.name_vi, r.name_vi_origin, r.package, r.description, r.image_url, r.image_checked_at,
+  r.image_sha256, r.image_width, r.image_height,
+  r.quality_evidence->'warnings' AS quality_warnings,
   r.source_id, r.source_item_url, r.observed_at, r.price_observed_on, r.reference_vnd, r.reference_url,
   r.brand_id, r.category_id, b.name AS brand, c.name AS category,
   s.name AS source, s.url AS source_url, s.license,
@@ -203,13 +206,18 @@ def locked_product(db, product_id):
 def save_revision(db, product_id, version, body, actor):
     if (body.reference_vnd is None) != (body.price_observed_on is None):
         raise HTTPException(422, "Giá tham chiếu cần kèm ngày quan sát")
+    origin = body.name_vi_origin
+    if body.name_vi and origin is None:
+        prior = db.execute('SELECT name_vi,name_vi_origin FROM retail.revisions WHERE product_id=%s AND version=%s',
+                           (product_id,version-1)).fetchone()
+        origin = prior['name_vi_origin'] if prior and prior['name_vi']==body.name_vi else 'editorial_translation'
     db.execute("""
-        INSERT INTO retail.revisions(product_id,version,name,name_vi,brand_id,category_id,package,description,
+        INSERT INTO retail.revisions(product_id,version,name,name_vi,name_vi_origin,brand_id,category_id,package,description,
           image_url,source_id,source_item_url,observed_at,reference_vnd,price_observed_on,reference_url,actor)
-        VALUES (%(id)s,%(version)s,%(name)s,%(name_vi)s,%(brand_id)s,%(category_id)s,%(package)s,%(description)s,
+        VALUES (%(id)s,%(version)s,%(name)s,%(name_vi)s,%(name_vi_origin)s,%(brand_id)s,%(category_id)s,%(package)s,%(description)s,
           %(image_url)s,%(source_id)s,%(source_item_url)s,coalesce(%(observed_at)s,now()),%(reference_vnd)s,
           %(price_observed_on)s,%(reference_url)s,%(actor)s)
-    """, body.model_dump() | {"id": product_id, "version": version, "actor": actor})
+    """, body.model_dump() | {"id": product_id, "version": version, "actor": actor, 'name_vi_origin':origin})
     record_audit(db, actor, "revision", product_id, version)
 
 
@@ -483,7 +491,7 @@ def stage_items(db, actor, source, items):
                     for name in item.category:
                         category_id = catalog_term(db, "categories", name, category_id)
                     data = CreateProduct(**item.model_dump(exclude={"brand", "category"}), source_id=source_id,
-                                         brand_id=brand_id, category_id=category_id)
+                                         brand_id=brand_id, category_id=category_id, name_vi_origin='source' if item.name_vi else None)
                     create_product(db, data, actor)
                     imported += 1
             except UniqueViolation:
@@ -543,22 +551,24 @@ def verify_image(product_id: UUID, body: Review, db: DB, role: Staff):
     row = db.execute("SELECT image_url FROM retail.revisions WHERE product_id=%s AND version=%s",
                      (product_id, body.version)).fetchone()
     url = row["image_url"] if row else None
-    host = urlsplit(url).hostname if url else None
-    allowed = {"images.openfoodfacts.org", *os.getenv("RETAILOPS_IMAGE_HOSTS", "").split()}
-    if not url or host not in allowed:
-        raise HTTPException(422, "Ảnh chưa có hoặc máy chủ ảnh chưa được duyệt")
+    from retailops.store.images import check_image, ImageCheckError
+    if not url:
+        raise HTTPException(422, "Chưa có ảnh")
     try:
-        with httpx.Client(timeout=5, follow_redirects=False, trust_env=False) as client:
-            response = client.head(url)
-        if response.status_code != 200 or not response.headers.get("content-type", "").startswith("image/"):
-            raise HTTPException(422, "Nguồn ảnh chưa trả nội dung ảnh hợp lệ")
-    except httpx.TransportError:
-        raise HTTPException(503, "Không kết nối được nguồn ảnh") from None
+        proof = check_image(url)
+    except (ImageCheckError, httpx.TransportError) as error:
+        with db.transaction():
+            db.execute("""UPDATE retail.revisions SET image_checked_at=NULL,image_sha256=NULL,
+                image_width=NULL,image_height=NULL WHERE product_id=%s AND version=%s""", (product_id,body.version))
+        if isinstance(error, httpx.TransportError):
+            raise HTTPException(503, "Không kết nối được nguồn ảnh") from None
+        raise HTTPException(422, str(error)) from None
     with db.transaction():
-        db.execute("UPDATE retail.revisions SET image_checked_at=now() WHERE product_id=%s AND version=%s",
-                   (product_id, body.version))
+        db.execute("""UPDATE retail.revisions SET image_checked_at=now(),image_sha256=%s,
+            image_width=%s,image_height=%s WHERE product_id=%s AND version=%s AND image_url=%s""",
+            (proof['sha256'],proof['width'],proof['height'],product_id,body.version,url))
         record_audit(db, role, "image_verified", product_id, body.version, url)
-    return {"verified": True}
+    return {"verified": True, **proof}
 
 
 @router.get("/staff/quality")
@@ -566,7 +576,7 @@ def quality(db: DB, role: Staff):
     return db.execute("""
        SELECT count(*) AS total, count(*) FILTER (WHERE p.active AND p.published_version IS NOT NULL) AS published,
           count(r.name_vi) AS names_vi, count(r.image_url) AS image_urls,
-          count(r.image_checked_at) AS verified_images, count(r.reference_vnd) AS reference_prices,
+          count(*) FILTER (WHERE r.image_checked_at IS NOT NULL AND r.image_sha256 IS NOT NULL) AS verified_images, count(r.reference_vnd) AS reference_prices,
           count(r.brand_id) AS brands, count(r.category_id) AS categories, count(r.package) AS packages,
           count(*) FILTER (WHERE p.active AND p.published_version IS NOT NULL
             AND EXISTS (SELECT 1 FROM retail.sale_prices a WHERE a.product_id=p.id AND a.version=p.published_version)

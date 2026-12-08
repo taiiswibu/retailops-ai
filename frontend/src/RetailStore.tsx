@@ -27,6 +27,7 @@ export function Terms({ items = [], tree = false }: { items?: Term[]; tree?: boo
 
 function Photo({ item }: { item: Product }) {
   const [failed, fail] = useState(false)
+  useEffect(() => fail(false), [item.image_url])
   const allowed = item.image_url?.startsWith("https://images.openfoodfacts.org/") || item.image_checked_at
   return <div className="retail-photo">{item.image_url && allowed && !failed ?
     <img src={item.image_url} alt={label(item)} loading="lazy" referrerPolicy="no-referrer" onError={() => fail(true)} />
@@ -81,9 +82,16 @@ function Detail({ id, add }: { id: string; add: (product: Product) => void }) {
   return <Load result={useStore<Product>(`products/${encodeURIComponent(id)}`)}>{item => <section className="retail-detail">
     <Photo key={item.id} item={item} /><div><a href="#/store">← Danh mục</a><h1>{label(item)}</h1>
       <p>{[item.brand, item.category, item.package].filter(Boolean).join(" · ")}</p>
-      <Price item={item} /><p>{item.description}</p>
+      <Price item={item} />
+      {item.name_vi && <p>Tên gốc: {item.name} · {item.name_vi_origin === "editorial_translation" ? "Tên Việt được biên tập/dịch từ dữ liệu nguồn; chưa được hãng xác nhận." : "Tên Việt do nguồn cung cấp."}</p>}
+      {!!item.quality_warnings?.length && <p>{item.quality_warnings.join(" ")}</p>}
+      <p>{item.description}</p>
       <p>SKU {item.sku}{item.barcode && ` · Barcode ${item.barcode}`}</p>
       <p>Nguồn <a href={item.source_item_url || item.source_url} rel="noreferrer" target="_blank">{item.source}</a> · {item.license}</p>
+      {item.image_url?.startsWith("https://images.openfoodfacts.org/") && <p>
+        Ảnh từ cộng đồng Open Food Facts · <a href="https://creativecommons.org/licenses/by-sa/3.0/" rel="noreferrer" target="_blank">CC BY-SA 3.0</a>
+        {" · "}<a href={item.image_url} rel="noreferrer" target="_blank">Ảnh nguồn, giữ nguyên nội dung</a>
+      </p>}
       <p>Thu thập ngày {item.observed_at.slice(0, 10)}</p>
       {item.reference_url && <p><a href={item.reference_url} rel="noreferrer" target="_blank">Quan sát giá tham chiếu</a></p>}
       {item.can_order ? <button className="button primary" onClick={() => add(item)}>Thêm vào giỏ</button> :
