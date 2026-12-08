@@ -131,6 +131,7 @@ function display(value: unknown): string {
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 const labels: Record<string, string> = {
+  title: "Báo cáo",
   id: "Mã",
   sku: "SKU",
   name: "Tên",
@@ -554,9 +555,9 @@ function Approval({
         <Load result={reports}>
           {(items) => (
             <Table
-              rows={items}
+              rows={items.map(r => ({...r, title:r.content.split('\n')[0]}))}
               columns={[
-                "id",
+                "title",
                 "state",
                 "version",
                 "created_at",
@@ -597,7 +598,7 @@ function Approval({
                       name="content"
                       defaultValue={r.content}
                       minLength={10}
-                      maxLength={3000}
+                      maxLength={12000}
                     />
                   </label>
                   <button className="button secondary">
@@ -665,11 +666,14 @@ function Approval({
                     Phiên bản {v.version} · {v.actor}
                   </summary>
                   <pre className="admin-report">{v.content}</pre>
-                  <pre>{JSON.stringify(v.evidence, null, 2)}</pre>
+                  <p>Nguồn: {Array.isArray(v.evidence.sources) ? v.evidence.sources.join(" · ") : "Bằng chứng của báo cáo phiên bản này"}</p>
+                  {Array.isArray(v.evidence.limitations) && <ul>{v.evidence.limitations.map((text,i) => <li key={i}>{String(text)}</li>)}</ul>}
+                  <p>Số liệu gốc được giữ cùng phiên bản. Nội dung do quản lý chỉnh sửa cần được kiểm tra trước khi duyệt.</p>
                 </details>
               ))}
               <h3>Lịch sử duyệt</h3>
               <Table rows={r.audit} />
+              {r.state === "approved" && <p>Đã duyệt phiên bản {r.version}, sẵn sàng chuẩn bị gửi. Milestone này chưa bật lịch hoặc gửi Telegram thật.</p>}
             </Panel>
           )}
         </Load>
@@ -687,8 +691,18 @@ function Agents({
   revision: number;
   action: Action;
 }) {
+  const [start,setStart] = useState("");
+  const [end,setEnd] = useState("");
   return (
     <>
+      <Panel title="Kỳ báo cáo">
+        <div className="admin-search">
+          <label>Từ ngày<input aria-label="Báo cáo từ ngày" type="date" value={start} onChange={e=>setStart(e.target.value)} /></label>
+          <label>Đến ngày<input aria-label="Báo cáo đến ngày" type="date" value={end} onChange={e=>setEnd(e.target.value)} /></label>
+        </div>
+        <p>Để trống: 30 ngày gần nhất, giờ Việt Nam. Sales và AI Ops theo kỳ; tồn kho, hạn dùng, catalog của Admin là hiện trạng. Ba Agent tạo nháp để quản lý xem, sửa và duyệt.</p>
+        <a href="#/admin/approvals">Mở Approval Center</a>
+      </Panel>
       <Load result={useStore<Agent[]>("staff/agents", token, revision)}>
         {(agents) => (
           <div className="admin-agent-grid">
@@ -705,7 +719,7 @@ function Agents({
                     {display(a.latest.duration_ms)} ms
                   </p>
                 )}
-                {a.id === "support" && a.latest && <p>
+                {a.latest && <p>
                   {String(a.latest.provider || "Local fallback")} · {String(a.latest.model || "Quy tắc + SQL")}
                   {" · "}Token: {display(a.latest.tokens)} · Dự phòng: {display(a.latest.fallback)}
                   {" · "}Lỗi: {display(a.latest.error)}
@@ -716,7 +730,7 @@ function Agents({
                     onClick={() =>
                       action(
                         `staff/agents/${a.id}/run`,
-                        json({ key: crypto.randomUUID() }),
+                        json({ key: crypto.randomUUID(), ...(a.id!=="inventory" ? {start:start||null,end:end||null}: {}) }),
                       )
                     }
                   >
@@ -725,6 +739,7 @@ function Agents({
                 ) : (
                   <p>Thực thi theo câu hỏi ở Storefront.</p>
                 )}
+                {typeof a.latest?.report_id === "string" && <p><a href="#/admin/approvals">Xem báo cáo nháp trong Approval Center</a></p>}
               </Panel>
             ))}
           </div>

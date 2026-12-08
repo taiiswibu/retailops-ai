@@ -19,7 +19,9 @@ def test_demo_master_is_manual_and_uses_only_demo_credential():
         if node['type']=='n8n-nodes-base.scheduleTrigger':
             assert node['disabled']
         if node.get('credentials'):
-            assert node['name'] in ('Queue catalog collection manually','Enqueue catalog job and return ID')
+            assert node['credentials']=={'httpHeaderAuth':{'id':'RetailOpsHeader01','name':'RetailOps service'}}
+        if node['type'].startswith('@n8n/n8n-nodes-langchain.'):
+            assert node['disabled']
     target=next(n for n in workflow['nodes'] if n['name']=='Enqueue catalog job and return ID')
     assert target['parameters']['url']=='http://host.docker.internal:8016/api/v1/store/service/collection/runs'
 
