@@ -35,6 +35,7 @@ from retailops.store.inventory import service_router as inventory_service_router
 from retailops.store.stock import expiration_worker
 from retailops.store.stocktaking import router as stocktaking_router
 from retailops.store.inventory_analysis import router as inventory_analysis_router
+from retailops.store.reporting import router as reporting_router
 from retailops.forecast_contract import ForecastEvaluation, ForecastResult, read_artifact
 
 @asynccontextmanager
@@ -66,6 +67,7 @@ app.include_router(inventory_router)
 app.include_router(inventory_service_router)
 app.include_router(stocktaking_router)
 app.include_router(inventory_analysis_router)
+app.include_router(reporting_router)
 api = APIRouter(prefix="/api/v1")
 DB = Annotated[psycopg.Connection, Depends(database)]
 logger = logging.getLogger(__name__)
