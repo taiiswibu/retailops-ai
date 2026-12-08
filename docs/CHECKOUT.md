@@ -1,5 +1,7 @@
 # Checkout và xử lý đơn · 07/12/2026
 
+Cập nhật Payment: [COD và VNPAY Sandbox](PAYMENT.md). Các đoạn “chưa COD/provider” bên dưới mô tả mốc Checkout trước Payment; trạng thái mới theo PAYMENT.md.
+
 ## Quyết định và phạm vi
 Khách xác nhận giỏ, người nhận và cách nhận; nhân viên xác nhận, chuẩn bị và bàn giao đơn có audit. Pain point: giỏ mất sau tải lại, thiếu snapshot địa chỉ và chưa tách tiến độ xử lý khỏi stock/payment. Baseline là SQL/state machine, không LLM hoặc dịch vụ mới. Owner: khách chịu trách nhiệm thông tin nhận/chấp nhận phí; nhân viên chịu trách nhiệm chứng từ xử lý; Admin quản lý expiration policy. Persona vẫn là giả thuyết, chưa customer validation/ROI.
 

@@ -50,6 +50,8 @@ def detail(db, order_id, customer_id=None):
     row=db.execute('SELECT * FROM retail.orders WHERE id=%s AND (%s::uuid IS NULL OR customer_id=%s)',(order_id,customer_id,customer_id)).fetchone()
     if not row: raise HTTPException(404,'Không tìm thấy đơn')
     return {**row,'items':db.execute('SELECT sku,name,price_vnd,quantity FROM retail.order_items WHERE order_id=%s',(order_id,)).fetchall(),
+            'payments':db.execute('SELECT method,amount_vnd,reference,actor,evidence,review_required,created_at FROM retail.payment_receipts WHERE order_id=%s ORDER BY created_at',(order_id,)).fetchall(),
+            'payment_checks':db.execute('SELECT source,result,actor,created_at FROM retail.payment_checks WHERE order_id=%s ORDER BY id',(order_id,)).fetchall(),
             'events':db.execute('SELECT state,actor,evidence,created_at FROM retail.order_events WHERE order_id=%s ORDER BY id',(order_id,)).fetchall()}
 
 
@@ -105,6 +107,8 @@ def transition(order_id: UUID,action: Literal['quote','pending_payment','confirm
             close_hold(db,row,'expired',role)
             return detail(db,order_id)
         if action=='quote':
+            if db.execute('SELECT 1 FROM retail.payment_attempts WHERE order_id=%s',(order_id,)).fetchone():
+                raise HTTPException(409,'Đã tạo giao dịch; không thay đổi tổng tiền')
             if row['order_state'] not in ('held','pending_payment') or row['status']!='reserved' or row['fulfillment']!='delivery' or body.shipping_fee_vnd is None:
                 raise HTTPException(409,'Không thể báo phí')
             db.execute('UPDATE retail.orders SET shipping_fee_vnd=%s,fee_accepted=false,version=version+1 WHERE id=%s',(body.shipping_fee_vnd,order_id))
@@ -123,10 +127,3 @@ def transition(order_id: UUID,action: Literal['quote','pending_payment','confirm
             db.execute('UPDATE retail.orders SET order_state=%s,shipping_state=%s,version=version+1 WHERE id=%s',(action,shipping,order_id))
         event(db,order_id,action,role,body.evidence)
     return detail(db,order_id)
-
-
-@router.post('/orders/{order_id}/payment',dependencies=WRITE)
-def payment(order_id: UUID,db: DB,account: Customer):
-    from retailops.store.payment import UnavailableProvider
-    row=detail(db,order_id,account['id'])
-    return UnavailableProvider().create_payment(order_id,row['total_vnd'],'')

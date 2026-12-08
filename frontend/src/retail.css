@@ -63,3 +63,7 @@
 
 .retail-table-hint { display:none; }
 @media(max-width:650px) { .retail-table-hint { display:block; font-size:.85rem; } }
+
+.retail-checkout,.retail-payment-form { grid-template-columns:repeat(2,minmax(0,1fr)); max-width:880px; }
+.retail-payment-form h3,.retail-payment-form p { grid-column:1/-1; }
+@media(max-width:650px) { .retail-checkout,.retail-payment-form { grid-template-columns:1fr; } }
