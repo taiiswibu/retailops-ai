@@ -49,4 +49,12 @@ Chuẩn bị bản DEMO bằng `python -m retailops.catalog.demo_workflow --outp
 
 Artifacts nằm trong `output/playwright/reporting-agents/`, bị Git ignore: browser-results, ảnh, sql-reconciliation, provider-fallback-real, n8n-webhook và workflow export. Không chứa mật khẩu/session/browser trace.
 
+## Bàn giao cuối
+
+- Đã push ba commit tính năng `5f43c2b`, `f11f66e`, `52627e3`. [PR #18](https://github.com/taiiswibu/retailops-ai/pull/18) base feature/shopping-assistant, phụ thuộc #17; GitHub xác minh OPEN/MERGEABLE/CLEAN, chưa merge.
+- Sau restart đúng `52627e3`, n8n chạy thêm execution **3**, webhook **success /741ms**, lưu đủ ba nháp. SQL reconciliation cuối giữ nguyên Sales/Admin; AI Ops snapshot mới **29 runs/19 chatbot/13 fallback gồm policy-local/8 lỗi/9.603 token**. Các con số cũ ở phần trên là snapshot execution2, không cộng hai snapshot.
+- `node output/playwright/reporting-agents/smoke.cjs` đọc ba nháp mới trên Browser: có nguồn/giới hạn, nội dung không UUID, monitoring trả tóm tắt; 1440/390px,0pageerror/không tràn. Lượt smoke không tạo đơn hoặc gọi provider. Font báo cáo được đổi về font giao diện và có wrap.
+- Đối soát chỉ đọc cuối: DEMO **118 SKU/237 revision/10 đơn/48 movement/24 giá bán/2 receipts/30.000 VND mô phỏng**, tồn **711 gói/hộp DEMO, reserved0**, pack0; các chỉ số đã đo đầu phiên 118SKU/10đơn/48movement/2receipt/30000VND giữ nguyên. LIVE **118 SKU/237 revision/0 đơn/0 movement/0 giá bán**, chưa payment schema. Không migration/business write LIVE. Snapshot local `database-final.json` được ghi; lệnh print đầu gặp lỗi codepage Windows, đã đọc lại file UTF-8 để xác minh, không suy ra truy vấn thất bại.
+- Main giữ đúng ba mục untracked ban đầu. Ba script cá nhân, LIVE selector, remote và credentials không đổi; Git selector DEMO local trỏ feature/reporting-agents. DEMO 4180/API8016 và n8n5683 tiếp tục chạy. Owner đã được mời đăng nhập n8n DEMO; browser còn ở signin, không reset account/credential.
+
 Milestone sau: nghiệm thu owner n8n/model credentials riêng, delivery/version-bound outbox, lịch có phê duyệt và toàn bộ Master. Không mở ERP/OpenClaw, không tự bật lịch, gửi thật hoặc merge main.
