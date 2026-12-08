@@ -136,6 +136,11 @@ def collect(db, agent, start=None, end=None):
         m['verified_reporting_executions'] = db.execute(f"""SELECT count(DISTINCT result->>'execution_id') n
             FROM retail.agent_runs WHERE result->>'orchestrator'='n8n' AND state='succeeded' AND {window('started_at')}""",p).fetchone()['n']
         m['n8n_total_executions'] = None
+        m['native_gateway'] = db.execute(f"""SELECT count(*) calls,
+            sum(input_tokens)::bigint input_tokens,sum(output_tokens)::bigint output_tokens,
+            count(*) FILTER(WHERE outcome<>'ok') errors FROM retail.native_attempts
+            WHERE {window('started_at')}""",p).fetchone()
+        sources.append('retail.native_attempts · gateway request accounting (includes interrupted runs)')
         gaps = ['Không mirror toàn bộ n8n executions. Chỉ đếm ID reporting đã lưu nháp qua service; workflow_events là log backend, không phải số execution n8n.',
                 'Token/latency chỉ ghi khi đo được; usage thiếu giữ null, không suy ra chi phí hoặc quota còn lại. Evaluation ngoài HTTP không nằm trong lượt chatbot.',
                 'Fallback gồm local theo policy/guardrail; không đồng nghĩa provider lỗi. Lỗi được đếm riêng từ từng attempt.',
@@ -238,6 +243,9 @@ def render(e, selected):
             lines.append(f"• {r['provider']}/{r['model']}: {r['calls']} request · {r['errors']} lỗi · {r['latency_ms']} ms · token vào/ra {r['input_tokens']}/{r['output_tokens']} · thiếu usage {r['missing_usage']}")
         lines += [f"Crawler: {m['crawler']['runs']} job / {m['crawler']['failed']} lỗi / {m['crawler']['requests']} request",
             f"Reporting n8n đã lưu: {m['verified_reporting_executions']} execution ID · Log workflow backend: {m['workflow_events']}"]
+        if m.get('native_gateway'):
+            n=m['native_gateway']
+            lines += [f"Native n8n gateway: {n['calls']} HTTP request · token vào/ra {n['input_tokens']}/{n['output_tokens']} · {n['errors']} lỗi. Bao gồm lượt bị gián đoạn; không cộng lặp với provider attempts phía trên."]
     lines += ['Ưu tiên xử lý (LLM chọn thứ tự khi có provider; số liệu và lời giải thích từ evidence):']
     for f in selected:
         lines += [f"• {f['title']}: {f['count']}. {f['explanation']} {f['owner']}: {f['action']}"]
@@ -251,7 +259,12 @@ def persist(db, run_id, actor, evidence, selected, attempts, *, execution_id=Non
     report=db.execute('INSERT INTO retail.reports(content,generated_by) VALUES (%s,%s) RETURNING id',(content,actor)).fetchone()
     db.execute('INSERT INTO retail.report_versions(report_id,version,content,evidence,actor) VALUES (%s,1,%s,%s,%s)',(report['id'],content,Jsonb(evidence),actor))
     record_audit(db,actor,'report_draft',detail=f"{report['id']};v1;{evidence['agent']}")
-    good=next((a for a in attempts if a['outcome']=='ok'),{})
+    good=next((a for a in attempts if a['outcome']=='ok' and a.get('selected',True)),{})
+    fallback=','.join(a['outcome'] for a in attempts if a['outcome']!='ok') or None
+    if any(a.get('selected') is False and a['outcome']=='ok' for a in attempts):
+        fallback=(fallback+',' if fallback else '')+'native_selection_rejected'
+    if execution_id and not good and not fallback:
+        fallback='native_local_selection_or_gate'
     tokens=[a[k] for a in attempts for k in ('input_tokens','output_tokens') if a[k] is not None]
     result=dict(report_id=str(report['id']),evidence=evidence,attempts=attempts,tools=['read_report_findings'])
     if execution_id: result.update(orchestrator='n8n',execution_id=execution_id)
@@ -259,7 +272,7 @@ def persist(db, run_id, actor, evidence, selected, attempts, *, execution_id=Non
         duration_ms=greatest(0,round(extract(epoch FROM clock_timestamp()-started_at)*1000)::integer),
         result=%s,mode=%s,provider=%s,model=%s,tokens=%s,fallback=%s,error=%s WHERE id=%s""",
         (Jsonb(result),'llm_tools' if good else 'local',good.get('provider'),good.get('model'),sum(tokens) if tokens else None,
-         ','.join(a['outcome'] for a in attempts if a['outcome']!='ok') or None,
+         fallback,
          ','.join(a['outcome'] for a in attempts if a['outcome']!='ok') or None,run_id))
     return result
 
@@ -284,7 +297,9 @@ def prepare(agent: Agent, body: WorkflowPeriod, db: DB, role: Service):
             run_id=db.execute("INSERT INTO retail.agent_runs(agent,state,request_key) VALUES (%s,'running',%s) RETURNING id",(agent,key)).fetchone()['id']
             e=collect(db,agent,body.start,body.end)
             db.execute('UPDATE retail.agent_runs SET result=%s WHERE id=%s',(Jsonb(dict(evidence=e,execution_id=body.execution_id,orchestrator='n8n')),run_id))
-    return dict(run_id=run_id,agent=agent,evidence=e,fingerprint=delivery.digest(e),models={})
+    from retailops.store.native_reporting import models
+    prepared={k:v for k,v in e.items() if k!='selected_ids'}
+    return dict(run_id=run_id,agent=agent,evidence=prepared,fingerprint=delivery.digest(prepared),models=models(db,run_id))
 
 
 @router.get('/evidence/{run_id}')
@@ -298,6 +313,7 @@ class Draft(Input):
     run_id: UUID
     fingerprint: str = Field(min_length=64,max_length=64)
     ids: list[str] = Field(default_factory=list,max_length=3)
+    provider: Literal['gemini','groq'] | None = None
 
 
 @router.post('/draft')
@@ -310,6 +326,11 @@ def save_draft(body: Draft, db: DB, role: Service):
         prepared={k:v for k,v in e.items() if k!='selected_ids'}
         if delivery.digest(prepared)!=body.fingerprint: raise HTTPException(409,'Evidence đã thay đổi')
         if row['state']=='succeeded': return row['result']
+        if row['state']!='running': raise HTTPException(409,'Execution đã thất bại; cần lượt chạy mới')
         try: selected=read_report_findings(e,{'ids':body.ids}) if body.ids else e['findings'][:3]
         except (ValueError,ValidationError): raise HTTPException(422,'Lựa chọn ngoài evidence') from None
-        return persist(db,body.run_id,'n8n-demo' if os.getenv('RETAILOPS_DEMO')=='1' else 'n8n',e,selected,[],execution_id=row['result']['execution_id'])
+        from retailops.store.native_reporting import attempts
+        telemetry=attempts(db,body.run_id,body.provider)
+        if body.provider and not any(a['selected'] for a in telemetry):
+            raise HTTPException(409,'Không có provider execution thực tương ứng')
+        return persist(db,body.run_id,'n8n-demo' if os.getenv('RETAILOPS_DEMO')=='1' else 'n8n',e,selected,telemetry,execution_id=row['result']['execution_id'])

@@ -220,6 +220,21 @@ def shopping_metrics(db: DB, role: Staff):
     return {'summary':summary,'attempts':attempts}
 
 
+@router.get('/staff/native-reporting')
+def native_reporting_metrics(db: DB, role: Staff):
+    from retailops.store.report_delivery import recover
+    recover(db)
+    return {'source':'Native n8n model gateway HTTP requests; reporting executions only, not all n8n executions',
+        'attempts':db.execute('''SELECT a.provider,a.model,a.outcome,a.latency_ms,a.input_tokens,a.output_tokens,
+            r.result->>'execution_id' execution_id,a.started_at FROM retail.native_attempts a
+            JOIN retail.agent_runs r ON r.id=a.run_id ORDER BY a.started_at DESC LIMIT 50''').fetchall(),
+        'executions':db.execute('''SELECT result->>'execution_id' execution_id,count(*) drafts,
+            min(started_at) started_at FROM retail.agent_runs WHERE result->>'orchestrator'='n8n'
+            AND state='succeeded' GROUP BY result->>'execution_id' ORDER BY min(started_at) DESC LIMIT 20''').fetchall(),
+        'outbox':db.execute('''SELECT report_id,version,state,execution_id,error FROM retail.delivery_outbox
+            ORDER BY queued_at DESC LIMIT 30''').fetchall()}
+
+
 @router.post("/staff/agents/{agent}/run")
 def run_agent(agent: Literal["sales","admin","ai-ops","inventory"], body: Run, db: DB, role: Staff):
     return execute(db,agent,role,body.key,body.start,body.end)
@@ -256,7 +271,9 @@ def report_detail(report_id: UUID, db: DB, role: Staff):
     row=db.execute("SELECT * FROM retail.reports WHERE id=%s",(report_id,)).fetchone()
     if not row:
         raise HTTPException(404,"Không tìm thấy báo cáo")
-    return {**row,"versions":db.execute("SELECT * FROM retail.report_versions WHERE report_id=%s ORDER BY version DESC",(report_id,)).fetchall(),
+    return {**row,"delivery":db.execute('SELECT version,state,execution_id,error FROM retail.delivery_outbox WHERE report_id=%s ORDER BY version',(report_id,)).fetchall(),
+      "parts":db.execute('SELECT version,part,state,message_id FROM retail.delivery_parts WHERE report_id=%s ORDER BY version,part',(report_id,)).fetchall(),
+      "versions":db.execute("SELECT * FROM retail.report_versions WHERE report_id=%s ORDER BY version DESC",(report_id,)).fetchall(),
       "audit":db.execute("SELECT action,actor,detail,created_at FROM retail.catalog_audit WHERE detail LIKE %s ORDER BY id",(str(report_id)+"%",)).fetchall()}
 
 
@@ -299,7 +316,7 @@ def review(report_id: UUID, action: Literal["submit","approve","reject","send"],
 
 @router.get("/staff/workflows")
 def workflows(db: DB, role: Staff):
-    return {"url":"http://127.0.0.1:5678/workflow/RetailOpsDay3Master",
+    return {"url":("http://127.0.0.1:5683" if os.getenv('RETAILOPS_DEMO')=='1' else 'http://127.0.0.1:5678')+"/workflow/RetailOpsDay3Master",
       "branches":[{"name":"Báo cáo retail","schedule":"Thủ công","trigger":"/staff/agents/sales/run"},
                   {"name":"Inventory Agent và báo cáo kho","schedule":"Lịch mới tắt; webhook thủ công","trigger":"/service/inventory/run"},
                   {"name":"Hết hạn giữ hàng","schedule":"Backend 30 giây có cờ bật; mặc định tắt; chạy tay an toàn","trigger":"/service/inventory/expire"},

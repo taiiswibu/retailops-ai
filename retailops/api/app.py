@@ -36,6 +36,8 @@ from retailops.store.stock import expiration_worker
 from retailops.store.stocktaking import router as stocktaking_router
 from retailops.store.inventory_analysis import router as inventory_analysis_router
 from retailops.store.reporting import router as reporting_router
+from retailops.store.native_reporting import router as native_reporting_router
+from retailops.store.report_delivery import router as report_delivery_router
 from retailops.forecast_contract import ForecastEvaluation, ForecastResult, read_artifact
 
 @asynccontextmanager
@@ -46,6 +48,15 @@ async def lifespan(_app):
                 any(os.getenv(key) for key in ("GEMINI_API_KEY", "GROQ_API_KEY", "TELEGRAM_BOT_TOKEN", "RETAILOPS_ORDER_WEBHOOK_URL"))):
             raise RuntimeError("Unsafe DEMO configuration: isolated database and mock-only delivery required")
     stop = asyncio.Event()
+    if os.getenv('RETAILOPS_DEMO')=='1':
+        from retailops.load import connect
+        from psycopg.rows import dict_row
+        from retailops.store.report_delivery import recover
+        with connect() as recovery_db:
+            recovery_db.autocommit=True
+            recovery_db.row_factory=dict_row
+            if recovery_db.execute("SELECT to_regclass('retail.delivery_outbox') name").fetchone()['name']:
+                recover(recovery_db)
     archive = not operating_store()
     worker = asyncio.create_task(run_worker(stop)) if archive and os.getenv("RETAILOPS_ORDER_WEBHOOK_URL") else None
     collector = asyncio.create_task(catalog_worker(stop)) if os.getenv("RETAILOPS_CATALOG_WORKER") == "1" else None
@@ -68,6 +79,8 @@ app.include_router(inventory_service_router)
 app.include_router(stocktaking_router)
 app.include_router(inventory_analysis_router)
 app.include_router(reporting_router)
+app.include_router(native_reporting_router)
+app.include_router(report_delivery_router)
 api = APIRouter(prefix="/api/v1")
 DB = Annotated[psycopg.Connection, Depends(database)]
 logger = logging.getLogger(__name__)

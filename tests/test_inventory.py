@@ -287,7 +287,9 @@ async def test_inventory_agent_evidence_approval_and_mock_delivery(operating):
         assert (await c.post(review+'submit',headers=ADMIN,json={'version':1})).status_code==200
         assert (await c.post(review+'approve',headers=ADMIN,json={'version':1})).status_code==200
         assert (await c.post(review+'send',headers=ADMIN,json={'version':2})).status_code==409
-        assert (await c.post(review+'send',headers=ADMIN,json={'version':1})).json()['state']=='sent'
+        queued=(await c.post(review+'send',headers=ADMIN,json={'version':1})).json()
+        assert queued['state']=='queued'
+        assert (await c.post('/api/v1/store/service/reporting/delivery',headers=SERVICE,json={k:v for k,v in {**queued,'execution_id':'456'}.items() if k!='state'})).json()['state']=='sent'
         assert (await c.post(review+'send',headers=ADMIN,json={'version':1})).status_code==409
         with operating() as db:
             assert db.execute('SELECT count(*) FROM retail.reports').fetchone()[0]==1

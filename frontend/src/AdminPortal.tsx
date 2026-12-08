@@ -53,6 +53,8 @@ type Report = {
   delivery_mode: string | null;
 };
 type ReportDetail = Report & {
+  delivery: Row[];
+  parts: Row[];
   versions: {
     version: number;
     content: string;
@@ -655,7 +657,7 @@ function Approval({
                         void review("send", r.version);
                     }}
                   >
-                    {mode.data?.demo ? "Gửi mô phỏng sau duyệt" : "Gửi Telegram sau duyệt"}
+                    {mode.data?.demo ? "Xếp hàng gửi mô phỏng qua n8n" : "Xếp hàng gửi Telegram qua n8n"}
                   </button>
                 )}
               </div>
@@ -673,7 +675,8 @@ function Approval({
               ))}
               <h3>Lịch sử duyệt</h3>
               <Table rows={r.audit} />
-              {r.state === "approved" && <p>Đã duyệt phiên bản {r.version}, sẵn sàng chuẩn bị gửi. Milestone này chưa bật lịch hoặc gửi Telegram thật.</p>}
+              {r.delivery.length > 0 && <><h3>Delivery checkpoint</h3><Table rows={r.delivery} /><Table rows={r.parts} /><p>unknown: cần quản lý đối soát Telegram; hệ thống không tự gửi lại.</p></>}
+              {r.state === "approved" && <p>Đã duyệt phiên bản {r.version}. Delivery qua n8n giữ đúng phiên bản và đích nhận; lượt chưa rõ kết quả cần đối soát.</p>}
             </Panel>
           )}
         </Load>
@@ -757,6 +760,13 @@ function Agents({
           <p>{String(m.summary.runs)} lượt hỏi · {String(m.summary.local_runs)} local · {String(m.summary.fallback_runs)} lượt dự phòng · Trung bình {display(m.summary.latency_ms)} ms</p>
           <Table rows={m.attempts} columns={["provider","model","calls","errors","latency_ms","input_tokens","output_tokens"]} />
           <p>Token chỉ có khi provider trả usage. Không suy ra chi phí; log không lưu nội dung chat hoặc đơn khách.</p>
+        </Panel>}</Load>
+      <Load result={useStore<{attempts:Row[];executions:Row[];outbox:Row[]}>("staff/native-reporting",token,revision)}>{m =>
+        <Panel title="n8n · reporting execution và provider HTTP">
+          <p>Chỉ các execution reporting đã lưu, không phải toàn bộ execution n8n. Mỗi dòng model là một request HTTP thật qua gateway, gồm retry và vòng lặp Agent. Token thiếu giữ trống.</p>
+          <Table rows={m.executions} columns={["execution_id","drafts","started_at"]} />
+          <Table rows={m.attempts} columns={["execution_id","provider","model","outcome","latency_ms","input_tokens","output_tokens"]} />
+          <h3>Hàng đợi gửi đã duyệt</h3><Table rows={m.outbox} />
         </Panel>}</Load>
       <Panel title="Backlog Agent">
         <p>QA Agent và OpenClaw chưa khả dụng.</p>

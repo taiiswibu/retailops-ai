@@ -135,6 +135,8 @@ async def test_operating_report_fences_telegram(operating, monkeypatch):
         assert (await browser.post(send, headers=MANAGER)).status_code == 409
         assert (await browser.post(root + f"staff/reports/{report['id']}/review/submit", headers=MANAGER, json={"version":1})).status_code == 200
         assert (await browser.post(root + f"staff/reports/{report['id']}/review/approve", headers=MANAGER, json={"version":1})).status_code == 200
-        assert (await browser.post(send, headers=MANAGER)).json()["state"] == "sent"
+        queued=(await browser.post(send,headers=MANAGER)).json()
+        assert queued['state']=='queued'
+        assert (await browser.post(root+'service/reporting/delivery',headers=SERVICE,json={k:v for k,v in {**queued,'execution_id':'789'}.items() if k!='state'})).json()['state']=='sent'
         assert (await browser.post(send, headers=MANAGER)).status_code == 409
-        assert len(sent) == 1 and "Doanh thu: chưa có dữ liệu" in sent[0] and "GBP" not in sent[0]
+        assert len(sent) == 1 and "Tiền đã thu trong kỳ: 0 VND" in sent[0] and "GBP" not in sent[0]

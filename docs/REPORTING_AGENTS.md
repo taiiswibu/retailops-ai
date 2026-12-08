@@ -1,5 +1,7 @@
 # AI Reporting Agents · nghiệm thu DEMO 08/12/2026
 
+**Cập nhật tiếp theo:** [Master và delivery retail](WORKFLOW_AUTOMATION.md) đã sửa model gate/credential DEMO, native usage, fingerprint replay và outbox. Phần dưới ghi bằng chứng của milestone reporting-agents trước khi triển khai workflow-automation; trạng thái native nodes tắt ở đó là lịch sử, không phải cấu hình DEMO hiện tại.
+
 ## Decision card và Definition of Done
 
 - **Người dùng (giả thuyết):** quản lý bán hàng chọn đơn/chứng từ cần đối soát; quản lý catalog/kho chọn việc cần xử lý; AI Engineer kiểm tra chất lượng phục vụ chatbot. Vấn đề là phải ghép nhiều màn hình và log, không phải thiếu một ERP mới.

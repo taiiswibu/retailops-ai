@@ -146,6 +146,10 @@ async def test_n8n_read_allowlist_digest_idempotency_and_no_delivery(operating):
         result=(await c.post(path,json=draft,headers=SERVICE)).json()
         assert result['execution_id']==body['execution_id']
         assert (await c.post(path,json=draft,headers=SERVICE)).json()==result
+        again=(await c.post(prepare,json=body,headers=SERVICE)).json()
+        assert again['fingerprint']==e['fingerprint'] and again['evidence']==e['evidence']
+        assert (await c.post(path,json={**draft,'fingerprint':again['fingerprint']},headers=SERVICE)).json()==result
+        assert (await c.post(prepare,json={**body,'end':'2000-01-03'},headers=SERVICE)).status_code==409
         report=(await c.get(ROOT+'staff/reports/'+result['report_id'],headers=MANAGER)).json()
         assert report['state']=='draft' and report['delivery_mode'] is None
         assert (await c.post(ROOT+'staff/agents/sales/run',json={'key':str(uuid4()),'start':'2026-12-03','end':'2026-12-02'},headers=ADMIN)).status_code==422
