@@ -2,6 +2,6 @@
   "name": "retailops-browser-qa",
   "private": true,
   "type": "module",
-  "scripts": {"check": "node --check runner.mjs && node --check review-drill.mjs"},
+  "scripts": {"check": "node --check runner.mjs && node --check review-drill.mjs && node --check release.mjs"},
   "dependencies": {"playwright": "1.66.0-alpha-2026-11-18"}
 }

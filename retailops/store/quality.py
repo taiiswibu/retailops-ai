@@ -238,7 +238,7 @@ def incident(body: IncidentRequest, db: DB, auth: Operations):
     return create_incident(db, body.run_id, 'service:operations')
 
 
-@router.get('/staff/quality')
+@router.get('/staff/quality/operations')
 def staff_quality(db: DB, role: Staff):
     return {'runs': results(db), 'n8n': n8n_status(), 'tools': TOOLS,
             'openclaw': probe('http://127.0.0.1:18789/readyz')}

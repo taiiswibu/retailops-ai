@@ -776,7 +776,7 @@ function Agents({
 type QACheck = {name:string;status:string;url:string;steps:string[];code?:string;screenshot?:string};
 type QualityRun = {id:string;agent:string;state:string;started_at:string;result:{status:string;environment?:string;simulated?:boolean;checks?:QACheck[];evidence?:QACheck[];logs?:Row[];report_id?:string;source_run_id?:string}};
 function Quality({token,revision,action}:{token:string;revision:number;action:Action}) {
-  return <Load result={useStore<{runs:QualityRun[];n8n:Row;openclaw:Row}>("staff/quality",token,revision)}>{data =>
+  return <Load result={useStore<{runs:QualityRun[];n8n:Row;openclaw:Row}>("staff/quality/operations",token,revision)}>{data =>
     <Panel title="Browser QA và Incident">
       <p>OpenClaw: {String(data.openclaw.status)} · n8n: {String(data.n8n.status)}. Master n8n điều phối kiểm thử; quyền công cụ giới hạn theo allowlist.</p>
       <p>Mặc định đọc nghiệp vụ. COD cần fixture TEST riêng; kết quả BLOCKED ghi rõ phần chưa kiểm. Incident là đề xuất cho quản lý duyệt, chưa cho phép sửa hoặc triển khai.</p>

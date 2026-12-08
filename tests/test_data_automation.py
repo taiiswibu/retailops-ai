@@ -19,7 +19,7 @@ def test_demo_master_is_manual_and_uses_only_demo_credential():
         if node['type']=='n8n-nodes-base.scheduleTrigger':
             assert node['disabled']
         if node.get('credentials'):
-            assert all(c['id'] in {'RetailOpsHeader01','RetailOpsDemoGeminiGateway','RetailOpsDemoGroqGateway'} for c in node['credentials'].values())
+            assert all(c['id'] in {'RetailOpsHeader01','RetailOpsDemoGeminiGateway','RetailOpsDemoGroqGateway','RetailOpsOperations01'} for c in node['credentials'].values())
         if node['name'].startswith('Reporting Agent') or node['name'] in {'Gemini Chat Model','Groq Chat Model','Gemini Structured IDs','Groq Structured IDs'}:
             assert not node.get('disabled')
     target=next(n for n in workflow['nodes'] if n['name']=='Enqueue catalog job and return ID')

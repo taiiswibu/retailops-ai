@@ -128,6 +128,11 @@ async def test_image_verification_endpoint_persists_and_revokes_proof(operating,
         response=await c.post(path,headers=ADMIN,json={'version':1,'evidence':'TEST decode'})
         assert response.status_code==200 and response.json()['width']==8
         assert (await c.get('/api/v1/store/staff/quality',headers=ADMIN)).json()['verified_images']==1
+        from retailops.store import quality as operations_quality
+        monkeypatch.setattr(operations_quality, 'probe', lambda url: {'status':'PASS','http_status':200})
+        operations=(await c.get('/api/v1/store/staff/quality/operations',headers=ADMIN)).json()
+        assert {'runs','n8n','openclaw'} <= operations.keys()
+        assert 'verified_images' not in operations
         def corrupt(url):raise ImageCheckError('TEST corrupt image')
         monkeypatch.setattr(images,'check_image',corrupt)
         assert (await c.post(path,headers=ADMIN,json={'version':1,'evidence':'TEST recheck'})).status_code==422

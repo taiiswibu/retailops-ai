@@ -43,6 +43,7 @@ async def test_operations_auth_is_separate_and_does_not_grant_staff(db,monkeypat
         headers={'X-RetailOps-Operations':'fixture-operations'}
         assert (await c.get(base+'service/operations/n8n',headers=headers)).status_code==200
         assert (await c.get(base+'staff/quality',headers=headers)).status_code==401
+        assert (await c.get(base+'staff/quality/operations',headers=headers)).status_code==401
         monkeypatch.setenv('RETAILOPS_DEMO','0')
         assert (await c.get(base+'service/operations/n8n',headers=headers)).status_code==403
 

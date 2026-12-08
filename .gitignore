@@ -22,6 +22,10 @@ data/processed/
 # Database
 *.db
 *.sqlite3
+*.sqlite
+*.dump
+*.backup
+*.credential.xml
 
 # Frontend
 node_modules/

@@ -37,7 +37,8 @@ def database():
                     connection.execute(migration.read_text(encoding="utf-8"))
             yield open_connection
         finally:
-            admin.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(name)))
+            if os.getenv("RETAILOPS_TEST_KEEP_DATABASES") != "1":
+                admin.execute(sql.SQL("DROP DATABASE {}").format(sql.Identifier(name)))
 
 
 def processed_workbook(tmp_path, name, price):
