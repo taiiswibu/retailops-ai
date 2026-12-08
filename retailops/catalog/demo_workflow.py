@@ -16,6 +16,8 @@ def prepare():
         'Validate Gemini selection', 'Validate Groq selection', 'Gemini evidence accepted', 'Groq evidence accepted',
         'Resume after manager queues','Read report ID and version','Deliver version via FastAPI',
         'Classify delivery outcome','Audit delivery','Master error monitor','Record retail execution failure','Groq prepared checkpoint'}
+    enabled.update({'Request Browser QA manually','Run fixed Browser QA','QA observed failure',
+                    'Propose incident for manager','QA evidence receipt'})
     enabled.update(n['name'] for n in workflow['nodes'] if n['name'].startswith('Inventory ') or n['name']=='Release expired holds')
     enabled.update(n['name'] for n in workflow['nodes'] if n['name'].startswith(('Reporting Agent', 'Decision_Center', 'KPI_'))
                    or n['name'] in ('Gemini Chat Model','Groq Chat Model','Gemini Structured IDs','Groq Structured IDs'))

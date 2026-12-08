@@ -21,8 +21,9 @@ router = APIRouter(prefix="/api/v1/store", tags=["retail operations"])
 @router.get("/status")
 def mode(db: DB):
     demo = os.getenv("RETAILOPS_DEMO") == "1"
-    return {"operating": operating_store(), "test_environment": db.info.dbname.startswith('retailops_test_'),
-            "demo": demo, "environment": "DEMO" if demo else "LIVE", "database": db.info.dbname if demo else None,
+    test = db.info.dbname.startswith('retailops_test_')
+    return {"operating": operating_store(), "test_environment": test,
+            "demo": demo, "environment": "TEST" if test else "DEMO" if demo else "LIVE", "database": db.info.dbname if demo or test else None,
             "revision": os.getenv("RETAILOPS_REVISION")}
 
 

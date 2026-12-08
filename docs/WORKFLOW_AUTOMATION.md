@@ -1,5 +1,7 @@
 # Master và delivery retail · 08/12/2026
 
+**Milestone tiếp theo:** [OpenClaw, Browser QA và Incident](OPENCLAW_OPERATIONS.md) thêm nhánh QA tay trong cùng Master (84 nodes), có native reporting execution46 và incident drill48→49. Phần dưới giữ bằng chứng lịch sử workflow-automation; owner login vẫn BLOCKED, mọi schedule tắt, Telegram thật chưa được phép.
+
 ## Decision card / Definition of Done
 
 Quản lý bán hàng, catalog/kho và IT Ops là persona giả định. Họ cần chọn việc từ số liệu có nguồn, sửa nháp, duyệt đúng phiên bản rồi gửi đúng nơi nhận. Baseline là SQL/Python và template; LLM chỉ chọn finding IDs. Dữ liệu là retail VND DEMO, không dùng UCI/GBP thay dữ liệu vận hành. Chưa có customer validation, ROI hay số liệu tiết kiệm.
