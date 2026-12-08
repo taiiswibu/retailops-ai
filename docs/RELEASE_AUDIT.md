@@ -109,6 +109,8 @@ Diff `origin/main...release/portfolio-v1` trước commit ảnh/tài liệu:209f
 
 **Đề xuất:** một Draft releasePR vào main để review snapshot tích hợp + CI, chưa merge. Chủ dự án chọn cách hợp nhất sau nghiệm thu:
 
+[Draft PR #21](https://github.com/taiiswibu/retailops-ai/pull/21) đã tạo, OPEN/base main/MERGEABLE được đọc lại trên `c2cee57`;223file,+22336/−172 là diff toàn stack tại snapshot đó. Runtime cùng SHA được launcher kiểm và smoke cuối8PASS/CODBLOCKED; n8n/OpenClaw readiness200. Commit handoff kế tiếp chỉ sửa tài liệu và cần cập nhật manifest runtime. CI trên HEAD mới nhất xem trực tiếp ở PR; không dùng trạng thái của SHA trước thay thế.
+
 1. Xác minh main/head không đổi và backup/restore theo runbook trước thao tác vận hành; review migrations và phạm vi dữ liệu.
 2. Nếu dùng releasePR tổng hợp: review toàn diff và CI trên HEAD cuối, chủ dự án tự merge bằng chiến lược giữ ancestry; sau đó tự quyết định đánh dấu các PR stack đã được thay thế. Agent không đóng PR/xóa nhánh.
 3. Nếu giữ review từng PR: review#2→#3→#4 rồi#6…#20 từ dưới lên, kiểm lại base/checks từng bước;#5 là aggregate trùng, không dùng thêm như một feature độc lập. Sau đó cập nhật releasePR theo main mới, chạy lại CI/review diff trước khi chủ dự án merge.
