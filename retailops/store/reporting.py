@@ -138,10 +138,11 @@ def collect(db, agent, start=None, end=None):
         m['n8n_total_executions'] = None
         gaps = ['Không mirror toàn bộ n8n executions. Chỉ đếm ID reporting đã lưu nháp qua service; workflow_events là log backend, không phải số execution n8n.',
                 'Token/latency chỉ ghi khi đo được; usage thiếu giữ null, không suy ra chi phí hoặc quota còn lại. Evaluation ngoài HTTP không nằm trong lượt chatbot.',
+                'Fallback gồm local theo policy/guardrail; không đồng nghĩa provider lỗi. Lỗi được đếm riêng từ từng attempt.',
                 'Lượt running hiện tại có thể chính là lần tạo báo cáo này; không tự coi là lỗi.']
         for key,title,count,action,why in [
             ('api','Lỗi provider API',m['api_errors'],'Kiểm tra mã lỗi, quota và timeout trước khi đổi model.','Số attempt có outcome khác ok, gồm lỗi schema và transport.'),
-            ('fallback','Lượt dùng dự phòng',m['fallback_runs'],'Kiểm tra provider primary và giữ local fallback để phục vụ.','Có fallback được ghi trên agent_runs.'),
+            ('fallback','Lượt dùng dự phòng hoặc local',m['fallback_runs'],'Phân loại local theo policy và lỗi provider trước khi quyết định đổi model.','Có fallback được ghi trên agent_runs; local theo guardrail không phải incident.'),
             ('failed','Agent thất bại',m['failed'],'Kiểm tra Agent Monitoring và chạy lại có kiểm soát.','state failed được ghi bởi backend.'),
             ('crawler','Job thu thập lỗi',m['crawler']['failed'],'Kiểm tra nguồn và checkpoint trước khi retry.','Crawl run có state failed; không tự gọi lại nguồn.')]:
             if count: findings.append(finding(key,title,count,'AI Engineer / IT Ops',action,why))

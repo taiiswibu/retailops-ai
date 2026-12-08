@@ -19,6 +19,8 @@
 
 Ngày nghiệp vụ Asia/Ho_Chi_Minh; mặc định 30 ngày tới ngày hiện tại, tối đa 366 ngày. Snapshot SQL dùng repeatable read; phần đọc của lượt chạy website dùng transaction read only. Snapshot bất biến nằm trong report_versions. Bản do quản lý biên tập giữ evidence gốc và cần kiểm chứng lại trước khi duyệt.
 
+Fallback trong telemetry cũ gồm cả local theo policy/guardrail, không đồng nghĩa provider gặp lỗi. Báo cáo tách lỗi từ attempts và yêu cầu phân loại lý do trước khi đổi model. Sau khi làm rõ giới hạn này, nhóm reporting/admin đã chạy lại **5 passed /22,43s**.
+
 ## Công nghệ thực dùng
 
 FastAPI, PostgreSQL/psycopg, Pydantic, HTTPX và React hiện có; không dependency/migration mới. Tái sử dụng Agent Center, Approval Center, staff/service authorization, report version, audit và LLM client `automation.providers.shopping_call`.
