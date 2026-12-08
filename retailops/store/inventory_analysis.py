@@ -158,4 +158,16 @@ def workflow_error(body: WorkflowError, db: DB, role: Service):
         row=db.execute("""INSERT INTO retail.workflow_events(event_key,event_type,actor) VALUES (%s,%s,'n8n-WF10')
             ON CONFLICT DO NOTHING RETURNING event_key""",(body.execution_id,kind)).fetchone()
         if row:record_audit(db,'n8n-WF10','workflow_'+kind,detail=body.execution_id)
+        if body.trigger_error:
+            from retailops.store.native_reporting import attempts
+            from psycopg.types.json import Jsonb
+            pending=db.execute("""SELECT id,result FROM retail.agent_runs WHERE state='running'
+                AND result->>'orchestrator'='n8n' AND result->>'execution_id'=%s FOR UPDATE""",
+                (body.execution_id.removeprefix('error:'),)).fetchall()
+            for run in pending:
+                telemetry=attempts(db,run['id'])
+                values=[a[k] for a in telemetry for k in ('input_tokens','output_tokens') if a[k] is not None]
+                db.execute("""UPDATE retail.agent_runs SET state='failed',finished_at=now(),error='n8n_execution_failed',
+                    tokens=%s,result=%s WHERE id=%s""",(sum(values) if values else None,
+                    Jsonb({**run['result'],'attempts':telemetry}),run['id']))
     return {'execution_id':body.execution_id,'recorded':bool(row)}

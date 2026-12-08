@@ -313,15 +313,5 @@ def approve_report(report_id: UUID, db: DB, role: Staff):
 def send_report(report_id: UUID, db: DB, role: Staff, expected_version: int | None = None):
     if expected_version is None:
         raise HTTPException(422, "Cần phiên bản báo cáo")
-    target = delivery.destination()
-    with db.transaction():
-        report = locked_report(db, report_id)
-        if (expected_version is not None and report["version"] != expected_version) or report["state"] != "approved" or report["delivery_digest"] != delivery.digest([target, report["content"]]):
-            raise HTTPException(409, "Chưa duyệt đúng nội dung và đích Telegram")
-        db.execute("UPDATE retail.reports SET state='sending' WHERE id=%s", (report_id,))
-    outcome, message_id, error = delivery.send(target, report["content"])
-    with db.transaction():
-        db.execute("UPDATE retail.reports SET state=%s,delivery_mode=%s,message_id=%s WHERE id=%s",
-                   (outcome, target[0], message_id, report_id))
-        record_audit(db, role, "report_" + outcome, detail=f"{report_id};{error or 'ok'}")
-    return {"state": outcome}
+    from retailops.store.report_delivery import queue
+    return queue(db,report_id,expected_version,role)

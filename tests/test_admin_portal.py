@@ -50,7 +50,11 @@ async def test_retail_bi_permissions_and_report_versions(operating, monkeypatch)
         assert (await c.post(path+"/review/submit",headers=MANAGER,json={"version":2})).status_code==200
         assert (await c.post(path+"/review/approve",headers=MANAGER,json={"version":2})).status_code==200
         assert (await c.post(path+"/review/send",headers=MANAGER,json={"version":1})).status_code==409
-        assert (await c.post(path+"/review/send",headers=MANAGER,json={"version":2})).json()["state"]=="sent"
+        queued=(await c.post(path+"/review/send",headers=MANAGER,json={"version":2})).json()
+        assert queued['state']=='queued'
+        sent=await c.post('/api/v1/store/service/reporting/delivery',headers=SERVICE,json={k:v for k,v in {**queued,'execution_id':'123'}.items() if k!='state'})
+        assert sent.status_code==200,sent.text
+        assert sent.json()['state']=='sent'
         assert (await c.post(path+"/review/send",headers=MANAGER,json={"version":2})).status_code==409
         detail=(await c.get(path,headers=MANAGER)).json()
         assert len(detail["versions"])==2 and detail["delivery_mode"]=="mock"
