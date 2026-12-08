@@ -29,7 +29,8 @@ def models(db, run_id):
     saved = db.execute('SELECT state FROM retail.agent_runs WHERE id=%s',(run_id,)).fetchone()
     if not saved or saved['state'] != 'running':
         return {}
-    if db.execute("SELECT count(*) n FROM retail.native_attempts WHERE started_at>now()-interval '1 hour'").fetchone()['n']>=12:
+    if db.execute("""SELECT (SELECT count(*) FROM retail.native_attempts WHERE started_at>now()-interval '1 hour')
+        +(SELECT count(*) FROM retail.agent_runs WHERE agent='openclaw-model' AND started_at>now()-interval '1 hour') n""").fetchone()['n']>=12:
         return {}
     return {p:m+'__'+str(run_id) for p,(m,_) in settings().items()}
 
@@ -52,7 +53,9 @@ def reserve(db, run_id, provider, model):
             count(*) FILTER(WHERE run_id=%s AND provider=%s) per_provider,
             count(*) FILTER(WHERE provider=%s AND started_at>now()-interval '1 minute') per_minute
             FROM retail.native_attempts''',(run_id,run_id,provider,provider)).fetchone()
-        if counts['hourly']>=12 or counts['per_run']>=4 or counts['per_provider']>=2 or counts['per_minute']>=6:
+        operations = db.execute("SELECT count(*) n FROM retail.agent_runs WHERE agent='openclaw-model' AND started_at>now()-interval '1 hour'").fetchone()['n']
+        operations_minute = db.execute("SELECT count(*) n FROM retail.agent_runs WHERE agent='openclaw-model' AND provider=%s AND started_at>now()-interval '1 minute'", (provider,)).fetchone()['n']
+        if counts['hourly']+operations>=12 or counts['per_run']>=4 or counts['per_provider']>=2 or counts['per_minute']+operations_minute>=6:
             raise HTTPException(429,'Native reporting request budget exhausted')
         return db.execute('INSERT INTO retail.native_attempts(run_id,provider,model) VALUES (%s,%s,%s) RETURNING id',
                           (run_id,provider,model)).fetchone()['id']

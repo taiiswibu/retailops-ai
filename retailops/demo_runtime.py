@@ -44,6 +44,15 @@ def configure(root):
             key, sep, value = line.partition('=')
             if sep and key in allowed:
                 os.environ[key] = value.strip().strip('"').strip("'")
+    operations_keys = {'RETAILOPS_OPERATIONS_TOKEN', 'RETAILOPS_QA_STAFF_CREDENTIAL', 'RETAILOPS_QA_FIXTURE_ENABLED'}
+    for key in operations_keys:
+        os.environ.pop(key, None)
+    operations = Path(root) / '.env.demo-operations'
+    if operations.exists():
+        for line in operations.read_text(encoding='utf-8-sig').splitlines():
+            key, sep, value = line.partition('=')
+            if sep and key in operations_keys:
+                os.environ[key] = value.strip().strip('"').strip("'")
 
 
 def verify():

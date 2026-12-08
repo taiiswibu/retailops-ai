@@ -1,0 +1,7 @@
+{
+  "name": "@retailops/openclaw-operations",
+  "version": "0.1.0",
+  "type": "module",
+  "peerDependencies": {"openclaw": "2026.12.5"},
+  "openclaw": {"extensions": ["./index.js"]}
+}

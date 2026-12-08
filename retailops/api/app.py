@@ -38,6 +38,7 @@ from retailops.store.inventory_analysis import router as inventory_analysis_rout
 from retailops.store.reporting import router as reporting_router
 from retailops.store.native_reporting import router as native_reporting_router
 from retailops.store.report_delivery import router as report_delivery_router
+from retailops.store.quality import router as quality_router
 from retailops.forecast_contract import ForecastEvaluation, ForecastResult, read_artifact
 
 @asynccontextmanager
@@ -57,6 +58,8 @@ async def lifespan(_app):
             recovery_db.row_factory=dict_row
             if recovery_db.execute("SELECT to_regclass('retail.delivery_outbox') name").fetchone()['name']:
                 recover(recovery_db)
+            from retailops.store.quality import recover as recover_operations
+            recover_operations(recovery_db)
     archive = not operating_store()
     worker = asyncio.create_task(run_worker(stop)) if archive and os.getenv("RETAILOPS_ORDER_WEBHOOK_URL") else None
     collector = asyncio.create_task(catalog_worker(stop)) if os.getenv("RETAILOPS_CATALOG_WORKER") == "1" else None
@@ -81,6 +84,7 @@ app.include_router(inventory_analysis_router)
 app.include_router(reporting_router)
 app.include_router(native_reporting_router)
 app.include_router(report_delivery_router)
+app.include_router(quality_router)
 api = APIRouter(prefix="/api/v1")
 DB = Annotated[psycopg.Connection, Depends(database)]
 logger = logging.getLogger(__name__)

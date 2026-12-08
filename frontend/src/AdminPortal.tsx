@@ -768,11 +768,31 @@ function Agents({
           <Table rows={m.attempts} columns={["execution_id","provider","model","outcome","latency_ms","input_tokens","output_tokens"]} />
           <h3>Hàng đợi gửi đã duyệt</h3><Table rows={m.outbox} />
         </Panel>}</Load>
-      <Panel title="Backlog Agent">
-        <p>QA Agent và OpenClaw chưa khả dụng.</p>
-      </Panel>
+      <Quality token={token} revision={revision} action={action} />
     </>
   );
+}
+
+type QACheck = {name:string;status:string;url:string;steps:string[];code?:string;screenshot?:string};
+type QualityRun = {id:string;agent:string;state:string;started_at:string;result:{status:string;environment?:string;simulated?:boolean;checks?:QACheck[];evidence?:QACheck[];logs?:Row[];report_id?:string;source_run_id?:string}};
+function Quality({token,revision,action}:{token:string;revision:number;action:Action}) {
+  return <Load result={useStore<{runs:QualityRun[];n8n:Row;openclaw:Row}>("staff/quality",token,revision)}>{data =>
+    <Panel title="Browser QA và Incident">
+      <p>OpenClaw: {String(data.openclaw.status)} · n8n: {String(data.n8n.status)}. Master n8n điều phối kiểm thử; quyền công cụ giới hạn theo allowlist.</p>
+      <p>Mặc định đọc nghiệp vụ. COD cần fixture TEST riêng; kết quả BLOCKED ghi rõ phần chưa kiểm. Incident là đề xuất cho quản lý duyệt, chưa cho phép sửa hoặc triển khai.</p>
+      <button className="button primary" onClick={()=>action("staff/quality/run",json({key:crypto.randomUUID(),suite:"read_only"}))}>Yêu cầu Browser QA qua n8n</button>
+      {data.runs.map(run => <details key={run.id}>
+        <summary>{run.agent} · {run.result.status} · {run.result.environment || "Theo QA nguồn"} · {display(run.started_at)}</summary>
+        <p>{run.result.simulated ? "Lỗi mô phỏng trong TEST" : "Kết quả quan sát từ lượt chạy; xem phạm vi kiểm"} · Run {run.id}</p>
+        {(run.result.checks || run.result.evidence || []).map(check=><div key={check.name}>
+          <strong>{check.name}: {check.status}</strong><p><a href={check.url} target="_blank" rel="noreferrer">{check.url}</a> · {check.code}</p>
+          <p>{check.steps.join(" → ")}</p>{check.screenshot && <a href={check.screenshot} target="_blank" rel="noreferrer">Ảnh kiểm thử đã che dữ liệu</a>}
+        </div>)}
+        {!!run.result.logs?.length && <><h3>Log đã lọc</h3><Table rows={run.result.logs} /></>}
+        {run.agent==="browser-qa" && <button className="button secondary" onClick={()=>action("staff/quality/incidents",json({run_id:run.id}))}>Tạo đề xuất Incident</button>}
+        {run.result.report_id && <p><a href="#/admin/approvals">Quản lý xem và duyệt đề xuất trong Approval Center</a></p>}
+      </details>)}
+    </Panel>}</Load>;
 }
 
 function Workflows({
