@@ -54,6 +54,6 @@ async def test_retail_bi_permissions_and_report_versions(operating, monkeypatch)
         assert (await c.post(path+"/review/send",headers=MANAGER,json={"version":2})).status_code==409
         detail=(await c.get(path,headers=MANAGER)).json()
         assert len(detail["versions"])==2 and detail["delivery_mode"]=="mock"
-        assert detail["versions"][-1]["evidence"]["customers"]==0
+        assert detail["versions"][-1]["evidence"]["metrics"]["customers"]==0
         assert (await c.get("/api/v1/sales/kpis",headers=ADMIN)).status_code==404
         assert (await c.get("/api/v1/commerce/staff/customers",headers=ADMIN)).status_code==404

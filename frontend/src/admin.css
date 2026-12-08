@@ -187,6 +187,9 @@
   color: #2e64af;
 }
 .admin-report {
+  font-family: inherit;
+  font-size: 14px;
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
   background: #f4f7fb;
   padding: 16px;

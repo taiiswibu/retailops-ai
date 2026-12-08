@@ -7,16 +7,31 @@ from pathlib import Path
 def prepare():
     root = Path(__file__).resolve().parents[2]
     workflow = json.loads((root / 'workflows/MASTER.json').read_text(encoding='utf-8'))
-    workflow['name'] = 'DEMO · Master data automation acceptance'
+    workflow['name'] = 'DEMO · Master retail reporting and collection'
     workflow['active'] = False
     workflow['settings'].pop('errorWorkflow', None)
+    enabled = {'Queue catalog collection manually', 'Enqueue catalog job and return ID',
+        'Generate drafts', 'Generate reporting drafts manually', 'Reporting agents', 'Loop reporting agents',
+        'Retail report evidence', 'Gemini allowed and evidence ready', 'Groq allowed and evidence ready',
+        'Use local report evidence', 'Validate report checkpoint', 'Save drafts to backend', 'Three drafts awaiting approval',
+        'Validate Gemini selection', 'Validate Groq selection', 'Gemini evidence accepted', 'Groq evidence accepted'}
+    enabled.update(n['name'] for n in workflow['nodes'] if n['name'].startswith(('Reporting Agent', 'Decision_Center', 'KPI_'))
+                   or n['name'] in ('Gemini Chat Model','Groq Chat Model','Gemini Structured IDs','Groq Structured IDs'))
     for node in workflow['nodes']:
-        if node['name'] not in ('Queue catalog collection manually', 'Enqueue catalog job and return ID'):
+        if node['name'] not in enabled:
             if node['type'] != 'n8n-nodes-base.stickyNote':
                 node['disabled'] = True
             node.pop('credentials', None)
-        if node['name'] == 'Enqueue catalog job and return ID':
-            node['parameters']['url'] = 'http://host.docker.internal:8016/api/v1/store/service/collection/runs'
+        if node['name'] in enabled:
+            node.pop('disabled', None)
+        # No model credential references from LIVE in the isolated DEMO copy.
+        if node['type'] in ('@n8n/n8n-nodes-langchain.lmChatGoogleGemini', '@n8n/n8n-nodes-langchain.lmChatGroq'):
+            node.pop('credentials', None)
+        if node['type'].startswith('@n8n/n8n-nodes-langchain.'):
+            node['disabled'] = True
+        # Redirect all HTTP/read tools in this isolated copy, never the LIVE workflow.
+        if 'url' in node['parameters']:
+            node['parameters']['url'] = node['parameters']['url'].replace('http://automation-api:8000', 'http://host.docker.internal:8016')
     return workflow
 
 
@@ -30,7 +45,7 @@ def main():
     credential = [{'id':'RetailOpsHeader01','name':'RetailOps service','type':'httpHeaderAuth',
                    'data':{'name':'Authorization','value':'Bearer demo-local-service-only'}}]
     (args.output / 'demo-credential.json').write_text(json.dumps(credential), encoding='utf-8')
-    print('Prepared DEMO Master; unrelated branches disabled; LIVE credentials not accessed')
+    print('Prepared DEMO Master: reporting + collection; schedules/delivery disabled; LIVE credentials not accessed')
 
 
 if __name__ == '__main__':

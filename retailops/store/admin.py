@@ -13,13 +13,13 @@ from pydantic import Field
 from retailops.automation import delivery
 from retailops.commerce.auth import DB, Input
 from retailops.store.catalog import Staff, Service, search, record_audit
-from retailops.store.operations import create_report, locked_report
+from retailops.store.operations import locked_report
 
 router = APIRouter(prefix="/api/v1/store", tags=["admin portal"])
 AGENTS = {
- "sales": ("Sales Agent", "Soạn báo cáo đơn giữ và giá trị VND", ["Đơn retail", "SQL tổng hợp"]),
- "admin": ("Admin Agent", "Soát catalog và việc cần duyệt", ["Catalog retail", "Chất lượng"]),
- "ai-ops": ("AI Ops Agent", "Soát thực thi và lỗi", ["Agent runs retail"]),
+ "sales": ("Sales Agent", "Đơn theo kỳ, tiền thu/chưa thu và hành động có căn cứ", ["Đơn retail VND", "Chứng từ thu", "read_report_findings"]),
+ "admin": ("Admin Agent", "Tồn, hạn dùng, catalog và công việc cần xử lý", ["Sổ kho retail", "Catalog", "read_report_findings"]),
+ "ai-ops": ("AI Ops Agent", "Chatbot, model, token, lỗi và thực thi có nguồn", ["Agent runs + attempts", "Crawl jobs", "read_report_findings"]),
  "support": ("AI Shopping Assistant", "Tìm/so sánh sản phẩm, chính sách và đơn của chính khách", ["search_products", "get_product", "check_stock", "compare_products", "get_my_orders", "get_store_policy"]),
  "inventory": ("Inventory Agent", "Soát tồn, hạn dùng, PO và đối soát sổ kho", ["SQL retail", "Chính sách cửa hàng", "Báo cáo chờ duyệt"]),
 }
@@ -153,9 +153,11 @@ def decisions(db: DB, role: Staff):
 
 class Run(Input):
     key: UUID
+    start: date | None = None
+    end: date | None = None
 
 
-def execute(db, agent, actor, key):
+def execute(db, agent, actor, key, start=None, end=None):
     with db.transaction():
         row=db.execute("""INSERT INTO retail.agent_runs(agent,state,request_key)
           VALUES (%s,'running',%s) ON CONFLICT(request_key) DO NOTHING RETURNING id""",(agent,key)).fetchone()
@@ -163,6 +165,9 @@ def execute(db, agent, actor, key):
             saved=db.execute("SELECT * FROM retail.agent_runs WHERE request_key=%s FOR UPDATE",(key,)).fetchone()
             if saved["agent"]!=agent:
                 raise HTTPException(409,"Khóa thực thi đã dùng cho Agent khác")
+            scope=(saved.get('result') or {}).get('evidence',{}).get('period',{})
+            if (start and str(start)!=scope.get('start')) or (end and str(end)!=scope.get('end')):
+                raise HTTPException(409,'Khóa thực thi đã gắn với kỳ khác')
             if agent=='inventory' and saved['state']=='failed' and saved['retry_count']<2:
                 row=db.execute("""UPDATE retail.agent_runs SET state='running',retry_count=retry_count+1,
                     error=NULL,finished_at=NULL,started_at=now() WHERE id=%s RETURNING id""",(saved['id'],)).fetchone()
@@ -179,16 +184,13 @@ def execute(db, agent, actor, key):
                 db.execute("""UPDATE retail.agent_runs SET state='succeeded',finished_at=now(),duration_ms=%s,result=%s
                     WHERE id=%s""",(round((perf_counter()-started)*1000),Jsonb(result),row['id']))
             return db.execute('SELECT * FROM retail.agent_runs WHERE id=%s',(row['id'],)).fetchone()
-        evidence=overview(db)
-        if agent=="sales":
-            report=create_report(db,actor)
-            result={"report_id":str(report["id"]),"evidence":evidence["business"]}
-        elif agent=="admin":
-            result={"evidence":evidence["catalog"],"action":"Duyệt giá, kiểm nguồn ảnh và chứng từ tồn."}
-        else:
-            result={"evidence":evidence["agents"],"action":"Xem lỗi và các lượt running chưa kết thúc."}
-        db.execute("""UPDATE retail.agent_runs SET state='succeeded',finished_at=now(),duration_ms=%s,result=%s
-          WHERE id=%s""",(round((perf_counter()-started)*1000),Jsonb(result),row["id"]))
+        from retailops.store.reporting import collect, select, persist
+        with db.transaction():
+            db.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
+            evidence=collect(db,agent,start,end)
+        selected,attempts=select(db,evidence)
+        with db.transaction():
+            persist(db,row['id'],actor,evidence,selected,attempts)
     except Exception:
         db.execute("""UPDATE retail.agent_runs SET state='failed',finished_at=now(),duration_ms=%s,error='execution_failed'
           WHERE id=%s""",(round((perf_counter()-started)*1000),row["id"]))
@@ -200,7 +202,7 @@ def execute(db, agent, actor, key):
 def agents(db: DB, role: Staff):
     return [{"id":key,"name":name,"purpose":purpose,"tools":tools,"mode":"local",
              "manual":key!="support","latest":db.execute(
-               "SELECT state,started_at,duration_ms,error,mode,provider,model,tokens,fallback FROM retail.agent_runs WHERE agent=%s ORDER BY started_at DESC LIMIT 1",
+               "SELECT state,started_at,duration_ms,error,mode,provider,model,tokens,fallback,result->>'report_id' report_id FROM retail.agent_runs WHERE agent=%s ORDER BY started_at DESC LIMIT 1",
                (key,)).fetchone()} for key,(name,purpose,tools) in AGENTS.items()]
 
 
@@ -220,7 +222,7 @@ def shopping_metrics(db: DB, role: Staff):
 
 @router.post("/staff/agents/{agent}/run")
 def run_agent(agent: Literal["sales","admin","ai-ops","inventory"], body: Run, db: DB, role: Staff):
-    return execute(db,agent,role,body.key)
+    return execute(db,agent,role,body.key,body.start,body.end)
 
 
 @router.get("/staff/runs")
@@ -228,6 +230,9 @@ def runs(db: DB, role: Staff, limit: Annotated[int,Query(ge=1,le=100)]=30,
          offset: Annotated[int,Query(ge=0,le=10000)]=0):
     rows=db.execute("SELECT * FROM retail.agent_runs ORDER BY started_at DESC,id LIMIT %s OFFSET %s",(limit+1,offset)).fetchall()
     for row in rows:
+        if row['agent'] in ('sales','admin','ai-ops') and row['result']:
+            evidence=row['result'].get('evidence',{})
+            row['result']=f"{evidence.get('title',row['agent'])} · {len(evidence.get('findings',[]))} vấn đề có bằng chứng · Xem Approval Center"
         if row['agent']=='inventory' and row['result']:
             result=row['result']
             evidence=result.get('evidence',{})
@@ -238,7 +243,7 @@ def runs(db: DB, role: Staff, limit: Annotated[int,Query(ge=1,le=100)]=30,
 
 class EditReport(Input):
     version: int=Field(ge=1)
-    content: str=Field(min_length=10,max_length=3000)
+    content: str=Field(min_length=10,max_length=12000)
 
 
 class Decision(Input):
