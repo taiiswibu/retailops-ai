@@ -13,7 +13,7 @@ const context = await browser.newContext({viewport:{width:1440,height:1000},extr
 const page = await context.newPage();
 page.setDefaultTimeout(15000);
 const results = [], errors = [];
-let current = '';
+let current = '', stage = '';
 page.on('pageerror',()=>errors.push({page:current,kind:'pageerror'}));
 page.on('response',r=>{if(r.url().startsWith(base)&&r.status()>=500) errors.push({page:current,kind:'http',status:r.status()});});
 async function capture(name) {
@@ -22,14 +22,15 @@ async function capture(name) {
       .map(i=>i.complete?Promise.resolve():new Promise(resolve=>{i.addEventListener('load',resolve,{once:true});i.addEventListener('error',resolve,{once:true});setTimeout(resolve,5000);}))); 
   });
   const options={mask:[page.locator('input[type=password],[name=email],[name=username],[name=recipient],[name=phone],[name=address_line],[name=locality],.admin-user'),
-    page.locator('td').filter({hasText:/@|09[0-9]{8}/})],maskColor:'#dbe3ec'};
-  if(name==='qa-incident') await page.getByRole('heading',{name:'Browser QA và Incident',exact:true}).locator('..').screenshot({path:`${out}/${name}.png`,...options});
+    page.locator('td').filter({hasText:/@|09[0-9]{8}/}),
+    ...(name==='orders'?[page.locator('table tbody td:nth-child(3)')]:[])],maskColor:'#dbe3ec'};
+  if(name==='qa-incident') await page.getByRole('heading',{name:'Browser QA và Incident',exact:true}).locator('xpath=ancestor::section[1]').screenshot({path:`${out}/${name}.png`,...options});
   else await page.screenshot({path:`${out}/${name}.png`,...options});
 }
 async function check(name, fn) {
   current=name;
   try { await fn(); results.push({name,status:'PASS'}); }
-  catch(e) { results.push({name,status:'FAIL',code:e.name}); }
+  catch(e) { results.push({name,status:'FAIL',code:e.name,stage}); }
 }
 try {
   const status = await (await context.request.get(base+'/api/v1/store/status')).json();
@@ -64,11 +65,18 @@ try {
   const source=fs.readFileSync('frontend/src/AdminPortal.tsx','utf8');
   const routes=[...source.slice(source.indexOf('const groups ='),source.indexOf('const primaryPages')).matchAll(/\["([a-z-]+)",/g)].map(m=>m[1]);
   for(const route of routes) await check('admin-'+route,async()=>{
-    await page.goto(base+'/#/admin/'+route); await page.waitForLoadState('networkidle');
-    assert(await page.locator('main h1,main h2').count()>0);
+    stage='navigation';
+    // A changed query forces document navigation; hash-only goto can reuse stale load state.
+    await page.goto(base+'/?release='+route+'#/admin/'+route);
+    stage='heading'; await page.locator('main h1').waitFor();
+    stage='data-ready';
+    await page.waitForFunction(()=>document.querySelector('main') && !document.querySelector('main').innerText.includes('Đang tải'));
+    stage='content'; assert(await page.locator('main h1,main h2').count()>0);
     assert.equal(await page.locator('main [role=alert]').count(),0);
     if(['dashboard','orders','agents','approvals','workflows','sources'].includes(route)) await capture(route);
-    await page.setViewportSize({width:390,height:844});
+    stage='resize'; await page.setViewportSize({width:390,height:844});
+    stage='mobile-overflow';
+    await page.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth,{},{timeout:3000});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     await page.setViewportSize({width:1440,height:1000});
   });

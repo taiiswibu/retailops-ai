@@ -254,7 +254,9 @@
 .admin-shell .retail-edit {
   width: 100%;
 }
-.admin-shell .retail-form input {
+.admin-shell .retail-form input,
+.admin-shell .retail-form select,
+.admin-shell .retail-form label {
   min-width: 0;
 }
 @media (max-width: 850px) {
