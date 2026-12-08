@@ -19,9 +19,9 @@ def test_demo_master_is_manual_and_uses_only_demo_credential():
         if node['type']=='n8n-nodes-base.scheduleTrigger':
             assert node['disabled']
         if node.get('credentials'):
-            assert node['credentials']=={'httpHeaderAuth':{'id':'RetailOpsHeader01','name':'RetailOps service'}}
-        if node['type'].startswith('@n8n/n8n-nodes-langchain.'):
-            assert node['disabled']
+            assert all(c['id'] in {'RetailOpsHeader01','RetailOpsDemoGeminiGateway','RetailOpsDemoGroqGateway'} for c in node['credentials'].values())
+        if node['name'].startswith('Reporting Agent') or node['name'] in {'Gemini Chat Model','Groq Chat Model','Gemini Structured IDs','Groq Structured IDs'}:
+            assert not node.get('disabled')
     target=next(n for n in workflow['nodes'] if n['name']=='Enqueue catalog job and return ID')
     assert target['parameters']['url']=='http://host.docker.internal:8016/api/v1/store/service/collection/runs'
 
