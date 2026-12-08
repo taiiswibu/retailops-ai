@@ -10,7 +10,7 @@ Tiêu chí: ít nhất 20 SKU có giá được duyệt và tồn qua receipt/le
 
 API Demo chỉ loopback `8016`, frontend `4180`, database cố định `retailops_demo`. PostgreSQL local hiện có được tái sử dụng; không xóa volume. Demo không khởi động hoặc đổi n8n. Cookie nhân viên/khách có hậu tố `_demo`; localStorage giỏ khác origin cổng. Dashboard/Agent dùng database đang chạy, không truy vấn chéo LIVE.
 
-Ba script cá nhân ngoài Git mặc định DEMO khi không truyền môi trường hoặc worktree/revision; `-Live` luôn chọn LIVE riêng. Cấu hình Git local `retailops.demoWorktree` / `retailops.demoRevision` đang chọn worktree `RetailOps_AI_day3`, nhánh `feature/payment`. Script không được đưa vào PR. Từ workspace chính:
+Ba script cá nhân ngoài Git mặc định DEMO khi không truyền môi trường hoặc worktree/revision; `-Live` luôn chọn LIVE riêng. Cấu hình Git local `retailops.demoWorktree` / `retailops.demoRevision` chọn worktree và revision hiện hành; dùng status để đối chiếu với HEAD đã nghiệm thu. Release này chọn `release/portfolio-v1`. Script cá nhân không được đưa vào PR. Từ workspace chính:
 
 ```powershell
 .\start.ps1 -NoBrowser
@@ -22,8 +22,8 @@ Ba script cá nhân ngoài Git mặc định DEMO khi không truyền môi trư�
 Lần đầu trên máy mới, dùng launcher có trong Git với worktree/revision rõ ràng:
 
 ```powershell
-.\scripts\demo.ps1 -Action init -Root D:\Code\project_AI\RetailOps_AI -Revision feature/demo-environment
-.\scripts\demo.ps1 -Action bootstrap -Root D:\Code\project_AI\RetailOps_AI -Revision feature/demo-environment
+.\scripts\demo.ps1 -Action init -Root D:\Code\project_AI\RetailOps_AI -Revision release/portfolio-v1
+.\scripts\demo.ps1 -Action bootstrap -Root D:\Code\project_AI\RetailOps_AI -Revision release/portfolio-v1
 ```
 
 Bootstrap hỏi mật khẩu ẩn, không mật khẩu mặc định; không đổi tài khoản đã có. Admin dùng username `demo-admin` tại `http://127.0.0.1:4180/#/admin`. Tạo tài khoản khách DEMO riêng trên Storefront. Không dùng thông tin khách hàng thật.
@@ -31,7 +31,7 @@ Bootstrap hỏi mật khẩu ẩn, không mật khẩu mặc định; không đ�
 Có thể chạy seed bằng launcher (hỏi mật khẩu ẩn):
 
 ```powershell
-.\scripts\demo.ps1 -Action seed -Root D:\Code\project_AI\RetailOps_AI -Revision feature/demo-environment
+.\scripts\demo.ps1 -Action seed -Root D:\Code\project_AI\RetailOps_AI -Revision release/portfolio-v1
 ```
 
 Tài khoản đã tạo trên máy này: `demo-admin`. Mật khẩu bàn giao nằm ngoài Git, mã hóa DPAPI chỉ tài khoản Windows hiện tại đọc được. Chủ máy có thể xem trong terminal riêng (không chụp hoặc gửi nội dung):
