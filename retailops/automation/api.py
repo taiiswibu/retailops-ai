@@ -2,13 +2,11 @@
 
 import os
 from contextlib import contextmanager
-from secrets import compare_digest
 from typing import Annotated, Literal
 from uuid import UUID
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
@@ -18,24 +16,11 @@ from retailops.api.db import database
 from retailops.api.schemas import Filters
 from retailops.automation import delivery, providers, reports
 from retailops.load import connect
+from retailops.staff import authorized
 
 router = APIRouter(prefix="/api/v1/automation", tags=["automation"])
-bearer = HTTPBearer(auto_error=False)
 Agent = Literal["sales", "admin", "ai-ops"]
 WORKFLOWS = {"WF05": "sales", "WF06": "admin", "WF07": "ai-ops"}
-
-
-def authorized(*roles):
-    def role(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]):
-        provided = credentials.credentials.encode() if credentials else b""
-        for name in ("admin", "manager", "service"):
-            token = os.getenv(f"RETAILOPS_{name.upper()}_TOKEN", "").encode()
-            if token and compare_digest(token, provided):
-                if name in roles:
-                    return name
-                raise HTTPException(403, "Vai trò không có quyền")
-        raise HTTPException(401, "Cần mã truy cập hợp lệ")
-    return Depends(role)
 
 
 def automation_database():

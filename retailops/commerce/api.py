@@ -89,8 +89,8 @@ def get_order(order_id: UUID, account: Customer, db: DB):
 
 
 @router.get("/staff/me")
-def staff_profile(role: Staff):
-    return {"role": role}
+def staff_profile(request: Request, role: Staff):
+    return {"role": request.state.staff["role"]}
 
 
 @router.get("/staff/orders")

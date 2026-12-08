@@ -1,11 +1,11 @@
 import { RetailApp, Load } from './RetailStore'
-import { useStore } from './storeApi'
+import { useStore, store, json } from './storeApi'
 import {
   Activity, BarChart3, Bot, Boxes, ChartNoAxesCombined, ClipboardCheck, Globe2, LayoutGrid, ListChecks,
   SlidersHorizontal, Telescope, UsersRound,
 } from "lucide-react"
 import { useEffect, useState, type FormEvent } from "react"
-import { blankFilters, setDashboardToken } from "./api"
+import { blankFilters } from "./api"
 import { shiftDate } from "./format"
 import { CommerceAdmin, StaffLogin } from './CommerceAdmin'
 import { Storefront } from './Storefront'
@@ -96,9 +96,15 @@ function ArchiveApp() {
     return () => window.removeEventListener("hashchange", onHashChange)
   }, [])
   const login = (value: string, role: string) => {
-    setDashboardToken(value); setToken(value); setStaffRole(role)
+    setToken(value); setStaffRole(role)
   }
-  const logout = () => login("", "")
+  const logout = () => { void store("staff/logout", json({})).then(() => login("", "")) }
+  useEffect(() => {
+    const ended = () => login("", "")
+    window.addEventListener("staff-session-ended", ended)
+    store<{ role: string }>("staff/session").then(identity => login("session", identity.role)).catch(() => {})
+    return () => window.removeEventListener("staff-session-ended", ended)
+  }, [])
   if (!path || /^\/store(?:[/?]|$)/.test(path)) return <Storefront path={path || "/store"} />
   if (!staffRole) return <StaffLogin onLogin={login} />
   if (/^\/commerce-admin(?:[/?]|$)/.test(path)) {

@@ -1,5 +1,8 @@
 # RetailOps AI — AI-Powered Retail Management & E-commerce Automation Platform
 
+Đăng nhập nhân viên bằng tài khoản và mật khẩu; tạo Admin đầu tiên với `docker exec -it retailops_ai-automation-api-1 python -m retailops.staff admin`. [Hướng dẫn tài khoản, quyền và chạy local trên nhánh Staff](docs/STAFF_AUTHENTICATION.md). Token Admin/Manager cũ không còn đăng nhập được.
+
+
 Nền tảng local-first dành cho siêu thị mini Việt Nam, gồm cửa hàng trực tuyến, quản trị kho và đơn hàng, hỗ trợ khách và báo cáo có phê duyệt. Thanh toán sandbox đang ở mức thiết kế cho milestone sau.
 
 ## Trạng thái

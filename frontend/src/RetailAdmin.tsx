@@ -16,14 +16,18 @@ export function Login({ onLogin }: { onLogin: (token: string) => void }) {
   const [busy, setBusy] = useState(false)
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setBusy(true)
-    const token = String(new FormData(event.currentTarget).get("token")).trim()
-    try { await store("staff/session", {}, token); onLogin(token) }
+    const form = new FormData(event.currentTarget)
+    try {
+      await store("staff/login", json({ username: String(form.get("username")), password: String(form.get("password")) }))
+      onLogin("session")
+    }
     catch (error) { setError((error as Error).message) }
     finally { setBusy(false) }
   }
   return <section className="retail-panel retail-narrow"><h1>Đăng nhập nhân viên</h1>
     <form className="retail-form" onSubmit={submit}>
-      <label>Mã Admin hoặc Manager<input type="password" name="token" required autoComplete="off" /></label>
+      <label>Tài khoản<input name="username" required autoComplete="username" maxLength={64} autoCapitalize="none" /></label>
+      <label>Mật khẩu<input type="password" name="password" required autoComplete="current-password" minLength={12} maxLength={128} /></label>
       <button className="button primary" disabled={busy}>Vào quản trị</button>
     </form>{error && <p role="alert">{error}</p>}<a href="#/store">Về cửa hàng</a>
   </section>
