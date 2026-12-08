@@ -33,6 +33,7 @@ def reserve(db, product_id, order_id, quantity):
 def close_hold(db, order, target, actor):
     if order['status'] != 'reserved':
         return {'id':order['id'],'status':order['status']}
+    db.execute("SELECT set_config('retailops.actor',%s,true)",(actor,))
     lots = db.execute("""SELECT r.*,b.product_id FROM retail.reservations r JOIN retail.batches b ON b.id=r.batch_id
         WHERE r.order_id=%s AND r.state='held' ORDER BY b.product_id,r.batch_id""",(order['id'],)).fetchall()
     for product_id in sorted({lot['product_id'] for lot in lots}):

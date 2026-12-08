@@ -68,7 +68,7 @@ function Listings({ add }: { add: (product: Product) => void }) {
         <a href={`#/store/products/${item.id}`}><Photo item={item} /><h2>{label(item)}</h2></a>
         <p>{[item.brand, item.package].filter(Boolean).join(" · ") || item.sku}</p><Price item={item} />
         {item.can_order ? <button className="button primary" onClick={() => add(item)}>Thêm vào giỏ</button> :
-          <a href={`#/store/products/${item.id}`}>Xem thông tin</a>}
+          <span>{reason(item)} <a href={`#/store/products/${item.id}`}>Xem thông tin</a></span>}
       </article>)}</div>
       <div className="retail-actions">
         {filter.offset > 0 && <button className="button secondary" onClick={() => setFilter({ ...filter, offset: filter.offset - 12 })}>Trang trước</button>}
@@ -95,7 +95,7 @@ function Detail({ id, add }: { id: string; add: (product: Product) => void }) {
       <p>Thu thập ngày {item.observed_at.slice(0, 10)}</p>
       {item.reference_url && <p><a href={item.reference_url} rel="noreferrer" target="_blank">Quan sát giá tham chiếu</a></p>}
       {item.can_order ? <button className="button primary" onClick={() => add(item)}>Thêm vào giỏ</button> :
-        <p>Chỉ xem thông tin. Đặt hàng cần giá bán đã duyệt và tồn thực chứng từ.</p>}
+        <p>{reason(item)}</p>}
     </div></section>}</Load>
 }
 
@@ -110,7 +110,7 @@ function SignIn({ refresh, account }: { refresh: () => void; account: Account | 
     catch (failure) { setError((failure as Error).message) }
     finally { setBusy(false) }
   }
-  if (account) return <section className="retail-panel"><h1>Tài khoản</h1><p>{account.email}</p>
+  if (account) return <section className="retail-panel"><h1>Tài khoản</h1><p>{account.email}</p><a href="#/store/addresses">Sổ địa chỉ</a>
     <button className="button secondary" onClick={() => store("logout", { method: "POST" }).then(refresh, failure => setError(failure.message))}>Đăng xuất</button>
     {error && <p role="alert">{error}</p>}</section>
   return <section className="retail-panel retail-narrow"><h1>{register ? "Đăng ký" : "Đăng nhập"}</h1>
@@ -129,49 +129,61 @@ function SignIn({ refresh, account }: { refresh: () => void; account: Account | 
 function CartPage({ cart, change, account }: { cart: Cart; change: (cart: Cart) => void; account: Account | null }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
-  async function submit() {
-    setBusy(true); setError("")
+  const [fresh, setFresh] = useState<Product[]>([])
+  const [ready, setReady] = useState(false)
+  const [method, setMethod] = useState("pickup")
+  const [selected, setSelected] = useState("")
+  const addresses = useStore<{id:string;recipient:string;phone:string;address_line:string;locality:string}[]>(account ? "addresses" : "")
+  useEffect(() => { let active=true; setReady(false); Promise.all(cart.lines.map(l=>store<Product>(`products/${l.item.id}`)))
+    .then(items=>{if(active){setFresh(items);setReady(true)}}).catch(e=>{if(active)setError(e.message)}); return()=>{active=false} },[cart.key])
+  const total = cart.lines.reduce((sum,l)=>sum+(fresh.find(p=>p.id===l.item.id)?.sale_vnd||0)*l.quantity,0)
+  const blocked = !ready || cart.lines.some(l=>{const p=fresh.find(p=>p.id===l.item.id);return !p?.can_order||p.available<l.quantity})
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError("")
+    const form=new FormData(event.currentTarget)
     try {
-      await store("orders", json({ key: cart.key, items: cart.lines.map(l => ({ product_id: l.item.id, quantity: l.quantity })) }))
+      const recipient=Object.fromEntries(["recipient","phone","address_line","locality"].map(k=>[k,form.get(k)]))
+      await store("orders", json({ key: cart.key, items: cart.lines.map(l => ({ product_id: l.item.id, quantity: l.quantity })),
+        fulfillment:method,expected_total_vnd:total,...(selected?{address_id:selected}:{recipient}) }))
       change(emptyCart()); location.hash = "#/store/orders"
     } catch (failure) { setError((failure as Error).message) }
     finally { setBusy(false) }
   }
-  return <section className="retail-panel"><h1>Giỏ hàng</h1>
-    {!cart.lines.length ? <p>Giỏ chưa có sản phẩm.</p> :
-      <><ul className="retail-rows">{cart.lines.map(line => <li key={line.item.id}><span>{label(line.item)} · {vnd(line.item.sale_vnd ?? 0)}</span>
-        <label>Số lượng<input type="number" min={1} max={99} value={line.quantity} disabled={busy}
-          onChange={e => { const n = Number(e.target.value); if (n >= 1 && n <= 99) change({ key: crypto.randomUUID(),
-            lines: cart.lines.map(l => l.item.id === line.item.id ? { ...l, quantity: n } : l) }) }} /></label>
-        <button className="button secondary" disabled={busy} onClick={() => change({ key: crypto.randomUUID(), lines: cart.lines.filter(l => l !== line) })}>Bỏ</button>
-      </li>)}</ul>
-      <p>Tạm tính <strong>{vnd(cart.lines.reduce((sum, l) => sum + (l.item.sale_vnd ?? 0) * l.quantity, 0))}</strong></p>
-      <p>Hệ thống kiểm lại giá và tồn khi đặt giữ hàng. Hiện chưa thu tiền trực tuyến.</p>
-      {account ? <button className="button primary" disabled={busy} onClick={submit}>Đặt giữ hàng</button> :
-        <a href="#/store/account">Đăng nhập để đặt giữ hàng</a>}</>}
-    {error && <p role="alert">{error}</p>}
+  return <section className="retail-panel"><h1>Giỏ hàng và xác nhận đơn</h1>
+    {!cart.lines.length ? <p>Giỏ chưa có sản phẩm.</p> : <><ul className="retail-rows">{cart.lines.map(line => {
+      const item=fresh.find(p=>p.id===line.item.id)||line.item
+      return <li key={item.id}><span>{label(item)} · {item.sale_vnd?vnd(item.sale_vnd):"Chưa có giá bán duyệt"}<br/>{!item.can_order&&reason(item)}</span>
+      <label>Số lượng<input type="number" min={1} max={99} value={line.quantity} disabled={busy}
+      onChange={e=>{const n=Number(e.target.value);if(Number.isInteger(n)&&n>=1&&n<=99)change({key:crypto.randomUUID(),lines:cart.lines.map(l=>l.item.id===item.id?{...l,quantity:n}:l)})}} /></label>
+      <button className="button secondary" disabled={busy} onClick={()=>change({key:crypto.randomUUID(),lines:cart.lines.filter(l=>l.item.id!==item.id)})}>Bỏ</button></li>})}</ul>
+      <p>Tiền hàng đã kiểm tra: <strong>{vnd(total)}</strong></p>
+      {account ? <form className="retail-form" onSubmit={submit}>
+        <label>Phương thức nhận<select value={method} onChange={e=>setMethod(e.target.value)}><option value="pickup">Nhận tại cửa hàng · không phí giao</option><option value="delivery">Giao đến địa chỉ · chờ báo phí riêng</option></select></label>
+        <label>Địa chỉ đã lưu<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Nhập thông tin mới</option>{addresses.data?.map(a=><option value={a.id} key={a.id}>{a.recipient} · {a.address_line}, {a.locality}</option>)}</select></label>
+        {!selected&&<AddressFields/>}<a href="#/store/addresses">Quản lý sổ địa chỉ</a>
+        <p>{method==="delivery"?"Tổng hiện tại chỉ gồm tiền hàng. Nhân viên báo phí; bạn phải duyệt phí trước khi xác nhận giao.":"Nhận tại cửa hàng, thanh toán khi nhận. Chưa thu tiền trực tuyến."}</p>
+        <label><input type="checkbox" required/>Tôi đã kiểm tra sản phẩm, số lượng, thông tin nhận và tiền hàng.</label>
+        <button className="button primary" disabled={busy||blocked}>Xác nhận đặt giữ hàng</button>
+      </form>:<a href="#/store/account">Đăng nhập để đặt giữ hàng</a>}</>}
+    {error&&<p role="alert">{error}</p>}
   </section>
 }
 
-function Orders() {
-  const [version, refresh] = useState(0)
-  const [error, setError] = useState("")
-  const [busy, setBusy] = useState(false)
-  const state = useStore<Order[]>("orders", "", version)
-  async function cancel(id: string) {
-    setBusy(true); setError("")
-    try { await store(`orders/${id}/cancel`, { method: "POST" }); refresh(version + 1) }
-    catch (failure) { setError((failure as Error).message) }
-    finally { setBusy(false) }
-  }
-  return <section className="retail-panel"><h1>Đơn của tôi</h1>
-    {error && <p role="alert">{error}</p>}
-    <Load result={state}>{orders => orders.length ? <ul className="retail-rows">{orders.map(order => <li key={order.id}>
-      <span>{order.id}<br /><strong>{vnd(order.total_vnd)}</strong> · {{reserved:"Đang giữ hàng",cancelled:"Đã hủy",expired:"Hết hạn giữ hàng",confirmed:"Đã xác nhận xuất"}[order.status]}{order.expires_at && order.status === "reserved" && ` · hết hạn ${new Date(order.expires_at).toLocaleString("vi-VN")}`}</span>
-      {order.status === "reserved" && <button className="button secondary" disabled={busy} onClick={() => cancel(order.id)}>Hủy giữ hàng</button>}
-    </li>)}</ul> : <p>Chưa có đơn hàng.</p>}</Load>
-  </section>
-}
+function AddressFields() {return <><label>Người nhận<input name="recipient" required minLength={2} maxLength={120}/></label><label>Điện thoại<input name="phone" required type="tel" minLength={8} maxLength={20} autoComplete="tel"/></label><label>Địa chỉ<input name="address_line" required minLength={3} maxLength={240} autoComplete="street-address"/></label><label>Tỉnh/thành, phường/xã<input name="locality" required minLength={2} maxLength={120}/></label></>}
+
+function AddressBook(){const [revision,refresh]=useState(0);const [error,setError]=useState("");const [editing,setEditing]=useState<Record<string,string>|null>(null);const result=useStore<Record<string,string>[]>("addresses","",revision)
+return <section className="retail-panel"><h1>Sổ địa chỉ</h1><form key={editing?.id||"new"} className="retail-form" onSubmit={async e=>{e.preventDefault();try{await store(editing?`addresses/${editing.id}`:"addresses",json(Object.fromEntries(new FormData(e.currentTarget)),editing?"PUT":"POST"));setEditing(null);refresh(v=>v+1)}catch(e){setError((e as Error).message)}}}>
+{editing?<>{["recipient","phone","address_line","locality"].map(k=><label key={k}>{({recipient:"Người nhận",phone:"Điện thoại",address_line:"Địa chỉ",locality:"Tỉnh/thành, phường/xã"} as Record<string,string>)[k]}<input name={k} defaultValue={editing[k]} required/></label>)}</>:<AddressFields/>}<button>Lưu địa chỉ</button></form>{error&&<p role="alert">{error}</p>}<Load result={result}>{rows=><ul>{rows.map(a=><li key={a.id}>{a.recipient} · {a.address_line}, {a.locality} <button onClick={()=>setEditing(a)}>Sửa</button><button onClick={async()=>{try{await store(`addresses/${a.id}`,{method:"DELETE"});refresh(v=>v+1)}catch(e){setError((e as Error).message)}}}>Xóa</button></li>)}</ul>}</Load></section>}
+
+const states: Record<string,string>={held:"Đang giữ hàng",pending_payment:"Chờ thanh toán",confirmed:"Đã xác nhận",preparing:"Đang chuẩn bị",shipping:"Đang giao / chờ nhận",completed:"Hoàn thành",cancelled:"Đã hủy",expired:"Hết hạn giữ",unpaid:"Chưa thanh toán",pending:"Đang chờ",not_started:"Chưa giao",in_transit:"Đang giao",delivered:"Đã bàn giao"}
+export const orderLabel=(value:string)=>states[value]||value
+function reason(item:Product){return !item.sale_vnd?"Chưa có giá bán được duyệt; chưa thể mua.":item.available<=0?"Chưa có tồn đủ điều kiện bán.":"Sản phẩm chưa đủ điều kiện đặt hàng."}
+
+function Orders(){const [revision,refresh]=useState(0);const [selected,select]=useState("");const [error,setError]=useState("");const list=useStore<(Order&{order_state:string;payment_state:string})[]>("orders","",revision);const detail=useStore<OrderView>(selected?`orders/${selected}`:"","",revision)
+async function action(path:string,body?:unknown){try{await store(path,body?json(body):{method:"POST"});refresh(v=>v+1)}catch(e){setError((e as Error).message)}}
+return <section className="retail-panel"><h1>Đơn của tôi</h1>{error&&<p role="alert">{error}</p>}<Load result={list}>{rows=><ul>{rows.map(o=><li key={o.id}><button onClick={()=>select(o.id)}>{o.id}</button> · {vnd(o.total_vnd)} tiền hàng · {orderLabel(o.order_state)} · {orderLabel(o.payment_state)}{o.status==="reserved"&&<button onClick={()=>action(`orders/${o.id}/cancel`)}>Hủy giữ hàng</button>}</li>)}</ul>}</Load>{selected&&<Load result={detail}>{o=><><OrderSummary order={o}/>{o.fulfillment==="delivery"&&!o.fee_accepted&&o.shipping_fee_vnd!==null&&o.status==="reserved"&&<button onClick={()=>action(`orders/${o.id}/accept-fee`,{version:o.version,evidence:"Khách xác nhận phí"})}>Chấp nhận phí {vnd(o.shipping_fee_vnd)}</button>}</>}</Load>}</section>}
+export type OrderView={id:string;total_vnd:number;status:string;order_state:string;payment_state:string;shipping_state:string;fulfillment:string;version:number;shipping_fee_vnd:number|null;fee_accepted:boolean;recipient:Record<string,string>|null;expires_at:string;items:{sku:string;name:string;price_vnd:number;quantity:number}[];events:{state:string;actor:string;evidence:string;created_at:string}[]}
+export function OrderSummary({order:o}:{order:OrderView}){return <section><h2>Chi tiết đơn {o.id}</h2><p>{orderLabel(o.order_state)} · {orderLabel(o.payment_state)} · {orderLabel(o.shipping_state)}</p><p>{o.fulfillment==="pickup"?"Nhận tại cửa hàng":"Giao đến địa chỉ"} · {Object.values(o.recipient||{}).join(" · ")}</p><ul>{o.items.map(i=><li key={i.sku}>{i.name} × {i.quantity} · {vnd(i.price_vnd*i.quantity)}</li>)}</ul><p>Tiền hàng {vnd(o.total_vnd)} · Phí giao {o.shipping_fee_vnd===null?"Chưa báo phí":vnd(o.shipping_fee_vnd)} · Tổng {o.shipping_fee_vnd===null?"Chờ báo phí":vnd(o.total_vnd+o.shipping_fee_vnd)}</p><p>Hạn giữ: {new Date(o.expires_at).toLocaleString("vi-VN")} · Chưa thu tiền trực tuyến</p><ul>{o.events.map((e,i)=><li key={i}>{orderLabel(e.state)} · {e.actor} · {e.evidence} · {new Date(e.created_at).toLocaleString("vi-VN")}</li>)}</ul></section>}
 
 function Support() {
   const [answer, setAnswer] = useState<{ answer: string; items: Product[] }>()
@@ -199,7 +211,8 @@ export function RetailApp() {
   const [path, setPath] = useState(() => location.hash.slice(1))
   const [version, setVersion] = useState(0)
   const [notice, setNotice] = useState("")
-  const [cart, setCart] = useState(emptyCart)
+  const [cart, setCart] = useState<Cart>(()=>{try{const saved=JSON.parse(localStorage.getItem("retailops-cart-v1")||"null");if(saved&&typeof saved.key==="string"&&/^[0-9a-f-]{36}$/i.test(saved.key)&&Array.isArray(saved.lines)&&saved.lines.length<=30&&saved.lines.every((l:Cart["lines"][number])=>l.item?.id&&Number.isInteger(l.quantity)&&l.quantity>0&&l.quantity<=99))return saved}catch{}return emptyCart()})
+  useEffect(()=>{try{localStorage.setItem("retailops-cart-v1",JSON.stringify(cart))}catch{}},[cart])
   const session = useStore<Account | null>("session", "", version)
   const account = session.data ?? null
   // Route changes keep the current browser session and the in-memory cart.
@@ -230,7 +243,7 @@ export function RetailApp() {
       {id ? <Detail key={id} id={id} add={add} /> : route === "/store/cart" ? <CartPage cart={cart} change={setCart} account={account} /> :
         route === "/store/support" ? <Support /> : route === "/store/orders" ?
           account ? <Orders /> : <p><a href="#/store/account">Đăng nhập</a> để xem đơn.</p> :
-        route === "/store/account" ? <SignIn account={account} refresh={() => setVersion(v => v + 1)} /> : <Listings add={add} />}
+        route === "/store/addresses" ? account ? <AddressBook/> : <p>Đăng nhập để quản lý địa chỉ.</p> : route === "/store/account" ? <SignIn account={account} refresh={() => setVersion(v => v + 1)} /> : <Listings add={add} />}
     </main>
     <footer className="retail-footer"><span>RetailOps · Việt Nam · VND</span><a href="/api/v1/store/open-data">Dữ liệu mở ODbL</a><a href="#/admin">Nhân viên</a></footer>
   </div>

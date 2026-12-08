@@ -1,3 +1,4 @@
+import { CheckoutAdmin } from "./CheckoutAdmin";
 import { useEffect, useState } from "react";
 import {
   Activity,
@@ -890,6 +891,7 @@ export function AdminPortal() {
     ].includes(page)
   )
     content = <Dashboard token={token} revision={revision} page={page} />;
+  else if (page === "orders") content = <CheckoutAdmin />;
   else if (page === "catalog")
     content = (
       <CatalogPanel {...shared} facets={facets.data} sources={sources.data} />

@@ -422,6 +422,8 @@ def confirm_hold(order_id: UUID, body: ConfirmHold, db: DB, role: Staff):
     from retailops.store.stock import close_hold
     with db.transaction():
         order = required(db,"SELECT id,status,expires_at<=now() AS overdue FROM retail.orders WHERE id=%s FOR UPDATE",(order_id,))
+        if db.execute('SELECT managed FROM retail.orders WHERE id=%s',(order_id,)).fetchone()['managed']:
+            raise HTTPException(409,'Dùng quy trình xử lý đơn để xác nhận xuất')
         if order['status'] == 'confirmed':
             return {'id':order_id,'status':'confirmed'}
         if order['status'] != 'reserved':
