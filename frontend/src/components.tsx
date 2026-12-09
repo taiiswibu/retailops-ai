@@ -1,21 +1,18 @@
-import { AlertTriangle, ArrowUpRight, CalendarDays, Database, RefreshCw } from "lucide-react"
+import { ArrowUpRight, CalendarDays, Database } from "lucide-react"
 import { useEffect, useState, type ReactNode } from "react"
 import type { Kpis, Report } from "./api"
 import { count, coverageText, money, periodText } from "./format"
+import { Card, EmptyState, ErrorState, KpiCard, LoadingState } from "./ui"
+import { formatError } from "./ui/formatters"
 
 export function Panel({ title, subtitle, action, children }: { title: string; subtitle?: string; action?: ReactNode;
   children: ReactNode }) {
-  return <section className="panel">
-    <header className="panel-head"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{action}</header>
-    {children}
-  </section>
+  return <Card title={title} subtitle={subtitle} action={action}>{children}</Card>
 }
 
 export function Metric({ label, value, note, emphasis = false }: { label: string; value: string; note: string;
   emphasis?: boolean }) {
-  return <div className={`metric${emphasis ? " metric-main" : ""}`}>
-    <div className="metric-label">{label}</div><strong>{value}</strong><small>{note}</small>
-  </div>
+  return <KpiCard label={label} value={value} note={note} emphasis={emphasis} />
 }
 
 export function Metrics({ kpis }: { kpis: Kpis }) {
@@ -41,7 +38,7 @@ export function ReportMeta({ report }: { report: Report<unknown> }) {
 export function Empty({ children = "Không có bản ghi khớp bộ lọc. Thử chọn kỳ hoặc phạm vi khác." }: {
   children?: ReactNode
 }) {
-  return <div className="message empty"><Database size={22} /><p>{children}</p></div>
+  return <EmptyState>{children}</EmptyState>
 }
 
 export function LinkButton({ href, children }: { href: string; children: ReactNode }) {
@@ -57,20 +54,13 @@ export function Remote<T>({ load, children }: { load: (signal: AbortSignal) => P
     load(controller.signal).then(
       value => { if (!controller.signal.aborted) setResult({ value }) },
       error => {
-        if (!controller.signal.aborted) setResult({ error: error instanceof Error ? error.message : "Lỗi tải dữ liệu." })
+        if (!controller.signal.aborted) setResult({ error: formatError(error) })
       },
     )
     return () => controller.abort()
   }, [load, retry])
 
-  if (!result) return <div className="loading-panel" role="status">
-    <div className="loading-bars" aria-hidden="true"><i /><i /><i /></div><span>Đang tải dữ liệu…</span>
-  </div>
-  if ("error" in result) return <div className="message error" role="alert">
-    <AlertTriangle size={24} /><p>{result.error}</p>
-    <button className="button secondary" onClick={() => { setResult(null); setRetry(retry + 1) }}>
-      <RefreshCw size={15} />Thử lại
-    </button>
-  </div>
+  if (!result) return <LoadingState />
+  if ("error" in result) return <ErrorState message={result.error} onRetry={() => { setResult(null); setRetry(retry + 1) }} />
   return children(result.value)
 }

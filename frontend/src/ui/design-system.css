@@ -1,0 +1,171 @@
+/* Shared foundation. Imported last; legacy layout and business behavior stay in their modules. */
+:root {
+  --ds-font: "Segoe UI", system-ui, -apple-system, sans-serif;
+  --ds-text: #18332b;
+  --ds-muted: #52665e;
+  --ds-primary: #17634b;
+  --ds-primary-hover: #104d3a;
+  --ds-canvas: #f4f7f5;
+  --ds-surface: #ffffff;
+  --ds-subtle: #edf4ef;
+  --ds-border: #cbd8d0;
+  --ds-focus: #075eaa;
+  --ds-danger: #a4262c;
+  --ds-info: #165a91;
+  --ds-success: #17634b;
+  --ds-warning: #805000;
+  --ds-space-1: 4px;
+  --ds-space-2: 8px;
+  --ds-space-3: 12px;
+  --ds-space-4: 16px;
+  --ds-space-6: 24px;
+  --ds-space-8: 32px;
+  --ds-radius-sm: 6px;
+  --ds-radius: 12px;
+  --ds-radius-lg: 16px;
+  --ds-shadow: 0 2px 8px #18332b0a;
+  --ds-shadow-raised: 0 16px 48px #18332b24;
+  --blue: var(--ds-primary);
+  --muted: var(--ds-muted);
+  --border: var(--ds-border);
+  --panel: var(--ds-surface);
+  font-family: var(--ds-font);
+  color: var(--ds-text);
+  background: var(--ds-canvas);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { font-family: var(--ds-font); font-size: 16px; line-height: 1.5; }
+:is(.retail-shell, .admin-shell, .shell) { font-family: var(--ds-font); color: var(--ds-text); background: var(--ds-canvas); }
+:is(.retail-shell, .admin-shell, .shell) :focus-visible, :focus-visible { outline: 3px solid var(--ds-focus); outline-offset: 3px; }
+:is(button, input, select, textarea) { font: inherit; }
+:is(button, input, select, textarea, summary) { touch-action: manipulation; }
+:is(.retail-shell, .admin-shell, .shell) :is(h2, h3) { color: var(--ds-text); }
+:is(.retail-shell, .admin-shell, .shell) :is(.panel, .retail-panel, .retail-card, .metric, .retail-detail), .ds-card {
+  background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius); box-shadow: var(--ds-shadow);
+}
+:is(.retail-shell, .admin-shell, .shell) :is(.panel-head, .retail-bar, .retail-footer, .admin-header) { border-color: var(--ds-border); }
+:is(.retail-shell, .admin-shell, .shell) .button, .ds-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--ds-space-2);
+  min-height: 44px; max-width: 100%; padding: 10px 16px; border: 1px solid var(--ds-primary);
+  border-radius: var(--ds-radius-sm); background: var(--ds-primary); color: white;
+  font: 600 14px/1.4 var(--ds-font); text-align: center; text-decoration: none; cursor: pointer;
+}
+:is(.retail-shell, .admin-shell, .shell) .button:is(.primary, :not(.secondary)):hover:not(:disabled), .ds-button.primary:hover:not(:disabled) {
+  background: var(--ds-primary-hover); border-color: var(--ds-primary-hover); color: white;
+}
+:is(.retail-shell, .admin-shell, .shell) .button.secondary, .ds-button.secondary {
+  color: var(--ds-text); background: var(--ds-surface); border-color: var(--ds-border);
+}
+:is(.retail-shell, .admin-shell, .shell) .button.secondary:hover:not(:disabled), .ds-button.secondary:hover:not(:disabled) { background: var(--ds-subtle); }
+:is(.retail-shell, .admin-shell, .shell) .button.danger, .ds-button.danger { background: var(--ds-danger); border-color: var(--ds-danger); color: white; }
+:is(.retail-shell, .admin-shell, .shell) button:disabled, .ds-button:disabled { opacity: .55; cursor: not-allowed; }
+:is(.retail-shell, .admin-shell, .shell) :is(input:not([type=checkbox]):not([type=radio]), select, textarea), .ds-field :is(input, select) {
+  min-width: 0; max-width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-sm); color: var(--ds-text); background: var(--ds-surface); font: inherit;
+}
+:is(.retail-shell, .admin-shell, .shell) label, .ds-field label { min-width: 0; font-size: 14px; font-weight: 600; }
+input::placeholder, textarea::placeholder { color: var(--ds-muted); opacity: 1; }
+[aria-invalid=true] { border-color: var(--ds-danger) !important; }
+.ds-field { display: grid; gap: var(--ds-space-1); min-width: 0; }
+.ds-field :is(input, select) { width: 100%; }
+.ds-field small { color: var(--ds-muted); font-size: 13px; }
+.ds-field small[role=alert] { color: var(--ds-danger); }
+.ds-search { position: relative; min-width: 0; }
+.ds-search > svg { position: absolute; bottom: 13px; left: 12px; color: var(--ds-muted); pointer-events: none; }
+.ds-search input { padding-left: 38px !important; }
+.ds-filters { display: flex; align-items: end; flex-wrap: wrap; gap: var(--ds-space-3); margin-block: var(--ds-space-4); }
+.ds-filters > :not(button) { flex: 1 1 180px; }
+.ds-card { padding: var(--ds-space-4); min-width: 0; }
+.ds-card .panel-head { padding: 0 0 var(--ds-space-3); margin-bottom: var(--ds-space-4); }
+.ds-card .panel-head h2 { font-size: 18px; font-weight: 700; }
+.ds-card .panel-head p { color: var(--ds-muted); }
+:is(.retail-shell, .admin-shell, .shell) .metric { padding: var(--ds-space-4); }
+:is(.retail-shell, .admin-shell, .shell) .metric strong { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+:is(.retail-shell, .admin-shell, .shell) .metric-main strong, .retail-price strong { color: var(--ds-primary); }
+.ds-kpi { display: grid; gap: var(--ds-space-2); }
+.ds-table-region { overflow: auto; max-width: 100%; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); }
+.ds-table-region table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ds-table-region caption { text-align: left; padding: 12px; color: var(--ds-muted); }
+.ds-table-region :is(th, td) { padding: 12px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--ds-border); }
+.ds-table-region th { background: var(--ds-subtle); font-weight: 650; }
+.ds-table-region th[scope=row] { background: var(--ds-surface); }
+.ds-table-region tr:last-child td { border-bottom: 0; }
+.ds-table-region .numeric { text-align: right; font-variant-numeric: tabular-nums; }
+.ds-pagination { display: flex; align-items: center; justify-content: end; flex-wrap: wrap; gap: var(--ds-space-3); margin-block: var(--ds-space-4); font-size: 14px; }
+.ds-badge { display: inline-flex; align-items: center; max-width: 100%; gap: 4px; padding: 4px 9px; border: 1px solid currentColor; border-radius: 999px; font-size: 13px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.ds-neutral { color: #465a52; background: #f0f3f1; }
+.ds-info { color: var(--ds-info); background: #eef6ff; }
+.ds-success { color: var(--ds-success); background: #eaf5ef; }
+.ds-warning { color: var(--ds-warning); background: #fff5dc; }
+.ds-danger { color: var(--ds-danger); background: #fff0f0; }
+.ds-tabs [role=tablist] { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--ds-border); margin-bottom: 16px; }
+.ds-tabs [role=tab] { min-height: 44px; padding: 10px 16px; color: var(--ds-muted); background: transparent; border: 0; border-bottom: 3px solid transparent; font-weight: 600; }
+.ds-tabs [role=tab][aria-selected=true] { color: var(--ds-primary); border-bottom-color: var(--ds-primary); }
+.ds-dropdown { position: relative; display: inline-block; max-width: 100%; }
+.ds-dropdown summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 10px 14px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); cursor: pointer; font-size: 14px; }
+.ds-dropdown summary::-webkit-details-marker { display: none; }
+.ds-dropdown-content { position: absolute; top: calc(100% + 4px); right: 0; z-index: 25; display: grid; gap: 4px; min-width: min(230px, 80vw); padding: 8px; background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); box-shadow: var(--ds-shadow-raised); }
+.ds-dropdown-content :is(a, button) { padding: 10px; min-height: 44px; text-align: left; border-radius: 4px; }
+.ds-dropdown-content :is(a, button):hover { background: var(--ds-subtle); }
+.ds-dialog { position: fixed; inset: 0; margin: auto; width: min(600px, calc(100% - 32px)); max-width: 100%; max-height: calc(100dvh - 32px); padding: 0; color: var(--ds-text); background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-lg); box-shadow: var(--ds-shadow-raised); overflow: auto; }
+.ds-dialog::backdrop { background: #102e2370; }
+.ds-dialog > header { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; background: var(--ds-surface); border-bottom: 1px solid var(--ds-border); padding: 16px 24px; z-index: 1; }
+.ds-dialog > header h2 { font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
+.ds-dialog-body { padding: var(--ds-space-6); overflow-wrap: anywhere; }
+.ds-dialog.ds-drawer { margin: 0 0 0 auto; height: 100dvh; max-height: 100dvh; width: min(720px, 100%); border-radius: 16px 0 0 16px; }
+.ds-detail { padding: 16px; background: var(--ds-subtle); border-radius: var(--ds-radius-sm); overflow-wrap: anywhere; }
+.ds-detail h3 { font-weight: 700; margin-bottom: 8px; }
+.ds-state { display: grid; gap: 12px; justify-items: start; padding: 24px; margin-block: 12px; border: 1px solid var(--ds-border); border-radius: var(--ds-radius); background: var(--ds-surface); min-width: 0; overflow-wrap: anywhere; }
+.ds-state h3 { font-weight: 700; }
+.ds-state > p { margin: 0 !important; }
+.ds-state .ds-skeleton { width: min(480px, 100%); }
+.ds-error { border-color: var(--ds-danger); }
+.ds-error > svg { color: var(--ds-danger); }
+.ds-skeleton { display: grid; gap: 10px; width: 100%; }
+.ds-skeleton span { display: block; height: 14px; border-radius: 4px; background: var(--ds-subtle); animation: ds-pulse 1.5s ease-in-out infinite alternate; }
+.ds-skeleton span:last-child { width: 65%; }
+.ds-id { font: 12px/1.6 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; word-break: break-word; }
+.ds-spin { animation: ds-spin 1.1s linear infinite; }
+.ds-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-4); min-width: 0; }
+.ds-tabs, .ds-tabs [role=tabpanel] { min-width: 0; }
+/* Keep the previous canvas size inside its chart until ResizeObserver resizes it. */
+.plot { min-width: 0; max-width: 100%; overflow: hidden; }
+.ds-inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2); }
+.ds-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ds-space-4); }
+.ds-swatches { display: flex; flex-wrap: wrap; gap: 12px; }
+.ds-swatches span { padding: 16px; border-radius: var(--ds-radius-sm); color: white; font-weight: 600; }
+.admin-sidebar, .sidebar { background: #122e25; color: #dcebe3; }
+.admin-sidebar nav a { font-size: 14px; min-height: 44px; display: flex; align-items: center; }
+.admin-sidebar nav a[aria-current=page] { background: var(--ds-primary); color: white; }
+.admin-sidebar nav a:hover { background: #204637; }
+.admin-sidebar summary { color: #bfd8ca; min-height: 44px; font-size: 12px; }
+.admin-brand small { color: #bfd8ca; }
+.admin-store { color: #dcebe3; min-height: 44px; }
+.admin-header { height: auto; min-height: 72px; font-size: 14px; color: var(--ds-muted); }
+.admin-header .admin-user { min-width: 0; overflow-wrap: anywhere; flex: 1; }
+.admin-heading h1 { font-size: clamp(24px, 3vw, 32px); }
+.admin-heading p { font-size: 12px; color: var(--ds-muted); }
+.retail-bar nav a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 4px; }
+.retail-hero { background: var(--ds-subtle); border-radius: var(--ds-radius-lg); }
+.retail-shell .retail-alert, .admin-notice { background: #eaf5ef; color: var(--ds-text); }
+.admin-error { background: #fff0f0; color: var(--ds-danger); }
+.admin-menu-button { display: none !important; }
+.skip-link { z-index: 40; color: var(--ds-text); border: 2px solid var(--ds-focus); }
+@keyframes ds-spin { to { transform: rotate(360deg); } }
+@keyframes ds-pulse { to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; scroll-behavior: auto !important; transition: none !important; } }
+@media (max-width: 850px) {
+  .admin-menu-button { display: inline-flex !important; }
+  .admin-sidebar.open { z-index: 30; width: min(280px, 80vw); }
+  .admin-header { gap: 8px; }
+  .ds-columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .ds-card, .ds-dialog-body { padding: 16px; }
+  .ds-dialog > header { padding: 12px 16px; }
+  .ds-pagination { justify-content: start; gap: 8px; }
+  .ds-pagination .button { padding-inline: 10px; }
+  .ds-dialog.ds-drawer { border-radius: 0; }
+  .admin-heading .data-mode { font-size: 12px; }
+}

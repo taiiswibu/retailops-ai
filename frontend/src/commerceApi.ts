@@ -1,3 +1,5 @@
+import { formatDate, formatMoney } from "./ui/formatters"
+
 export type Product = {
   sku: string; description: string; price_gbp: string; source_sha256: string
   source_sheet: string; source_row: number; observed_on: string
@@ -51,11 +53,11 @@ export function json(method: string, body: unknown): RequestInit {
 }
 
 export function gbp(value: string | number) {
-  return new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" }).format(Number(value))
+  return formatMoney(value, "GBP")
 }
 
 export function money(value: string | number, currency: "GBP" | "VND") {
-  return currency === "GBP" ? gbp(value) : new Intl.NumberFormat("vi-VN", { style: "currency", currency }).format(Number(value))
+  return formatMoney(value, currency)
 }
 
 export function orderAmount(order: Order) {
@@ -68,5 +70,5 @@ export function productAmount(product: Product) {
 }
 
 export function dateTime(value: string) {
-  return new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" }).format(new Date(value))
+  return formatDate(value)
 }

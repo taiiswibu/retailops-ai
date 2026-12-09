@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { formatMoney } from "./ui/formatters"
 
 export type Product = {
   name_vi_origin?: "source" | "editorial_translation" | null;
@@ -50,6 +51,6 @@ export function useStore<T>(path: string, token = "", revision = 0) {
   return state
 }
 
-export const vnd = (value: number) => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(value)
+export const vnd = formatMoney
 export const label = (item: Product) => item.name_vi || item.name
 export const json = (body: unknown, method = "POST"): RequestInit => ({ method, body: JSON.stringify(body) })
