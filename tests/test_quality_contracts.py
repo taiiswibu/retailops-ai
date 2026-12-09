@@ -1,4 +1,27 @@
 import pytest
+
+
+def test_browser_fixture_does_not_dispatch_to_demo(monkeypatch):
+    from retailops import demo_runtime, quality_fixture
+    import os
+
+    def inherited_demo(_root):
+        monkeypatch.setenv('RETAILOPS_REPORT_DELIVERY_WEBHOOK', 'http://127.0.0.1:5683/webhook/retailops-master-delivery')
+        monkeypatch.setenv('RETAILOPS_SERVICE_TOKEN', 'demo-local-service-only')
+        monkeypatch.setenv('RETAILOPS_DEMO_SHOPPING_ENABLED', '1')
+
+    monkeypatch.setattr(demo_runtime, 'configure', inherited_demo)
+    for key in ('PGDATABASE', 'RETAILOPS_DEMO', 'APP_ENV', 'RETAILOPS_REQUIRE_STAFF',
+                'RETAILOPS_CATALOG_WORKER', 'RETAILOPS_EXPIRATION_WORKER', 'RETAILOPS_DELIVERY',
+                'RETAILOPS_ALLOW_UNCLASSIFIED_RECEIPT', 'RETAILOPS_SERVICE_TOKEN', 'RETAILOPS_REPORT_DELIVERY_WEBHOOK'):
+        monkeypatch.setenv(key, os.getenv(key, ''))
+    quality_fixture.configure('unused')
+    assert os.environ['PGDATABASE'].startswith('retailops_test_')
+    assert os.environ['RETAILOPS_DEMO'] == '0'
+    assert os.environ['RETAILOPS_DELIVERY'] == 'mock'
+    assert os.environ['RETAILOPS_REPORT_DELIVERY_WEBHOOK'] == ''
+    assert os.environ['RETAILOPS_SERVICE_TOKEN'] == 'fixture-service'
+    assert 'RETAILOPS_DEMO_SHOPPING_ENABLED' not in os.environ
 from fastapi import HTTPException
 from starlette.requests import Request
 

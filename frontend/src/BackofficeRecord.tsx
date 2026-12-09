@@ -5,7 +5,7 @@ export const isTechnicalField = (key: string) => key === 'id' || key.endsWith('_
 export function RecordValue({ name, value }: { name: string; value: unknown }) {
   if (value == null) return <>Chưa có dữ liệu</>
   if (['state','status'].includes(name) && typeof value === 'string') {
-    const labels: Record<string,string> = {draft:'Nháp',submitted:'Chờ duyệt',approved:'Đã duyệt',rejected:'Từ chối',cancelled:'Đã hủy',partially_received:'Nhận một phần',received:'Đã nhận đủ',active:'Đang sử dụng',blocked:'Bị khóa',closed:'Đã đóng',completed:'Hoàn tất'}
+    const labels: Record<string,string> = {draft:'Nháp',submitted:'Chờ duyệt',pending:'Chờ duyệt',approved:'Đã duyệt',rejected:'Từ chối',cancelled:'Đã hủy',partially_received:'Nhận một phần',received:'Đã nhận đủ',active:'Đang sử dụng',blocked:'Bị khóa',closed:'Đã đóng',completed:'Hoàn tất',succeeded:'Lượt chạy hoàn tất',failed:'Lỗi đã ghi',running:'Đang thực thi',queued:'Đang chờ',sending:'Đang gửi',sent:'Đã gửi',unknown:'Cần đối soát'}
     if (labels[value]) return <>{labels[value]}</>
   }
   if (typeof value === 'boolean') return <>{value ? 'Có' : 'Không'}</>

@@ -3,13 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node --check runner.mjs && node --check review-drill.mjs && node --check release.mjs && node --check design-system.mjs && node --check design-review.mjs && node --check catalog-standardization.mjs && node --check storefront-redesign.mjs",
+    "check": "node --check runner.mjs && node --check review-drill.mjs && node --check release.mjs && node --check design-system.mjs && node --check design-review.mjs && node --check catalog-standardization.mjs && node --check storefront-redesign.mjs && node --check backoffice-redesign.mjs && node --check automation-redesign.mjs",
     "test:formatters": "node --test formatters.test.mjs",
     "test:design-system": "node design-system.mjs",
     "test:design-review": "node design-review.mjs",
     "test:catalog-standardization": "node catalog-standardization.mjs",
     "test:storefront": "node storefront-redesign.mjs",
-    "test:backoffice": "node backoffice-redesign.mjs"
+    "test:backoffice": "node backoffice-redesign.mjs",
+    "test:automation": "node automation-redesign.mjs"
   },
   "dependencies": {"playwright": "1.66.0-alpha-2026-11-18"}
 }

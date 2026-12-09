@@ -26,7 +26,7 @@ import "./admin.css";
 import { SupplierPage, PurchasePage, InventoryRecords, StocktakePage, InventoryAnalytics, InventoryPolicy } from "./InventoryAdmin";
 import { StaffUsers } from "./StaffUsers";
 import { DesignSystemPage } from "./ui/DesignSystemPage";
-import { Input, nativeDateHint, StatusBadge, TableRegion } from "./ui";
+import { Drawer, Input, nativeDateHint, StatusBadge, TableRegion } from "./ui";
 import { formatDate } from "./ui/formatters";
 
 type Row = Record<string, unknown>;
@@ -58,6 +58,9 @@ type Report = {
   delivery_mode: string | null;
 };
 type ReportDetail = Report & {
+  delivery_digest: string | null;
+  generated_by: string;
+  approved_by: string | null;
   delivery: Row[];
   parts: Row[];
   versions: {
@@ -79,6 +82,9 @@ function display(value: unknown): string {
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 const labels: Record<string, string> = {
+  input_tokens: 'Token vào',
+  output_tokens: 'Token ra',
+  service: 'Dịch vụ',
   metric: "Chỉ số",
   value: "Giá trị",
   title: "Báo cáo",
@@ -307,7 +313,9 @@ function Approval({
   reportId?: string;
 }) {
   const reports = useStore<Report[]>("staff/reports", token, revision);
-  const mode = useStore<{ demo?: boolean }>("status");
+  const mode = useStore<{ demo?: boolean; test_environment?: boolean }>("status");
+  const [reportQuery,setReportQuery] = useState("");
+  const [reportState,setReportState] = useState("all");
   const requestedId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reportId) ? reportId : "";
   const [id, setId] = useState(requestedId);
   const resultHeading = useRef<HTMLHeadingElement>(null);
@@ -325,8 +333,8 @@ function Approval({
     );
   }
   return (
-    <>
-      <Panel title="Báo cáo và lịch sử">
+    <div className="approval-layout">
+      <Panel title="Báo cáo cần quyết định">
         {mode.data?.demo && <p>DEMO · Gửi Telegram được mô phỏng, không gửi tin thật. Phê duyệt và gửi là hai bước riêng theo phiên bản báo cáo.</p>}
         <button
           className="button primary"
@@ -336,28 +344,27 @@ function Approval({
         >
           Tạo nháp Sales retail
         </button>
-        <Load result={reports}>
-          {(items) => (
-            <Table
-              rows={items.map(r => ({...r, title:r.content.split('\n')[0]}))}
-              columns={[
-                "title",
-                "state",
-                "version",
-                "created_at",
-                "delivery_mode",
-              ]}
-              onRow={(r) => setId(String(r.id))}
-            />
-          )}
-        </Load>
+        <div className="admin-search"><label>Tìm báo cáo<input value={reportQuery} onChange={e=>setReportQuery(e.target.value)} maxLength={120}/></label><label>Trạng thái báo cáo<select value={reportState} onChange={e=>setReportState(e.target.value)}>{[['all','Tất cả'],['draft','Nháp'],['pending','Chờ duyệt'],['rejected','Cần chỉnh sửa'],['approved','Đã duyệt'],['sent','Đã gửi'],['unknown','Cần đối soát'],['failed','Lỗi gửi']].map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label></div>
+        <p className="admin-meta">Tối đa 20 báo cáo gần nhất từ API; bộ lọc chỉ trong tập này.</p>
+        <Load result={reports}>{items=>{
+          const filtered=items.filter(r=>(reportState==="all"||r.state===reportState)&&r.content.toLocaleLowerCase('vi-VN').includes(reportQuery.toLocaleLowerCase('vi-VN')));
+          return filtered.length?<ul className="approval-list">{filtered.map(r=><li key={r.id}><button type="button" data-report-id={r.id} aria-pressed={id===r.id} onClick={()=>setId(r.id)}><strong>{r.content.split('\n')[0]}</strong><span><StatusBadge domain="workflow" value={r.state}/> · Phiên bản {r.version}</span><small>{formatDate(r.created_at)}</small></button></li>)}</ul>:<p>Không có báo cáo phù hợp. Thử đổi bộ lọc hoặc tạo nháp theo dữ liệu hiện có.</p>
+        }}</Load>
       </Panel>
       {id && (
         <Load result={detail}>
           {(r) => (
-            <Panel title={`Phiên bản ${r.version} · ${r.state}`}>
+            <Panel title={`Nội dung cần quyết định · Phiên bản ${r.version}`}>
+              <p><StatusBadge domain="workflow" value={r.state}/> · {mode.data?.demo||mode.data?.test_environment?"Đích mô phỏng qua n8n, không Telegram thật":"Đích Telegram theo cấu hình đã duyệt"}</p>
+              <p>Kiểm nội dung, nguồn, kỳ dữ liệu và hành động đề xuất bên dưới. Duyệt chỉ có hiệu lực với phiên bản này; gửi là bước riêng.</p>
               <h3 ref={resultHeading} tabIndex={-1} className="report-result-heading">Kết quả báo cáo · Phiên bản {r.version}</h3>
               <pre className="admin-report">{r.content}</pre>
+              <section className="approval-evidence"><h3>Nguồn và giới hạn của phiên bản hiện tại</h3>
+                {r.versions.filter(v=>v.version===r.version).map(v=><div key={v.version}>
+                  <p>{Array.isArray(v.evidence.sources)?v.evidence.sources.join(" · "):"Xem bằng chứng gốc gắn với phiên bản; chưa đủ nguồn để suy rộng kết luận."}</p>
+                  {Array.isArray(v.evidence.limitations)&&<ul>{v.evidence.limitations.map((item,index)=><li key={index}>{String(item)}</li>)}</ul>}
+                </div>)}
+              </section>
               {["draft", "rejected"].includes(r.state) && (
                 <form
                   onSubmit={(e) => {
@@ -406,7 +413,7 @@ function Approval({
                       className="button primary"
                       onClick={() => review("approve", r.version)}
                     >
-                      Phê duyệt
+                      Duyệt phiên bản {r.version}
                     </button>
                     <form
                       className="admin-search"
@@ -436,14 +443,16 @@ function Approval({
                   <button
                     className="button primary"
                     onClick={() => {
-                      if (confirm(mode.data?.demo ? "Gửi mô phỏng DEMO, không gửi Telegram thật?" : "Gửi báo cáo này đến Telegram đã cấu hình?"))
+                      if (confirm(mode.data?.demo || mode.data?.test_environment ? "Gửi mô phỏng, không gửi Telegram thật?" : "Gửi báo cáo này đến Telegram đã cấu hình?"))
                         void review("send", r.version);
                     }}
                   >
-                    {mode.data?.demo ? "Xếp hàng gửi mô phỏng qua n8n" : "Xếp hàng gửi Telegram qua n8n"}
+                    {mode.data?.demo || mode.data?.test_environment ? "Xếp hàng gửi mô phỏng qua n8n" : "Xếp hàng gửi Telegram qua n8n"}
                   </button>
                 )}
               </div>
+
+              <details className="automation-disclosure"><summary>Định danh, digest và trạng thái gốc</summary><RecordDetails row={{id:r.id,version:r.version,state:r.state,delivery_digest:r.delivery_digest,generated_by:r.generated_by,approved_by:r.approved_by}} labels={{id:"Mã báo cáo",version:"Phiên bản",state:"Trạng thái",delivery_digest:"Digest phê duyệt",generated_by:"Nguồn tạo",approved_by:"Người duyệt"}}/></details>
               <h3>Bằng chứng và phiên bản</h3>
               {r.versions.map((v) => (
                 <details key={v.version}>
@@ -464,87 +473,60 @@ function Approval({
           )}
         </Load>
       )}
-    </>
+      {!id&&<section className="backoffice-section"><h2>Chọn báo cáo để xem quyết định</h2><p>Nội dung và evidence xuất hiện trước hành động duyệt. Nháp cần chỉnh sửa hoặc trình duyệt đúng phiên bản.</p></section>}
+    </div>
   );
 }
 
-function Agents({
-  token,
-  revision,
-  action,
-}: {
-  token: string;
-  revision: number;
-  action: Action;
-}) {
-  const [start,setStart] = useState("");
-  const [end,setEnd] = useState("");
-  return (
-    <>
-      <Panel title="Kỳ báo cáo">
-        <div className="admin-search">
-          <Input label="Từ ngày" aria-label="Báo cáo từ ngày" type="date" value={start} onChange={e=>setStart(e.target.value)} hint={nativeDateHint} />
-          <Input label="Đến ngày" aria-label="Báo cáo đến ngày" type="date" value={end} onChange={e=>setEnd(e.target.value)} hint={nativeDateHint} />
+function Agents({token, revision, action}: {token:string;revision:number;action:Action}) {
+  const [start,setStart] = useState(""); const [end,setEnd] = useState("");
+  const agents=useStore<Agent[]>("staff/agents",token,revision);
+  const qa=useStore<{runs:QualityRun[];n8n:Row;openclaw:Row}>("staff/quality/operations",token,revision);
+  return <>
+    <p className="admin-intro">Chọn công việc, xem kết quả và quyết định bước tiếp. Agent chỉ tạo nháp hoặc đề xuất trong quyền hiện có.</p>
+    <details className="automation-disclosure"><summary>Kỳ báo cáo và điều kiện chạy</summary>
+      <div className="admin-search"><Input label="Từ ngày" aria-label="Báo cáo từ ngày" type="date" value={start} onChange={e=>setStart(e.target.value)} hint={nativeDateHint}/><Input label="Đến ngày" aria-label="Báo cáo đến ngày" type="date" value={end} onChange={e=>setEnd(e.target.value)} hint={nativeDateHint}/></div>
+      <p>Để trống: 30 ngày gần nhất giờ Việt Nam. Sales và AI Ops theo kỳ; catalog/kho là hiện trạng. SQL/rules dựng số liệu, LLM chỉ hỗ trợ chọn finding có evidence. Chạy xong chưa đồng nghĩa đã duyệt hoặc gửi.</p>
+    </details>
+    <Load result={agents}>{items=><section className="automation-task-list" aria-label="Tác vụ Agent">
+      {items.filter(a=>a.id!=="inventory").map(a=><article className="automation-task" key={a.id}>
+        <div><h2>{a.id==="admin"?"Admin / Inventory Agent":a.id==="ai-ops"?"AI Operations Agent":a.id==="support"?"Shopping Assistant":a.name}</h2><p>{a.purpose}</p>
+          <p className="admin-meta">Phụ trách: {a.id==="ai-ops"?"IT Operations":a.id==="support"?"Nhân viên chăm sóc khách hàng":"Quản lý cửa hàng"}</p></div>
+        <div>{a.id==="admin"&&<p className="admin-meta">Lượt Admin gần nhất</p>}<p>{a.latest?<StatusBadge domain="agent" value={String(a.latest.state)}/>:"Chưa có lượt chạy"}</p><p className="admin-meta">{a.latest?`Lần gần nhất: ${formatDate(String(a.latest.started_at))}`:"Chưa có kết quả để kết luận"}</p>
+          {Boolean(a.latest?.error) && <p role="note">Có lỗi đã ghi. IT mở lịch sử để điều tra trước khi chạy lại.</p>}
+          <p>{a.id==="support"?"Giá/tồn phải dựa trên catalog; đơn hàng chỉ theo chủ sở hữu đã đăng nhập.":"Mở kết quả để kiểm nguồn, owner và giới hạn trước khi quyết định."}</p>
+          {typeof a.latest?.report_id==="string"&&a.latest.report_id&&<a className="button secondary" href={`#/admin/approvals?report=${encodeURIComponent(a.latest.report_id)}`}>Mở kết quả báo cáo</a>}
+          <details><summary>Điều kiện, công cụ và thao tác</summary><p>Công cụ được phép: {a.tools.join(" · ")}. Đây là quyền/capability, không phải số tool call đã thực thi.</p>
+            {a.manual?<button className="button primary" onClick={()=>action(`staff/agents/${a.id}/run`,json({key:crypto.randomUUID(),start:start||null,end:end||null}))}>Tạo nháp {a.name}</button>:<a href="#/store">Mở trợ lý tại cửa hàng</a>}
+            {a.id==="admin"&&<><p>Inventory Agent chạy quy tắc riêng và có lượt/kết quả riêng. Xem lịch sử thực thi để đối chiếu; không dùng trạng thái Admin ở trên làm kết quả Inventory.</p><button className="button secondary" onClick={()=>action("staff/agents/inventory/run",json({key:crypto.randomUUID()}))}>Tạo nháp kiểm tra kho bằng quy tắc</button></>}
+          </details><a href="#/admin/runs">Lịch sử thực thi</a>
         </div>
-        <p>Để trống: 30 ngày gần nhất, giờ Việt Nam. Sales và AI Ops theo kỳ; tồn kho, hạn dùng, catalog của Admin là hiện trạng. Ba Agent tạo nháp để quản lý xem, sửa và duyệt.</p>
-        <a href="#/admin/approvals">Mở Approval Center</a>
-      </Panel>
-      <Load result={useStore<Agent[]>("staff/agents", token, revision)}>
-        {(agents) => (
-          <div className="admin-agent-grid">
-            {agents.map((a) => (
-              <Panel key={a.id} title={a.name} subtitle={a.purpose}>
-                <p>{a.latest ? <StatusBadge domain="agent" value={String(a.latest.state)} /> : "Chưa có lượt chạy"}</p>
-                {a.latest && (
-                  <p>Lần gần nhất: {formatDate(String(a.latest.started_at))}</p>
-                )}
-                <details><summary>Chi tiết kỹ thuật và công cụ</summary>
-                <p>Nguồn / công cụ {a.tools.join(" · ")}</p>
-                <p>Chế độ {String(a.latest?.mode || a.mode)} · Trạng thái gốc {a.latest ? display(a.latest.state) : "Chưa có lượt chạy"}</p>
-                {a.latest && <p>
-                  {String(a.latest.provider || "Local fallback")} · {String(a.latest.model || "Quy tắc + SQL")}
-                  {" · "}Token: {display(a.latest.tokens)} · Dự phòng: {display(a.latest.fallback)}
-                  {" · "}Lỗi: {display(a.latest.error)}
-                </p>}
-                {a.latest && <p>{display(a.latest.started_at)} · {display(a.latest.duration_ms)} ms</p>}
-                </details>
-                {a.manual ? (
-                  <button
-                    className="button primary"
-                    onClick={() =>
-                      action(
-                        `staff/agents/${a.id}/run`,
-                        json({ key: crypto.randomUUID(), ...(a.id!=="inventory" ? {start:start||null,end:end||null}: {}) }),
-                      )
-                    }
-                  >
-                    Chạy {a.name}
-                  </button>
-                ) : (
-                  <p>Thực thi theo câu hỏi ở Storefront.</p>
-                )}
-                {typeof a.latest?.report_id === "string" && a.latest.report_id && <p>
-                  <a href={`#/admin/approvals?report=${encodeURIComponent(a.latest.report_id)}`}>Mở kết quả báo cáo</a>
-                  <small className="agent-result-note">Trạng thái duyệt và gửi được kiểm tra riêng trong báo cáo.</small>
-                </p>}
-              </Panel>
-            ))}
-          </div>
-        )}
-      </Load>
-      <Panel title="Data Collection">
-        <p>
-          Pipeline Python thu thập theo job, có checkpoint và lịch sử. Kết quả ở
-          staging chờ duyệt.
-        </p>
-        <a href="#/admin/sources">Mở thực thi và lịch sử thu thập</a>
-      </Panel>
+      </article>)}
+      {[['browser-qa','Browser QA','Phát hiện lỗi theo kịch bản cố định; TEST riêng cho COD và fault injection.'],['incident','Incident','Gom evidence lỗi, đề xuất xử lý, duyệt và retest; không tự sửa hoặc deploy.']].map(([id,name,purpose])=>{
+        const latest=qa.data?.runs.find(r=>r.agent===id);
+        return <article className="automation-task" key={id}><div><h2>{name}</h2><p>{purpose}</p><p className="admin-meta">Phụ trách: IT Operations và người duyệt</p></div><div>
+          <p>{latest?`Kết quả gần nhất: ${latest.result.status}`:qa.error?"Chưa tải được kết quả":qa.data?"Chưa có lượt chạy":"Đang tải kết quả…"}</p>
+          {latest&&<p className="admin-meta">{formatDate(latest.started_at)} · {latest.result.environment||"Xem phạm vi nguồn"}</p>}
+          <p>Kiểm bằng chứng và phần BLOCKED trước khi quyết định chạy hoặc retest.</p><a className="button secondary" href="#/admin/qa">Xem evidence và bước tiếp theo</a><p><a href="#/admin/runs">Lịch sử thực thi</a></p>
+        </div></article>
+      })}
+    </section>}</Load>
+    <p><a href="#/admin/approvals">Mở Approval Center</a> · <a href="#/admin/workflows">Master Workflow</a> · <a href="#/admin/system">Giám sát dành cho IT</a></p>
+  </>;
+}
+
+function Monitoring({token, revision}: {token:string; revision:number}) {
+  return <>
+    <p>IT Operations đối chiếu từng nguồn trước khi retry. Run, HTTP request, tool call và token có mẫu số khác nhau; không cộng thành tỷ lệ lỗi chung.</p>
+    <details className="automation-disclosure"><summary>Shopping Assistant · provider, token và độ trễ</summary>
       <Load result={useStore<{summary:Row;attempts:Row[]}>("staff/shopping-metrics",token,revision)}>{m =>
         <Panel title="Shopping Assistant · số đo runtime">
           <p>{String(m.summary.runs)} lượt hỏi · {String(m.summary.local_runs)} local · {String(m.summary.fallback_runs)} lượt dự phòng · Trung bình {display(m.summary.latency_ms)} ms</p>
           <Table rows={m.attempts} columns={["provider","model","calls","errors","latency_ms","input_tokens","output_tokens"]} />
           <p>Token chỉ có khi provider trả usage. Không suy ra chi phí; log không lưu nội dung chat hoặc đơn khách.</p>
         </Panel>}</Load>
+    </details>
+    <details className="automation-disclosure"><summary>n8n reporting · execution, HTTP attempts và outbox</summary>
       <Load result={useStore<{attempts:Row[];executions:Row[];outbox:Row[]}>("staff/native-reporting",token,revision)}>{m =>
         <Panel title="n8n · reporting execution và provider HTTP">
           <p>Chỉ các execution reporting đã lưu, không phải toàn bộ execution n8n. Mỗi dòng model là một request HTTP thật qua gateway, gồm retry và vòng lặp Agent. Token thiếu giữ trống.</p>
@@ -552,9 +534,10 @@ function Agents({
           <Table rows={m.attempts} columns={["execution_id","provider","model","outcome","latency_ms","input_tokens","output_tokens"]} />
           <h3>Hàng đợi gửi đã duyệt</h3><Table rows={m.outbox} />
         </Panel>}</Load>
-      <Quality token={token} revision={revision} action={action} />
-    </>
-  );
+    </details>
+    <section className="backoffice-section"><h2>Quota, retry và công cụ</h2><p>Gateway áp quota và allowlist phía server; màn hình này chưa có số đo quota còn lại hoặc chi phí. Token thiếu không được coi là 0. Xem model/attempt trong nguồn riêng và đối soát trước retry khi kết quả gửi chưa rõ.</p><a href="#/admin/runs">Mở lần chạy và chi tiết công cụ đã ghi</a></section>
+    <RunHistory token={token} revision={revision}/>
+  </>;
 }
 
 type QACheck = {name:string;status:string;url:string;steps:string[];code?:string;screenshot?:string};
@@ -566,7 +549,8 @@ function Quality({token,revision,action}:{token:string;revision:number;action:Ac
       <p>Mặc định đọc nghiệp vụ. COD cần fixture TEST riêng; kết quả BLOCKED ghi rõ phần chưa kiểm. Incident là đề xuất cho quản lý duyệt, chưa cho phép sửa hoặc triển khai.</p>
       <button className="button primary" onClick={()=>action("staff/quality/run",json({key:crypto.randomUUID(),suite:"read_only"}))}>Yêu cầu Browser QA qua n8n</button>
       {data.runs.map(run => <details key={run.id}>
-        <summary>{run.agent} · {run.result.status} · {run.result.environment || "Theo QA nguồn"} · {display(run.started_at)}</summary>
+        <summary>{run.agent} · {run.result.status} · {run.result.environment || "Theo QA nguồn"} · {formatDate(run.started_at)}</summary>
+        <p>Phụ trách: IT Operations · Chỉ duyệt phạm vi có evidence, chưa cho phép deploy.</p>
         <p>{run.result.simulated ? "Lỗi mô phỏng trong TEST" : "Kết quả quan sát từ lượt chạy; xem phạm vi kiểm"} · Run {run.id}</p>
         {(run.result.checks || run.result.evidence || []).map(check=><div key={check.name}>
           <strong>{check.name}: {check.status}</strong><p><a href={check.url} target="_blank" rel="noreferrer">{check.url}</a> · {check.code}</p>
@@ -574,7 +558,8 @@ function Quality({token,revision,action}:{token:string;revision:number;action:Ac
         </div>)}
         {!!run.result.logs?.length && <><h3>Log đã lọc</h3><Table rows={run.result.logs} /></>}
         {run.agent==="browser-qa" && <button className="button secondary" onClick={()=>action("staff/quality/incidents",json({run_id:run.id}))}>Tạo đề xuất Incident</button>}
-        {run.result.report_id && <p><a href="#/admin/approvals">Quản lý xem và duyệt đề xuất trong Approval Center</a></p>}
+        {run.agent==="browser-qa"&&<button className="button secondary" onClick={()=>action("staff/quality/run",json({key:crypto.randomUUID(),suite:run.result.environment==="TEST"?"fixture":"read_only",retest_of:run.id}))}>Yêu cầu kiểm lại cùng phạm vi qua n8n</button>}
+        {run.result.report_id && <p><a href={`#/admin/approvals?report=${encodeURIComponent(run.result.report_id)}`}>Quản lý xem và duyệt đề xuất trong Approval Center</a></p>}
       </details>)}
     </Panel>}</Load>;
 }
@@ -588,6 +573,7 @@ function Workflows({
   revision: number;
   action: Action;
 }) {
+  const nativeExecutions = useStore<{executions:Row[]}>("staff/native-reporting",token,revision);
   type Workflows = {
     errors: Row[];
     url: string;
@@ -600,14 +586,16 @@ function Workflows({
       {(data) => (
         <>
           <Panel
-            title="Master Automation"
+            title="Master Workflow · RetailOps"
             action={
               <a href={data.url} target="_blank" rel="noreferrer">
                 Mở n8n
               </a>
             }
           >
-            <Table rows={data.branches} />
+            <p>Một Master RetailOpsDay3Master. Link bên trên mở workflow n8n thật; dữ liệu bên dưới là các bản ghi FastAPI hiện có, không phải bản sao toàn bộ execution n8n.</p>
+            <ol className="workflow-stages" aria-label="Luồng báo cáo và gửi có duyệt">{['Trigger tay / webhook','FastAPI và nguồn dữ liệu','SQL / rules, tùy chọn model','Nháp có evidence','Người quản lý duyệt phiên bản','Outbox và n8n delivery','Kết quả / đối soát'].map(step=><li key={step}>{step}</li>)}</ol>
+            <details><summary>Nhánh, trigger và trạng thái cấu hình</summary><Table rows={data.branches}/></details>
             <div className="admin-actions">
               <button
                 className="button primary"
@@ -627,6 +615,7 @@ function Workflows({
                 Xếp job catalog
               </button>
             </div>
+            <Load result={nativeExecutions}>{m=><><h3>Execution reporting đã lưu</h3><p>Chỉ các execution tạo nháp reporting đã liên kết, không phải mọi execution n8n. Mở Master rồi chọn Executions để đối chiếu mã.</p><ul className="retail-rows">{m.executions.map((execution,index)=><li key={index}><a href={data.url} target="_blank" rel="noreferrer">Execution {String(execution.execution_id)} · mở Master</a><span>{formatDate(String(execution.started_at))} · {String(execution.drafts)} nháp</span></li>)}</ul>{!m.executions.length&&<p>Chưa có execution reporting được ghi.</p>}</>}</Load>
             <p>
               Lịch sử dưới đây là kết quả nghiệp vụ FastAPI đã ghi, liên kết n8n
               mở execution canvas. Lịch catalog đang tắt.
@@ -770,6 +759,7 @@ export function AdminPortal() {
     );
   else if (page === "approvals") content = <Approval {...shared} reportId={new URLSearchParams(routeQuery).get("report") || ""} />;
   else if (page === "agents") content = <Agents {...shared} />;
+  else if (page === "qa") content = <Quality {...shared} />;
   else if (page === "workflows") content = <Workflows {...shared} />;
   else if (page === "runs")
     content = (
@@ -788,7 +778,7 @@ export function AdminPortal() {
   else if (page === "quality")
     content = <QualityPage token={token} revision={revision} />;
   else if (page === "system")
-    content = <SystemPage token={token} revision={revision} />;
+    content = <><SystemPage token={token} revision={revision}/><Monitoring token={token} revision={revision}/></>;
   else
     content = (
       <Panel title={title}>
@@ -956,49 +946,15 @@ function SystemPage({ token, revision }: { token: string; revision: number }) {
     </Load>
   );
 }
-function RunHistory({ token, revision }: { token: string; revision: number }) {
-  const [offset, setOffset] = useState(0);
-  return (
-    <Load
-      result={useStore<Page>(
-        `staff/runs?offset=${offset}&limit=20`,
-        token,
-        revision,
-      )}
-    >
-      {(d) => (
-        <Panel title="Lịch sử thực thi">
-          <Table
-            rows={d.items}
-            columns={[
-              "agent",
-              "mode",
-              "state",
-              "started_at",
-              "duration_ms",
-              "provider",
-              "model",
-              "tokens",
-              "cost",
-              "retry_count",
-              "fallback",
-              "error",
-              "result",
-            ]}
-          />
-          <div className="admin-actions">
-            <button disabled={!offset} onClick={() => setOffset(offset - 20)}>
-              Trang trước
-            </button>
-            <button
-              disabled={!d.has_more}
-              onClick={() => setOffset(offset + 20)}
-            >
-              Trang sau
-            </button>
-          </div>
-        </Panel>
-      )}
-    </Load>
-  );
+function RunHistory({token,revision}: {token:string;revision:number}) {
+  const [offset,setOffset]=useState(0),[q,setQ]=useState("");const [selected,select]=useState<Row|null>(null);
+  const result=useStore<Page>(`staff/runs?offset=${offset}&limit=20`,token,revision);
+  return <Panel title="Lịch sử thực thi">
+    <label>Tìm trong trang hiện tại<input value={q} onChange={e=>setQ(e.target.value)} maxLength={120}/></label>
+    <p className="admin-meta">20 lượt mỗi trang, theo thời điểm bắt đầu. Mở chi tiết để xem token, lỗi, fallback, retry và kết quả server đã ghi.</p>
+    <Load result={result}>{d=><><Table rows={d.items.filter(r=>[r.agent,r.state,r.provider,r.model,r.error].some(v=>String(v||"").toLocaleLowerCase('vi-VN').includes(q.toLocaleLowerCase('vi-VN'))))} columns={["agent","state","started_at","duration_ms","provider","model"]} onRow={select}/>
+      <div className="admin-actions"><button className="button secondary" disabled={!offset} onClick={()=>setOffset(offset-20)}>Trang trước</button><span>Trang {offset/20+1}</span><button className="button secondary" disabled={!d.has_more} onClick={()=>setOffset(offset+20)}>Trang sau</button></div>
+    </>}</Load>
+    {selected&&<Drawer open title="Chi tiết lần chạy" onClose={()=>select(null)}><p>Phạm vi một lượt chạy, không phải tổng execution n8n. Các trường chưa đo giữ trống; kết quả reporting có thể được server rút gọn để bảo vệ dữ liệu.</p><RecordDetails row={selected} labels={labels}/></Drawer>}
+  </Panel>;
 }

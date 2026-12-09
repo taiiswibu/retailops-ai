@@ -18,7 +18,10 @@ def configure(root):
     demo(root)
     os.environ.update(PGDATABASE=NAME, RETAILOPS_DEMO='0', APP_ENV='test',
         RETAILOPS_REQUIRE_STAFF='1', RETAILOPS_CATALOG_WORKER='0', RETAILOPS_EXPIRATION_WORKER='0',
-        RETAILOPS_DELIVERY='mock', RETAILOPS_ALLOW_UNCLASSIFIED_RECEIPT='1')
+        RETAILOPS_DELIVERY='mock', RETAILOPS_ALLOW_UNCLASSIFIED_RECEIPT='1',
+        RETAILOPS_SERVICE_TOKEN='fixture-service', RETAILOPS_REPORT_DELIVERY_WEBHOOK='')
+    # A TEST approval must never dispatch to the DEMO Master inherited from demo().
+    # Queue locally; an explicit TEST service call verifies mock delivery/replay.
     for key in tuple(os.environ):
         if key.startswith(('RETAILOPS_DEMO_SHOPPING_', 'RETAILOPS_REPORTING_', 'RETAILOPS_OPERATIONS_')):
             os.environ.pop(key, None)

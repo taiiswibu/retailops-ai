@@ -43,13 +43,32 @@
 .admin-shell .backoffice-product .retail-photo svg { width: 20px; height: 20px; }
 .admin-shell .admin-table th { text-transform: none; letter-spacing: normal; font-size: 13px; color: var(--ds-text); }
 .admin-shell .admin-user { overflow-wrap: anywhere; }
+.automation-task-list { border-top: 1px solid var(--ds-border); }
+.automation-task { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 32px; padding: 24px 0; border-bottom: 1px solid var(--ds-border); }
+.automation-task h2 { font-size: 21px; font-weight: 600; margin: 0 0 12px; }
+.automation-task p { margin: 8px 0 12px; }
+.automation-task details { margin: 16px 0; }
+.automation-task summary, .automation-disclosure > summary { min-height: 44px; cursor: pointer; padding-block: 12px; }
+.automation-disclosure { border: 1px solid var(--ds-border); padding: 8px 16px; border-radius: var(--ds-radius-sm); background: var(--ds-surface); }
+.approval-layout { display: grid; grid-template-columns: minmax(280px,.7fr) minmax(0,1.3fr); gap: 24px; align-items: start; }
+.approval-list { list-style: none; padding: 0; margin: 16px 0; }
+.approval-list li { border-bottom: 1px solid var(--ds-border); }
+.approval-list button { display: grid; gap: 10px; width: 100%; text-align: left; border: 0; border-radius: 0; padding: 16px 8px; color: var(--ds-text); background: transparent; }
+.approval-list button[aria-pressed=true] { background: var(--ds-subtle); }
+.approval-list strong { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.approval-list small { color: var(--ds-muted); }
+.approval-evidence { padding-block: 16px; }
+.workflow-stages { display: flex; flex-wrap: wrap; gap: 12px 28px; padding: 16px 24px; margin: 16px 0; background: var(--ds-subtle); border-radius: var(--ds-radius-sm); }
+.workflow-stages li { padding: 8px 12px 8px 0; }
 @media (max-width: 900px) {
+  .approval-layout { grid-template-columns: 1fr; }
   .admin-shell .admin-header { padding: 12px 16px; }
   .admin-shell .admin-content { padding: 24px 16px; }
   .backoffice-columns { grid-template-columns: 1fr; }
   .backoffice-summary { gap: 16px; }
 }
 @media (max-width: 600px) {
+  .automation-task { grid-template-columns: 1fr; gap: 8px; }
   .backoffice-summary { grid-template-columns: 1fr; gap: 16px; }
   .backoffice-summary a { grid-template-columns: 1fr auto; align-items: baseline; gap: 8px; padding-bottom: 16px; }
   .backoffice-summary strong { font-size: 24px; }
