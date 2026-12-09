@@ -1,3 +1,11 @@
+# Storefront Redesign · preflight BLOCKED · 09/12/2026
+
+- **Decision/scope:** khách tìm SKU→giỏ→checkout→đơn, persona chưa validation; owner nghiệm thu chủ dự án. Baseline React/CSS/API hiện có, không AI/dependency/prototype mới. Giữ nhận diện và wireframe V2 đã duyệt. [Decision card, DoD, lệnh và blocker](STOREFRONT_REDESIGN.md).
+- **Git:** local/remote catalog cùng `ae4d36f`; đã tạo `feature/storefront-redesign` từ HEAD này tại worktree `_data`. Giữ 27 dòng diff PROGRESS và output có sẵn, không sửa workspace main hoặc tạo nhánh khác. Chỉ commit phần handoff mới; chưa có code redesign.
+- **Preflight thực:** Git2.47.1/Python venv3.12.2/Node26.13.1/npm11.20.0/Docker27.5.1; dependency/Edge có sẵn. PostgreSQL healthy/pg_isready accepting. C chỉ còn~0,73GiB khi lưu evidence (trước đó~0,21–0,33GiB), D~81,52GiB; Docker VHDX nằm trên C. **BLOCKED thiếu dự phòng ổ C**; không build/test/browser/restart, không tải image/browser hoặc xóa DB/volume. Chủ máy giải phóng C rồi đo lại; đề xuất >=5GiB, ưu tiên10GiB trước TEST.
+- **Dữ liệu/runtime:** không business write, không công bố/duyệt lô40; draft/evidence/digest/giá DEMO giữ nguyên theo handoff, chưa đối chiếu lại digest DB. GET status xác minh độc lập DEMO/retailops_demo/revisionae4d36f, frontend4180/API8016 loopback; giữ runtime cũ. Không claim DEMO chạy HEAD mới hoặc nghiệm thu giao diện. Số118/24 và digest trong tài liệu là bằng chứng checkpoint trước.
+- **Paths/next:** chỉ `.gitignore`, docs/{STOREFRONT_REDESIGN,PROGRESS}; evidence local `output/storefront-redesign/{preflight,runtime-before}.json` ngoài Git. Chưa có before/after, test PASS hoặc review cuối. Sau khi đủ disk: triển khai trực tiếp toàn Storefront theo brief, test ghi trên TEST riêng, targeted/TypeScript/build/detector và browser đủ viewport; push rồi DEMO đúngHEAD. Không mở Backoffice/Automation/n8n/OpenClaw/production.
+
 - **Bàn giao kỹ thuật:** đã push eb81edc đúng feature/catalog-standardization và chạy DEMO cùng revision; TypeScript/Vite đạt (warning590,48kB có sẵn). Playwright runtime mới33/33PASS,0error/businesswrite, replay đúng job cũ; lượt replay đầu harness thiếu action header đã sửa/rerun. Commit tiếp theo chỉ QA/docs; restart lại đúng HEAD. Lô40SKU vẫn chờ duyệt, chưa có số sau công bố.
 
 # Catalog Standardization · nháp chờ duyệt · 09/12/2026
