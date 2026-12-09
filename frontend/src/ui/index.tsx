@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type FormHTMLAttributes,
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type FormHTMLAttributes,
   type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react"
 import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Inbox, LoaderCircle, Search, X } from "lucide-react"
 import { formatBusinessId, formatStatus, type StatusDomain, type Tone } from "./formatters"
@@ -11,6 +11,7 @@ export function Button({ variant = "primary", pending = false, className = "", c
 }
 
 type FieldProps = { label: string; hint?: string; error?: string }
+export const nativeDateHint = "Chọn ngày bằng lịch; định dạng ô nhập theo trình duyệt."
 export function Input({ label, hint, error, id, className = "", ...props }: InputHTMLAttributes<HTMLInputElement> & FieldProps) {
   const generated = useId(), fieldId = id || generated
   return <div className={`ds-field ${className}`}><label htmlFor={fieldId}>{label}</label>
@@ -70,9 +71,10 @@ export function StatusBadge({ value, domain }: { value?: string | null; domain: 
 export function Tabs({ label, items, value, onChange }: { label: string; items: { id: string; label: string; content: ReactNode }[];
   value: string; onChange: (value: string) => void }) {
   const id = useId(), root = useRef<HTMLDivElement>(null)
-  return <div className="ds-tabs" ref={root}><div role="tablist" aria-label={label}>
+  return <div className="ds-tabs" ref={root}><div role="tablist" aria-label={label} aria-orientation="horizontal">
     {items.map((item, index) => <button key={item.id} type="button" role="tab" id={`${id}-tab-${item.id}`} aria-controls={`${id}-panel-${item.id}`}
-      aria-selected={value === item.id} tabIndex={value === item.id ? 0 : -1} onClick={() => onChange(item.id)} onKeyDown={event => {
+      aria-selected={value === item.id} tabIndex={value === item.id ? 0 : -1} onClick={() => onChange(item.id)}
+      onFocus={event => event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" })} onKeyDown={event => {
         const next = event.key === "ArrowRight" ? (index + 1) % items.length : event.key === "ArrowLeft" ? (index + items.length - 1) % items.length :
           event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : null
         if (next === null) return
@@ -143,3 +145,18 @@ export function ErrorState({ message, onRetry, reference }: { message: string; o
     {reference && <p>Mã tra cứu: <code>{formatBusinessId(reference)}</code></p>}{onRetry && <Button variant="secondary" onClick={onRetry}>Thử lại</Button>}</div>
 }
 export function BusinessId({ value }: { value: string }) { return <code className="ds-id">{formatBusinessId(value)}</code> }
+
+export function CopyOrderId({ value }: { value: string }) {
+  const [state, setState] = useState<"idle" | "pending" | "copied" | "failed">("idle")
+  useEffect(() => setState("idle"), [value])
+  async function copy() {
+    setState("pending")
+    try { await navigator.clipboard.writeText(value); setState("copied") }
+    catch { setState("failed") }
+  }
+  return <div className="ds-business-id">
+    <span>Mã đơn</span><BusinessId value={value} />
+    <Button variant="secondary" aria-label="Sao chép mã đơn" pending={state === "pending"} onClick={copy}>Sao chép</Button>
+    <p role="status">{state === "copied" ? "Đã sao chép mã đơn đầy đủ" : state === "failed" ? "Chưa sao chép được. Chọn mã đầy đủ để sao chép thủ công." : ""}</p>
+  </div>
+}

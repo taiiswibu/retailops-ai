@@ -27,6 +27,9 @@ test('business timestamps use Vietnam regardless of browser/host timezone', () =
   assert.equal(formatDate(null), 'Chưa có dữ liệu');
 });
 test('status meaning is scoped; success does not become paid or sent', () => {
+  assert.equal(formatStatus('succeeded', 'agent').label, 'Lượt chạy hoàn tất');
+  assert.equal(formatStatus('approved', 'workflow').label, 'Đã duyệt');
+  assert.equal(formatStatus('sent', 'workflow').label, 'Đã gửi');
   assert.equal(formatStatus('completed', 'order').label, 'Hoàn thành');
   assert.equal(formatStatus('unpaid', 'payment').label, 'Chưa thanh toán');
   assert.equal(formatStatus('failed', 'payment').label, 'Thanh toán thất bại');

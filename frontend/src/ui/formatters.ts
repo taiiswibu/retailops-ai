@@ -64,7 +64,7 @@ const statuses: Record<StatusDomain, Record<string, [string, Tone]>> = {
   },
   shipping: { not_started: ["Chưa giao", "neutral"], pending: ["Đang chờ", "warning"], in_transit: ["Đang giao", "info"], delivered: ["Đã bàn giao", "success"], cancelled: ["Đã hủy", "neutral"] },
   agent: {
-    running: ["Đang chạy", "info"], queued: ["Đang chờ chạy", "warning"], succeeded: ["Đã hoàn tất", "success"],
+    running: ["Đang chạy", "info"], queued: ["Đang chờ chạy", "warning"], succeeded: ["Lượt chạy hoàn tất", "success"],
     failed: ["Lượt chạy thất bại", "danger"], blocked: ["Cần xử lý điều kiện", "warning"],
     local: ["Xử lý tại máy", "neutral"], llm_tools: ["Có hỗ trợ AI", "info"],
   },

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react"
 import { DataCollection } from './DataCollection'
 import { Load, Terms } from "./RetailStore"
 import { store, useStore, json, label, vnd, type Facets, type Product, type Quality, type Result, type Source } from "./storeApi"
-import { Drawer, EmptyState, FilterBar, Pagination, SearchField, Select, StatusBadge } from "./ui"
+import { Drawer, EmptyState, FilterBar, Input, nativeDateHint, Pagination, SearchField, Select, StatusBadge } from "./ui"
 import { formatDate, formatProductIdentity, formatQuantity } from "./ui/formatters"
 
 type Job = { id: string; state: string; products: number; created_at: string; error: string | null; requests: number; rejected: number | null; duplicates: number | null }
@@ -36,6 +36,12 @@ export function Login({ onLogin }: { onLogin: (token: string) => void }) {
   </section>
 }
 
+function CatalogUrlField({ label, name, value }: { label: string; name: string; value?: string | null }) {
+  return <div className="catalog-url-field"><label>{label}<input type="url" name={name} defaultValue={value ?? ""} /></label>
+    {value && <details><summary>URL đầy đủ đang lưu · {label}</summary><p className="catalog-url-value">{value}</p></details>}
+  </div>
+}
+
 function ProductForm({ item, facets, sources, action }: { item?: Product; facets?: Facets; sources?: Source[]; action: Action }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -54,7 +60,7 @@ function ProductForm({ item, facets, sources, action }: { item?: Product; facets
       { ...mutation, sku: text(data, "sku")?.toUpperCase(), barcode: text(data, "barcode") }, item ? "PUT" : "POST"))
     if (passed && !item) form.reset()
   }
-  return <form className="retail-form" onSubmit={submit}>
+  return <form className="retail-form catalog-product-form" onSubmit={submit}>
     {!item && <><label>SKU<input name="sku" required maxLength={40} /></label>
       <label>Barcode GTIN<input name="barcode" inputMode="numeric" maxLength={14} /></label></>}
     <label>Tên trên chứng từ hoặc nguồn<input name="name" required maxLength={240} defaultValue={item?.name} /></label>
@@ -66,11 +72,11 @@ function ProductForm({ item, facets, sources, action }: { item?: Product; facets
     <label>Quy cách<input name="package" maxLength={120} defaultValue={item?.package ?? ""} /></label>
     <label>Nguồn đã khai báo<select name="source_id" required defaultValue={item?.source_id ?? ""}>
       <option value="">Chọn nguồn</option>{sources?.map(source => <option key={source.id} value={source.id}>{source.name}</option>)}</select></label>
-    <label>URL ảnh<input type="url" name="image_url" defaultValue={item?.image_url ?? ""} /></label>
-    <label>URL sản phẩm nguồn<input type="url" name="source_item_url" defaultValue={item?.source_item_url ?? ""} /></label>
+    <CatalogUrlField label="URL ảnh" name="image_url" value={item?.image_url} />
+    <CatalogUrlField label="URL sản phẩm nguồn" name="source_item_url" value={item?.source_item_url} />
     <label>Giá tham chiếu VND<input type="number" min={1} max={9999999999} name="reference_vnd" defaultValue={item?.reference_vnd ?? ""} /></label>
-    <label>Ngày quan sát<input type="date" name="price_observed_on" defaultValue={item?.price_observed_on ?? ""} /></label>
-    <label>URL quan sát giá<input type="url" name="reference_url" defaultValue={item?.reference_url ?? ""} /></label>
+    <Input label="Ngày quan sát" type="date" name="price_observed_on" defaultValue={item?.price_observed_on ?? ""} hint={nativeDateHint} />
+    <CatalogUrlField label="URL quan sát giá" name="reference_url" value={item?.reference_url} />
     <label className="span">Mô tả<textarea name="description" maxLength={1800} defaultValue={item?.description ?? ""} /></label>
     <button className="button primary">{item ? "Lưu phiên bản nháp" : "Thêm sản phẩm nháp"}</button>
   </form>

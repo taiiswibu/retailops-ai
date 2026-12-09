@@ -8,7 +8,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 
 const before = process.argv.includes('--before'), stage = before ? 'before' : 'after';
-const base = 'http://127.0.0.1:4180', out = 'output/playwright/design-system';
+const base = 'http://127.0.0.1:4180', out = process.env.QA_DESIGN_SYSTEM_OUTPUT || 'output/playwright/design-system';
 fs.mkdirSync(out, {recursive:true});
 const browser = await chromium.launch({channel:'msedge',headless:true});
 const context = await browser.newContext({viewport:{width:1440,height:1000},timezoneId:'Pacific/Honolulu'});

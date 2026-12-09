@@ -1,5 +1,5 @@
 import { CheckoutAdmin } from "./CheckoutAdmin";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   BarChart3,
@@ -25,7 +25,7 @@ import "./admin.css";
 import { SupplierPage, PurchasePage, InventoryRecords, StocktakePage, InventoryAnalytics } from "./InventoryAdmin";
 import { StaffUsers } from "./StaffUsers";
 import { DesignSystemPage } from "./ui/DesignSystemPage";
-import { StatusBadge, TableRegion } from "./ui";
+import { Input, nativeDateHint, StatusBadge, TableRegion } from "./ui";
 import { formatDate, formatMoney } from "./ui/formatters";
 
 type Row = Record<string, unknown>;
@@ -530,19 +530,25 @@ function Approval({
   token,
   revision,
   action,
+  reportId = "",
 }: {
   token: string;
   revision: number;
   action: Action;
+  reportId?: string;
 }) {
   const reports = useStore<Report[]>("staff/reports", token, revision);
   const mode = useStore<{ demo?: boolean }>("status");
-  const [id, setId] = useState("");
+  const requestedId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reportId) ? reportId : "";
+  const [id, setId] = useState(requestedId);
+  const resultHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => setId(requestedId), [requestedId]);
   const detail = useStore<ReportDetail>(
     id ? `staff/reports/${id}` : "",
     token,
     revision,
   );
+  useEffect(() => { if (detail.data) resultHeading.current?.focus(); }, [detail.data]);
   async function review(actionName: string, version: number, reason?: string) {
     await action(
       `staff/reports/${id}/review/${actionName}`,
@@ -552,6 +558,7 @@ function Approval({
   return (
     <>
       <Panel title="Báo cáo và lịch sử">
+        {mode.data?.demo && <p>DEMO · Gửi Telegram được mô phỏng, không gửi tin thật. Phê duyệt và gửi là hai bước riêng theo phiên bản báo cáo.</p>}
         <button
           className="button primary"
           onClick={() =>
@@ -580,6 +587,7 @@ function Approval({
         <Load result={detail}>
           {(r) => (
             <Panel title={`Phiên bản ${r.version} · ${r.state}`}>
+              <h3 ref={resultHeading} tabIndex={-1} className="report-result-heading">Kết quả báo cáo · Phiên bản {r.version}</h3>
               <pre className="admin-report">{r.content}</pre>
               {["draft", "rejected"].includes(r.state) && (
                 <form
@@ -706,8 +714,8 @@ function Agents({
     <>
       <Panel title="Kỳ báo cáo">
         <div className="admin-search">
-          <label>Từ ngày<input aria-label="Báo cáo từ ngày" type="date" value={start} onChange={e=>setStart(e.target.value)} /></label>
-          <label>Đến ngày<input aria-label="Báo cáo đến ngày" type="date" value={end} onChange={e=>setEnd(e.target.value)} /></label>
+          <Input label="Từ ngày" aria-label="Báo cáo từ ngày" type="date" value={start} onChange={e=>setStart(e.target.value)} hint={nativeDateHint} />
+          <Input label="Đến ngày" aria-label="Báo cáo đến ngày" type="date" value={end} onChange={e=>setEnd(e.target.value)} hint={nativeDateHint} />
         </div>
         <p>Để trống: 30 ngày gần nhất, giờ Việt Nam. Sales và AI Ops theo kỳ; tồn kho, hạn dùng, catalog của Admin là hiện trạng. Ba Agent tạo nháp để quản lý xem, sửa và duyệt.</p>
         <a href="#/admin/approvals">Mở Approval Center</a>
@@ -746,7 +754,10 @@ function Agents({
                 ) : (
                   <p>Thực thi theo câu hỏi ở Storefront.</p>
                 )}
-                {typeof a.latest?.report_id === "string" && <p><a href="#/admin/approvals">Xem báo cáo nháp trong Approval Center</a></p>}
+                {typeof a.latest?.report_id === "string" && a.latest.report_id && <p>
+                  <a href={`#/admin/approvals?report=${encodeURIComponent(a.latest.report_id)}`}>Mở kết quả báo cáo</a>
+                  <small className="agent-result-note">Trạng thái duyệt và gửi được kiểm tra riêng trong báo cáo.</small>
+                </p>}
               </Panel>
             ))}
           </div>
@@ -983,7 +994,7 @@ export function AdminPortal() {
         admin={identity.data?.role === "admin"}
       />
     );
-  else if (page === "approvals") content = <Approval {...shared} />;
+  else if (page === "approvals") content = <Approval {...shared} reportId={new URLSearchParams(routeQuery).get("report") || ""} />;
   else if (page === "agents") content = <Agents {...shared} />;
   else if (page === "workflows") content = <Workflows {...shared} />;
   else if (page === "runs")

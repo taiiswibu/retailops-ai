@@ -150,5 +150,5 @@ function ArchiveApp() {
 
 export function App() {
   const mode = useStore<{ operating: boolean; test_environment?: boolean; demo?: boolean }>("status")
-  return <Load result={mode}>{data => <>{(data.demo || data.test_environment) && <div className="retail-test-banner" role="status">MÔI TRƯỜNG {data.demo ? "DEMO" : "TEST"} · Giá/tồn và đơn mô phỏng · Không thu tiền, Telegram mô phỏng</div>}{data.operating ? <RetailApp /> : <ArchiveApp />}</>}</Load>
+  return <Load result={mode}>{data => <>{(data.demo || data.test_environment) && <div className="retail-test-banner" role="status">MÔI TRƯỜNG {data.demo ? "DEMO" : "TEST"} · Giá/tồn và đơn mô phỏng · Không thu tiền</div>}{data.operating ? <RetailApp /> : <ArchiveApp />}</>}</Load>
 }

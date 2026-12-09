@@ -1,4 +1,28 @@
-# Design System · checkpoint 1
+# Design System · checkpoint 2
+
+## Hoàn thiện bảy finding đã duyệt · 09/12/2026
+
+Base review `23a7916`, tiếp tục `feature/design-system`; wireframe Product Audit V2 được chủ dự án xác nhận làm chuẩn. Giữ nhận diện, layout tác vụ và backend contract. Persona/owner/baseline/guardrail trong decision card bên dưới tiếp tục áp dụng. DoD bổ sung: kiểm trước/sau đúng finding, desktop1440/mobile320/390/414/480, lỗi console/phím/focus, formatter/typecheck/build, QA Design System và handoff DEMO đúng HEAD. Không mở Catalog Standardization trước nghiệm thu.
+
+| Finding | Sửa trong checkpoint này | Kiểm chứng có giới hạn |
+|---|---|---|
+| F1 | Agent `succeeded` → “Lượt chạy hoàn tất”, duyệt/gửi tách nghĩa. Nếu API có report_id thì mở đúng báo cáo hiện có bằng query UUID hợp lệ và focus kết quả; không đổi enum/gate/telemetry | Link/API/nội dung/focus khớp, không chạy Agent hoặc gọi LLM |
+| F3 | ProductForm trong drawer <=480px một cột; tên/nguồn/danh mục/URL đủ rộng, có disclosure xem toàn bộ URL đang lưu | 320/390/414/480 và1440 không page overflow; giữ name required, evidence required, publish option. Không gửi form hoặc sửa dữ liệu |
+| F7 | Shared EmptyState và “Xóa bộ lọc”; reset form, q/category/brand/offset, focus ô tìm | API tải lại mặc định, SKU đầu và trạng thái phân trang khớp; danh sách không còn bị giữ ở filter cũ |
+| F2 | Tablist một hàng cuộn nội bộ; focus tự đưa nhãn tab vào vùng thấy | Left/Right/Home/End, aria-selected, focus và nhãn đầy đủ tại5viewport |
+| F4 | Hint gắn aria-describedby cho native date ở Agent/catalog | vi-VN/Honolulu và en-US/Asia_Ho_Chi_Minh giữ input.value YYYY-MM-DD; output timestamp/date-only qua6formatter tests. Không ép format native, không datepicker mới |
+| F5 | Hero theo tác vụ mua hàng; banner vẫn rõ DEMO/giá-tồn-đơn mô phỏng/không thu tiền. Telegram mô phỏng đặt ở Approval Center | Kiểm copy khách và thông báo vận hành; không đổi cấu hình hoặc gửi Telegram |
+| F6 | Tiêu đề detail ngắn, mã đơn mono đầy đủ và nút sao chép; status thành công/thất bại trung thực | Clipboard khớp UUID; lỗi quyền được inject để kiểm recovery; giữ lịch sử/audit, không dùng prefix làm định danh |
+
+Kết quả kỹ thuật local: `npm.cmd run check --prefix frontend`, `npm.cmd run check --prefix qa`, `npm.cmd run test:formatters --prefix qa` (6/6), Vite build qua launcher đạt. `node qa/design-review.mjs` đạt26/26; `node qa/design-system.mjs` đạt44/44. Baseline targeted cuối11PASS/14FAIL trên app23a7916 xác nhận các thiếu sót; đây không phải lỗi mới do patch. Lượt đầu harness có cùng-hash không reload và selector report trùng lịch sử; đã sửa helper rồi chạy lại. Không tính lỗi harness là lỗi ứng dụng.
+
+Detector trên bảy file frontend thay đổi và Storefront390 trả `[]`, log trống; không suy ra WCAG hoặc toàn app không còn lỗi. Edge có401 dự kiến khi chưa đăng nhập, tách khỏi pageerror/HTTP bất thường. Clipboard-denial là mô phỏng có nhãn. Catalog118SKU có fingerprint trước/sau khớp; browser không ghi nghiệp vụ. Không chạy lại backend suite94test vì chỉ presentation, không đổi API/schema/contract. Không chứng nhận screenreader/iOS thật, không đo customer validation/ROI. Main bundle còn warning590,48kB>500kB.
+
+Bằng chứng local không commit: `output/design-review/final/` có `before/`, `after/`, `design-system/`, detector, log và báo cáo cuối. `after/results.json` và `runtime.json` ghi revision thực; source/runtime được kiểm lại sau commit. Có ảnh đã che header/recipient, không trace/profile/credential hoặc export khách. Chạy QA với credential DPAPI hiện có qua `QA_STAFF_CREDENTIAL`; đặt `QA_DESIGN_SYSTEM_OUTPUT` nếu muốn lưu bộ QA ở thư mục riêng. Không ghi credential vào source/log.
+
+Unslop áp dụng cho phần thay đổi cuối: giữ xanh/system font/ảnh hàng, không tạo visual hoặc thêm trang trí; spacing/control theo nền chung, copy và trạng thái cụ thể, focus/empty/error có đường hồi phục. Attribution Unslop: Damir Sokolovsky (@heydamir), CC BY4.0. Không audit toàn sản phẩm lại hoặc đóng issue IA/Catalog Quality đã hoãn.
+
+## Checkpoint 1 · nền tảng đã có
 
 ## Decision card và Definition of Done
 
@@ -26,7 +50,7 @@ Nguồn API kỹ thuật: [MDN dialog](https://developer.mozilla.org/en-US/docs/
 |---|---|---|
 | U07 | Formatter chung VND/ngày/status/quantity/ID; mã đơn đầy đủ | Migrate dần các màn ngoài phạm vi, raw vẫn giữ |
 | U10 | Drawer catalog và đơn hàng: chi tiết vào viewport, focus và Escape | Các màn kho/Agent/approval chưa đổi cấu trúc |
-| U06 | Token/control/card/table/navigation chung, loading/error nhất quán | Copy và bố cục từng tác vụ cần milestone riêng |
+| U06 | Issue gốc là copy triển khai trong luồng khách. Checkpoint2 sửa banner/hero khách và chuyển Telegram về vận hành (F5); token/control chỉ là nền hỗ trợ | Không coi token là đã giải quyết copy toàn app; các màn/copy ngoài phạm vi chưa nghiệm thu |
 | H01 | Card Agent ưu tiên trạng thái/ngày; tools/mode/provider/model/token/latency/error trong disclosure kỹ thuật | Chưa tách lại tác vụ/run/usage/QA |
 | U11/U14 | Có primitive status/detail, không xóa telemetry | Chưa redesign Monitoring/Data Quality |
 | D01/D02/D03 | Chưa sửa dữ liệu | Catalog Quality sau nghiệm thu checkpoint; profile DB lại, cần nguồn và approval |
