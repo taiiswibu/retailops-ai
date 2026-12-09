@@ -1,3 +1,11 @@
+# Portfolio V2 · Catalog publication BLOCKED · 09/12/2026
+
+- User cho phép xuyên milestone/commit/push, giữ main/V1 và TEST writes. Nhánh fix/catalog-publication từ Storefront 548d1e5, fetch xác minh local=remote; bảo toàn diff PROGRESS/output có sẵn. [Decision card và checklist](PORTFOLIO_V2.md).
+- Local chỉ đọc: verify_v2.py exit0, review/digest đúng, 40revision/23price-binding+history khớp. Public118/24, thiếu name19/brand23/package66/category20/image18; DB118products/277revisions/24prices/48movements/10orders. Không publication, không có số sau công bố.
+- Blocker nội dung: nhãn Milo8934804025780 là chai, không chứng minh tên “Bột thức uống Milo” trong payload. Không đổi digest hoặc tự áp approval cho lô mới. KamYuen mô tả nhãn khớp; Custas12packs chưa đủ khối lượng; GTIN khác của Aquafina/LaVie/Tea+ giữ riêng. Giữ draft toàn lô, tiếp tục Backoffice độc lập. Không BLOCKED=PASS.
+- DEMO start bằng launcher hiện có, API8016/frontend4180/retailops_demo đúng548d1e5; C6,7GiB/D81GiB, PostgreSQL healthy, không image/model mới hoặc xóa DB/volume. Evidence ngoàiGit output/catalog-standardization/v2-verification.json. Chỉ docs thay đổi; không claim đã chạy lại tests/browser. Next feature/backoffice-redesign từ nhánh này.
+
+
 # Storefront Redesign · hoàn thiện và kiểm thử · 09/12/2026
 
 - **Decision/DoD:** khách tìm đúng SKU→giỏ→checkout→đơn; persona chưa customer validation, owner nghiệm thu chủ dự án. Baseline React/CSS/API và Design System/wireframe Product Audit V2 đã duyệt, không AI/dependency/prototype mới. [Decision card, issue mapping, evidence và runbook](STOREFRONT_REDESIGN.md).
