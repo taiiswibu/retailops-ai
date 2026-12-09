@@ -1,3 +1,4 @@
+import { formatDate } from "./ui/formatters"
 import { useState, type FormEvent } from "react";
 import { Panel, Empty, Metric } from "./components";
 import { Chart } from "./charts";
@@ -136,7 +137,7 @@ export function StocktakePage(props: InventoryProps) {
 type InventoryMetrics={stocked_skus:number;out_skus:number;low_skus:number;near_batches:number;expired_batches:number;verified_value_vnd:string|null;uncosted_skus:number;pending_purchases:number;receipts:number;adjustments:number;expiry_days:number;as_of:string;scope:string;limitations:string;units:{stock_unit:string;on_hand:number;reserved:number;available:number;sellable:number;uncosted_quantity:number}[]};
 export function InventoryAnalytics(props: InventoryProps) {
   const metrics=useStore<InventoryMetrics>("staff/inventory/analytics",props.token,props.revision);
-  return <Load result={metrics}>{d=><><Panel title="Inventory Analytics"><p>{d.scope} · {new Date(d.as_of).toLocaleString("vi-VN")}</p><p>{d.limitations}</p><div className="admin-metrics">
+  return <Load result={metrics}>{d=><><Panel title="Inventory Analytics"><p>{d.scope} · {formatDate(d.as_of)}</p><p>{d.limitations}</p><div className="admin-metrics">
     {([ ["SKU có tồn",d.stocked_skus,"inventory"],["SKU hết hàng",d.out_skus,"inventory?issue=out"],["SKU dưới ngưỡng",d.low_skus,"inventory?issue=low"],[`Lô cận hạn ${d.expiry_days} ngày`,d.near_batches,"expiry?state=near"],["Lô hết hạn",d.expired_batches,"expiry?state=expired"],["PO đang chờ",d.pending_purchases,"purchases"],["Phiếu nhận",d.receipts,"receipts"],["Movement điều chỉnh",d.adjustments,"movements"],["SKU thiếu giá vốn",d.uncosted_skus,"inventory"] ] as [string,number,string][]).map(([name,value,path])=><a key={name} href={`#/admin/${path}`}><Metric label={name} note="PostgreSQL retail · mở bản ghi liên quan" value={value.toLocaleString("vi-VN")}/></a>)}
     <Metric label="Giá trị có giá vốn VND" note="Chỉ phần tồn có giá vốn chứng từ" value={d.verified_value_vnd===null?"Chưa có dữ liệu":BigInt(d.verified_value_vnd).toLocaleString("vi-VN")}/></div></Panel>
     {d.units.map(u=><Panel key={u.stock_unit} title={`Số lượng theo đơn vị: ${u.stock_unit}`}><InventoryTable rows={[u]}/><Chart label={`Số lượng tồn ${u.stock_unit}`} option={{tooltip:{trigger:"axis"},xAxis:{type:"category",data:["Trong kho","Đang giữ","Khả dụng","Đủ bán"]},yAxis:{type:"value",min:0},series:[{type:"bar",data:[u.on_hand,u.reserved,u.available,u.sellable],itemStyle:{color:"#275394"}}]}}/></Panel>)}

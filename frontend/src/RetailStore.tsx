@@ -4,14 +4,16 @@ import { store, useStore, vnd, json, label, type Account, type Facets, type Prod
 import { AdminPortal as RetailAdmin } from "./AdminPortal"
 import "./retail.css"
 import { ShoppingChat } from "./ShoppingChat"
+import { ErrorState, LoadingState } from "./ui"
+import { formatBusinessId, formatDate, formatError, formatOrderLabel } from "./ui/formatters"
 
 type Cart = { key: string; lines: { item: Product; quantity: number }[] }
 const emptyCart = (): Cart => ({ key: crypto.randomUUID(), lines: [] })
 export const staffRoute = /^\/(?:admin|commerce-admin|overview|automation|forecast|rfm|sales|customers|quality)(?:[/?]|$)/
 
 export function Load<T>({ result, children }: { result: { data?: T; error?: string }; children: (data: T) => ReactNode }) {
-  if (result.error) return <p role="alert" className="retail-alert">{result.error}</p>
-  if (result.data === undefined) return <p role="status">Đang tải…</p>
+  if (result.error) return <ErrorState message={formatError(result.error)} />
+  if (result.data === undefined) return <LoadingState />
   return <>{children(result.data)}</>
 }
 
@@ -106,7 +108,7 @@ function Detail({ id, add }: { id: string; add: (product: Product, quantity: num
         Ảnh từ cộng đồng Open Food Facts · <a href="https://creativecommons.org/licenses/by-sa/3.0/" rel="noreferrer" target="_blank">CC BY-SA 3.0</a>
         {" · "}<a href={item.image_url} rel="noreferrer" target="_blank">Ảnh nguồn, giữ nguyên nội dung</a>
       </p>}
-      <p>Thu thập ngày {item.observed_at.slice(0, 10)}</p>
+      <p>Thu thập ngày {formatDate(item.observed_at, false)}</p>
       {item.reference_url && <p><a href={item.reference_url} rel="noreferrer" target="_blank">Quan sát giá tham chiếu</a></p>}
       {item.reference_vnd && <p>Giá tham chiếu {vnd(item.reference_vnd)} · {item.price_observed_on}</p>}
       </details>
@@ -193,12 +195,12 @@ function AddressBook(){const [revision,refresh]=useState(0);const [error,setErro
 return <section className="retail-panel"><h1>Sổ địa chỉ</h1><form key={editing?.id||"new"} className="retail-form" onSubmit={async e=>{e.preventDefault();try{await store(editing?`addresses/${editing.id}`:"addresses",json(Object.fromEntries(new FormData(e.currentTarget)),editing?"PUT":"POST"));setEditing(null);refresh(v=>v+1)}catch(e){setError((e as Error).message)}}}>
 {editing?<>{["recipient","phone","address_line","locality"].map(k=><label key={k}>{({recipient:"Người nhận",phone:"Điện thoại",address_line:"Địa chỉ",locality:"Tỉnh/thành, phường/xã"} as Record<string,string>)[k]}<input name={k} defaultValue={editing[k]} required/></label>)}</>:<AddressFields/>}<button>Lưu địa chỉ</button></form>{error&&<p role="alert">{error}</p>}<Load result={result}>{rows=><ul>{rows.map(a=><li key={a.id}>{a.recipient} · {a.address_line}, {a.locality} <button onClick={()=>setEditing(a)}>Sửa</button><button onClick={async()=>{try{await store(`addresses/${a.id}`,{method:"DELETE"});refresh(v=>v+1)}catch(e){setError((e as Error).message)}}}>Xóa</button></li>)}</ul>}</Load></section>}
 
-const states: Record<string,string>={held:"Đang giữ hàng",pending_payment:"Chờ thanh toán",confirmed:"Đã xác nhận",preparing:"Đang chuẩn bị",shipping:"Đang giao / chờ nhận",completed:"Hoàn thành",cancelled:"Đã hủy",expired:"Hết hạn giữ",unpaid:"Chưa thanh toán",paid:"Đã thu tiền",failed:"Thanh toán thất bại",cod:"Thanh toán khi nhận hàng (COD)",vnpay:"VNPAY Sandbox",unspecified:"Chưa xác định phương thức",pending:"Đang chờ",not_started:"Chưa giao",in_transit:"Đang giao",delivered:"Đã bàn giao"}
-export const orderLabel=(value:string)=>states[value]||value
+export const orderLabel = formatOrderLabel
 function reason(item:Product){return [!item.sale_vnd && "Chưa có giá bán được duyệt.", item.available <= 0 && "Hết hàng hoặc chưa có tồn đủ điều kiện bán."].filter(Boolean).join(" ") || "Sản phẩm chưa đủ điều kiện đặt hàng."}
 
-export const shortOrderId = (id: string) => id.slice(0, 13).toUpperCase()
-export const orderDate = (date?: string) => date ? new Date(date).toLocaleString("vi-VN") : "Chưa có ngày đặt"
+// Compatibility alias for existing consumers; full ID until the API supplies a unique business code.
+export const orderIdText = formatBusinessId
+export const orderDate = (date?: string) => date ? formatDate(date) : "Chưa có ngày đặt"
 function Orders(){
   const [revision,refresh]=useState(0),[selected,select]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false)
   const list=useStore<(Order&{order_state:string;payment_state:string;items:{name:string;quantity:number}[]})[]>("orders","",revision)
@@ -206,7 +208,7 @@ function Orders(){
   async function action(path:string,body?:unknown){setBusy(true);setError("");try{await store(path,body?json(body):{method:"POST"});refresh(v=>v+1)}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
   return <section className="retail-panel"><h1>Đơn của tôi</h1>{error&&<p role="alert">{error}</p>}
     <Load result={list}>{rows=>rows.length ? <ul className="retail-rows">{rows.map(o=><li key={o.id}>
-      <div><strong>Đơn {shortOrderId(o.id)}</strong><p>Ngày đặt: {orderDate(o.created_at)}</p>
+      <div><strong>Đơn {orderIdText(o.id)}</strong><p>Ngày đặt: {orderDate(o.created_at)}</p>
       <p>{o.items.map((i,index)=><span key={index}>{index>0&&" · "}{i.name} × {i.quantity}</span>)}</p>
       <p>Tiền hàng: <strong>{vnd(o.total_vnd)}</strong> · {orderLabel(o.order_state)} · {orderLabel(o.payment_state)}</p></div>
       <div className="retail-actions"><button className="button secondary" onClick={()=>select(o.id)}>Xem chi tiết</button>
@@ -216,7 +218,7 @@ function Orders(){
   </section>
 }
 export type OrderView={id:string;created_at:string;total_vnd:number;status:string;order_state:string;payment_state:string;payment_method:string;payments:{method:string;amount_vnd:number;reference:string;actor:string;evidence:string;review_required:boolean;created_at:string}[];payment_checks:{source:string;result:string;actor:string;created_at:string}[];shipping_state:string;fulfillment:string;version:number;shipping_fee_vnd:number|null;fee_accepted:boolean;recipient:Record<string,string>|null;expires_at:string;items:{sku:string;name:string;price_vnd:number;quantity:number}[];events:{state:string;actor:string;evidence:string;created_at:string}[]}
-export function OrderSummary({order:o}:{order:OrderView}){return <section><h2>Chi tiết đơn {shortOrderId(o.id)}</h2><p>Ngày đặt: {orderDate(o.created_at)}</p><p>Thanh toán: {orderLabel(o.payment_method)}</p><p>{orderLabel(o.order_state)} · {orderLabel(o.payment_state)} · {orderLabel(o.shipping_state)}</p><p>{o.fulfillment==="pickup"?"Nhận tại cửa hàng":"Giao đến địa chỉ"} · {Object.values(o.recipient||{}).join(" · ")}</p><ul>{o.items.map(i=><li key={i.sku}>{i.name} × {i.quantity} · {vnd(i.price_vnd*i.quantity)}</li>)}</ul><p>Tiền hàng {vnd(o.total_vnd)} · Phí giao {o.fulfillment==="pickup"?vnd(0):o.shipping_fee_vnd===null?"Chưa báo phí":vnd(o.shipping_fee_vnd)} · <strong>Tổng {o.fulfillment==="pickup"?vnd(o.total_vnd):o.shipping_fee_vnd===null?"Chờ báo phí":vnd(o.total_vnd+o.shipping_fee_vnd)}</strong></p><p>Hạn giữ: {new Date(o.expires_at).toLocaleString("vi-VN")}</p><h3>Lịch sử thanh toán</h3>{!o.payments.length&&<p>Chưa có chứng từ thu tiền.</p>}<ul>{o.payments.map((p,i)=><li key={i}>{orderLabel(p.method)} · {vnd(p.amount_vnd)} · {p.reference} · {p.actor} · {p.evidence} · {orderDate(p.created_at)}{p.review_required&&<strong> · Cần nhân viên kiểm tra/hoàn tiền; không tự khôi phục đơn.</strong>}</li>)}</ul><details className="retail-extra"><summary>Lịch sử và mã đầy đủ</summary><p>{o.id}</p><ul>{o.payment_checks.map((c,i)=><li key={"p"+i}>{c.source} · {c.result} · {c.actor} · {orderDate(c.created_at)}</li>)}</ul><ul>{o.events.map((e,i)=><li key={i}>{orderLabel(e.state)} · {e.actor} · {e.evidence} · {new Date(e.created_at).toLocaleString("vi-VN")}</li>)}</ul></details></section>}
+export function OrderSummary({order:o}:{order:OrderView}){return <section><h2>Chi tiết đơn {orderIdText(o.id)}</h2><p>Ngày đặt: {orderDate(o.created_at)}</p><p>Thanh toán: {orderLabel(o.payment_method)}</p><p>{orderLabel(o.order_state)} · {orderLabel(o.payment_state)} · {orderLabel(o.shipping_state)}</p><p>{o.fulfillment==="pickup"?"Nhận tại cửa hàng":"Giao đến địa chỉ"} · {Object.values(o.recipient||{}).join(" · ")}</p><ul>{o.items.map(i=><li key={i.sku}>{i.name} × {i.quantity} · {vnd(i.price_vnd*i.quantity)}</li>)}</ul><p>Tiền hàng {vnd(o.total_vnd)} · Phí giao {o.fulfillment==="pickup"?vnd(0):o.shipping_fee_vnd===null?"Chưa báo phí":vnd(o.shipping_fee_vnd)} · <strong>Tổng {o.fulfillment==="pickup"?vnd(o.total_vnd):o.shipping_fee_vnd===null?"Chờ báo phí":vnd(o.total_vnd+o.shipping_fee_vnd)}</strong></p><p>Hạn giữ: {formatDate(o.expires_at)}</p><h3>Lịch sử thanh toán</h3>{!o.payments.length&&<p>Chưa có chứng từ thu tiền.</p>}<ul>{o.payments.map((p,i)=><li key={i}>{orderLabel(p.method)} · {vnd(p.amount_vnd)} · {p.reference} · {p.actor} · {p.evidence} · {orderDate(p.created_at)}{p.review_required&&<strong> · Cần nhân viên kiểm tra/hoàn tiền; không tự khôi phục đơn.</strong>}</li>)}</ul><details className="retail-extra"><summary>Lịch sử và mã đầy đủ</summary><p>{o.id}</p><ul>{o.payment_checks.map((c,i)=><li key={"p"+i}>{c.source} · {c.result} · {c.actor} · {orderDate(c.created_at)}</li>)}</ul><ul>{o.events.map((e,i)=><li key={i}>{orderLabel(e.state)} · {e.actor} · {e.evidence} · {formatDate(e.created_at)}</li>)}</ul></details></section>}
 
 function Support() {
   const [answer, setAnswer] = useState<{ answer: string; items: Product[]; mode:string; provider:string|null; model:string|null }>()

@@ -1,3 +1,4 @@
+import { formatDate } from "./ui/formatters"
 import { useEffect, useState } from 'react'
 import { Load } from './RetailStore'
 import { store, useStore, json, vnd } from './storeApi'
@@ -39,7 +40,7 @@ export function DataCollection({token, admin}:{token:string;admin:boolean}) {
     {error && <p role="alert">{error}</p>}
     <h3>Lịch sử</h3>
     <Load result={runs}>{items=>items.length ? items.map(r=><article className="market-run" key={r.id}>
-      <h3>{new Date(r.created_at).toLocaleString('vi-VN')} · {status[r.state]||r.state}</h3>
+      <h3>{formatDate(r.created_at)} · {status[r.state]||r.state}</h3>
       <p>{r.source_selection} · {r.new_products} sản phẩm mới · {r.updated_products} cập nhật · {r.pending} chờ duyệt</p>
       <p>{r.received??0} mục nhận · {r.rejected??0} loại · {r.duplicates??0} trùng · {r.images_verified} ảnh đã giải mã · {r.captured_prices??0} giá khớp</p>
       <p>{r.requests} request API · checkpoint trang {r.next_page} · Lỗi: {r.error||'Không'}</p>

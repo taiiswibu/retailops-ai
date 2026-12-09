@@ -1,3 +1,4 @@
+import { formatDate } from "./ui/formatters"
 import { Login } from "./RetailAdmin"
 import { store, json } from "./storeApi"
 import { useEffect, useState } from "react"
@@ -39,7 +40,7 @@ const metricLabels: Record<string, string> = {
 const kpis = ["gross_gbp", "cancellation_gbp", "net_gbp", "sale_invoices", "aov_gbp"]
 
 function state(value: string) { return states[value] ?? value }
-function time(value: string) { return new Date(value).toLocaleString("vi-VN") }
+function time(value: string) { return formatDate(value) }
 
 function Metrics({ values }: { values: Record<string, string | number | null> }) {
   return <dl className="automation-metrics">{Object.entries(values).map(([key, value]) =>

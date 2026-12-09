@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react"
 import { DataCollection } from './DataCollection'
 import { Load, Terms } from "./RetailStore"
 import { store, useStore, json, label, vnd, type Facets, type Product, type Quality, type Result, type Source } from "./storeApi"
+import { Drawer, EmptyState, FilterBar, Pagination, SearchField, Select, StatusBadge } from "./ui"
+import { formatDate, formatProductIdentity, formatQuantity } from "./ui/formatters"
 
 type Job = { id: string; state: string; products: number; created_at: string; error: string | null; requests: number; rejected: number | null; duplicates: number | null }
 
@@ -107,7 +109,7 @@ function ItemHistory({ id, token, revision }: { id: string; token: string; revis
     </li>)}</ul> : <p>Chưa có thao tác.</p>}
     <h3>Giá bán từng được duyệt</h3>
     {data.prices.length ? <ul className="retail-rows">{data.prices.map((price, index) => <li key={index}>
-      {vnd(price.amount_vnd)} · phiên bản {price.version} · {price.approved_at.slice(0, 10)}
+      {vnd(price.amount_vnd)} · phiên bản {price.version} · {formatDate(price.approved_at)}
     </li>)}</ul> : <p>Chưa có giá bán được duyệt.</p>}</>}</Load>
 }
 
@@ -218,23 +220,23 @@ export function CatalogPanel({ token, revision, action, facets, sources }: { tok
     <section className="retail-panel"><details><summary>Thêm sản phẩm</summary>
       <ProductForm action={action} facets={facets} sources={sources} /></details></section>
     <section className="retail-panel"><h2>Danh sách sản phẩm</h2>
-      <form className="retail-filters" onSubmit={filter}>
-        <label>Tìm tên hoặc mã<input name="q" maxLength={120} /></label>
-        <label>Danh mục<select name="category"><option value="">Tất cả</option><Terms items={facets?.categories} tree /></select></label>
-        <label>Thương hiệu<select name="brand"><option value="">Tất cả</option><Terms items={facets?.brands} /></select></label>
-        <label>Trạng thái<select name="state"><option value="">Tất cả</option><option value="draft">Nháp</option>
-          <option value="published">Đã công bố</option><option value="retired">Ngừng bán</option></select></label>
+      <FilterBar onSubmit={filter}>
+        <SearchField label="Tìm tên hoặc mã" name="q" maxLength={120} />
+        <Select label="Danh mục" name="category"><option value="">Tất cả</option><Terms items={facets?.categories} tree /></Select>
+        <Select label="Thương hiệu" name="brand"><option value="">Tất cả</option><Terms items={facets?.brands} /></Select>
+        <Select label="Trạng thái" name="state"><option value="">Tất cả</option><option value="draft">Nháp</option>
+          <option value="published">Đã công bố</option><option value="retired">Ngừng bán</option></Select>
         <button className="button primary">Lọc</button>
-      </form>
+      </FilterBar>
       {Object.keys(selected).length > 0 && <form className="retail-form" onSubmit={release}>
         <label>Bằng chứng duyệt lô<input name="evidence" required maxLength={240} /></label>
         <button className="button primary">Công bố {Object.keys(selected).length} mục đã chọn</button>
       </form>}
       <Load result={rows}>{page => <>
-        {!page.items.length && <p>Chưa có sản phẩm phù hợp.</p>}
+        {!page.items.length && <EmptyState>Thử tìm tên, SKU hoặc barcode khác; chọn Tất cả để mở rộng bộ lọc.</EmptyState>}
         <ul className="retail-rows">{page.items.map(item => <li key={item.id}>
-          <span><strong>{label(item)}</strong><br />{item.sku} · {item.active ? item.published_version === item.current_version ? "Đã công bố" : "Nháp" : "Ngừng bán"}
-            {" · "}{item.sale_vnd === null ? "Chưa có giá bán" : vnd(item.sale_vnd)} · Khả dụng {item.available}</span>
+          <span><strong>{label(item)}</strong><br />{formatProductIdentity(item)} · <StatusBadge domain="catalog" value={item.active ? item.published_version === item.current_version ? "published" : "draft" : "retired"} />
+            {" · "}{item.sale_vnd === null ? "Chưa có giá bán" : vnd(item.sale_vnd)} · Khả dụng {formatQuantity(item.available, item.stock_unit)}</span>
           <div className="retail-controls">
             {item.active && item.current_version !== item.published_version && <button type="button" className="button secondary"
               aria-pressed={selected[item.id] !== undefined} onClick={() => select(current => {
@@ -243,15 +245,13 @@ export function CatalogPanel({ token, revision, action, facets, sources }: { tok
               })}>{selected[item.id] ? "Bỏ chọn" : "Chọn duyệt"}</button>}
             <button className="button secondary" aria-expanded={expanded === item.id} onClick={() => setExpanded(expanded === item.id ? "" : item.id)}>Chi tiết</button>
           </div>
-          {expanded === item.id && <div className="retail-edit">
+          {expanded === item.id && <Drawer open title={`Chi tiết · ${label(item)}`} onClose={() => setExpanded("")}>
+            <p>{formatProductIdentity(item)}</p>
             <ProductForm item={item} facets={facets} sources={sources} action={action} />
             <ReviewForm item={item} action={action} /><ItemHistory id={item.id} token={token} revision={revision} />
-          </div>}
+          </Drawer>}
         </li>)}</ul>
-        <div className="retail-actions">
-          {query.offset > 0 && <button className="button secondary" onClick={() => setQuery({ ...query, offset: query.offset - 20 })}>Trang trước</button>}
-          {page.has_more && <button className="button secondary" onClick={() => setQuery({ ...query, offset: query.offset + 20 })}>Trang sau</button>}
-        </div>
+        <Pagination page={query.offset / 20 + 1} hasNext={page.has_more} onPage={page => setQuery({ ...query, offset: (page - 1) * 20 })} />
       </>}</Load>
     </section>
   </div>

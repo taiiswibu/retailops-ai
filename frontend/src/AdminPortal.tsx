@@ -7,6 +7,7 @@ import {
   Boxes,
   LayoutGrid,
   Menu,
+  X,
 } from "lucide-react";
 import { Metric, Panel, Empty } from "./components";
 import { Chart } from "./charts";
@@ -23,6 +24,9 @@ import {
 import "./admin.css";
 import { SupplierPage, PurchasePage, InventoryRecords, StocktakePage, InventoryAnalytics } from "./InventoryAdmin";
 import { StaffUsers } from "./StaffUsers";
+import { DesignSystemPage } from "./ui/DesignSystemPage";
+import { StatusBadge, TableRegion } from "./ui";
+import { formatDate, formatMoney } from "./ui/formatters";
 
 type Row = Record<string, unknown>;
 type Page = { items: Row[]; has_more: boolean };
@@ -119,6 +123,7 @@ const groups = [
       ["audit", "Audit Logs"],
       ["staff-users", "Tài khoản nhân viên"],
       ["support", "Yêu cầu hỗ trợ"],
+      ["design-system", "Nền tảng giao diện"],
     ],
   },
 ];
@@ -188,12 +193,12 @@ function Table({
   if (!rows.length) return <Empty>Chưa có dữ liệu trong phạm vi này.</Empty>;
   const keys = columns ?? Object.keys(rows[0]);
   return (
-    <div className="admin-table-wrap">
+    <TableRegion label="Danh sách bản ghi">
       <table className="admin-table">
         <thead>
           <tr>
             {keys.map((k) => (
-              <th key={k}>{labels[k] || k}</th>
+              <th scope="col" key={k}>{labels[k] || k}</th>
             ))}
             {onRow && <th>Chi tiết</th>}
           </tr>
@@ -202,7 +207,8 @@ function Table({
           {rows.map((r, i) => (
             <tr key={String(r.id ?? i)}>
               {keys.map((k) => (
-                <td key={k}>{display(r[k])}</td>
+                <td key={k}>{typeof r[k] === "string" && (k.endsWith("_at") || k.endsWith("_on")) ? formatDate(String(r[k])) :
+                  k.endsWith("_vnd") && (typeof r[k] === "number" || typeof r[k] === "string") ? formatMoney(r[k] as string | number) : display(r[k])}</td>
               ))}
               {onRow && (
                 <td>
@@ -215,7 +221,7 @@ function Table({
           ))}
         </tbody>
       </table>
-    </div>
+    </TableRegion>
   );
 }
 
@@ -360,7 +366,7 @@ function Dashboard({
         {(d) => (
           <>
             <p className="admin-meta">
-              Retail · VND · {new Date(d.as_of).toLocaleString("vi-VN")} ·
+              Retail · VND · {formatDate(d.as_of)} ·
               Catalog và khách theo hiện trạng
             </p>
             <div className="admin-metrics">
@@ -711,22 +717,20 @@ function Agents({
           <div className="admin-agent-grid">
             {agents.map((a) => (
               <Panel key={a.id} title={a.name} subtitle={a.purpose}>
-                <p>Nguồn / công cụ {a.tools.join(" · ")}</p>
-                <p>
-                  Chế độ {String(a.latest?.mode || a.mode)} ·{" "}
-                  {a.latest ? display(a.latest.state) : "Chưa có lượt chạy"}
-                </p>
+                <p>{a.latest ? <StatusBadge domain="agent" value={String(a.latest.state)} /> : "Chưa có lượt chạy"}</p>
                 {a.latest && (
-                  <p>
-                    {display(a.latest.started_at)} ·{" "}
-                    {display(a.latest.duration_ms)} ms
-                  </p>
+                  <p>Lần gần nhất: {formatDate(String(a.latest.started_at))}</p>
                 )}
+                <details><summary>Chi tiết kỹ thuật và công cụ</summary>
+                <p>Nguồn / công cụ {a.tools.join(" · ")}</p>
+                <p>Chế độ {String(a.latest?.mode || a.mode)} · Trạng thái gốc {a.latest ? display(a.latest.state) : "Chưa có lượt chạy"}</p>
                 {a.latest && <p>
                   {String(a.latest.provider || "Local fallback")} · {String(a.latest.model || "Quy tắc + SQL")}
                   {" · "}Token: {display(a.latest.tokens)} · Dự phòng: {display(a.latest.fallback)}
                   {" · "}Lỗi: {display(a.latest.error)}
                 </p>}
+                {a.latest && <p>{display(a.latest.started_at)} · {display(a.latest.duration_ms)} ms</p>}
+                </details>
                 {a.manual ? (
                   <button
                     className="button primary"
@@ -930,7 +934,8 @@ export function AdminPortal() {
     );
   const shared = { token, revision, action };
   let content;
-  if (page === "staff-users") content = identity.data?.role === "admin"
+  if (page === "design-system") content = <DesignSystemPage />;
+  else if (page === "staff-users") content = identity.data?.role === "admin"
     ? <StaffUsers revision={revision} action={action} />
     : <p role="alert">Chỉ Admin được quản lý tài khoản nhân viên.</p>;
   else if (
@@ -1012,7 +1017,13 @@ export function AdminPortal() {
     );
   return (
     <div className="admin-shell">
-      <aside className={menu ? "admin-sidebar open" : "admin-sidebar"}>
+      <a href="#admin-main" className="skip-link" onClick={event => { event.preventDefault(); document.getElementById("admin-main")?.focus(); }}>Đến nội dung chính</a>
+      <aside id="admin-navigation" className={menu ? "admin-sidebar open" : "admin-sidebar"} onKeyDown={event => {
+        if (event.key === "Escape") { showMenu(false); document.getElementById("admin-menu-toggle")?.focus(); }
+      }}>
+        <button type="button" className="button secondary admin-menu-button" aria-label="Đóng điều hướng" onClick={() => {
+          showMenu(false); document.getElementById("admin-menu-toggle")?.focus();
+        }}><X size={18} aria-hidden="true" />Đóng</button>
         <a className="admin-brand" href="#/admin/dashboard">
           <BarChart3 />
           RetailOps AI<small>Quản trị siêu thị</small>
@@ -1044,12 +1055,15 @@ export function AdminPortal() {
         <header className="admin-header">
           <button
             aria-label="Mở điều hướng"
-            className="button secondary"
-            onClick={() => showMenu(!menu)}
+            id="admin-menu-toggle"
+            aria-expanded={menu}
+            aria-controls="admin-navigation"
+            className="button secondary admin-menu-button"
+            onClick={() => { showMenu(!menu); if (!menu) requestAnimationFrame(() => document.querySelector<HTMLAnchorElement>(".admin-sidebar a")?.focus()); }}
           >
             <Menu size={18} />
           </button>
-          <span>
+          <span className="admin-user">
             RetailOps / Quản trị / {title} ·{" "}
             {identity.data ? `${identity.data.display_name} (${identity.data.username}) · ${identity.data.role}` : "Đang kiểm tra quyền"}
           </span>
@@ -1059,7 +1073,7 @@ export function AdminPortal() {
             Đăng xuất
           </button>
         </header>
-        <main className="admin-content">
+        <main id="admin-main" tabIndex={-1} className="admin-content">
           <div className="admin-heading">
             <div>
               <p>VẬN HÀNH CỬA HÀNG</p>

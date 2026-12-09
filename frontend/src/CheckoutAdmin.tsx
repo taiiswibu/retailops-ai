@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react"
 import { store, useStore, json, vnd } from "./storeApi"
-import { Load, OrderSummary, orderLabel, shortOrderId, orderDate, type OrderView } from "./RetailStore"
+import { Load, OrderSummary, orderLabel, orderIdText, orderDate, type OrderView } from "./RetailStore"
+import { BusinessId, Drawer, StatusBadge, TableRegion } from "./ui"
 
 function nextActions(order: OrderView) {
   if (["completed", "cancelled", "expired"].includes(order.order_state)) return []
@@ -81,15 +82,15 @@ export function CheckoutAdmin() {
     <Load result={rows}>{orders => <>
       {!orders.length ? <p>Không có đơn phù hợp.</p> : <>
         <p className="retail-table-hint">Cuộn ngang để xem đủ cột trên màn hình nhỏ.</p>
-        <div className="retail-table-wrap" role="region" aria-label="Danh sách đơn hàng" tabIndex={0}>
+        <TableRegion label="Danh sách đơn hàng">
           <table className="retail-order-table"><thead><tr>
             <th>Mã đơn</th><th>Ngày đặt</th><th>Khách hàng</th><th>Tiền hàng</th><th>Trạng thái</th><th>Thanh toán</th><th>Thao tác</th>
           </tr></thead><tbody>{orders.map(order => <tr key={order.id}>
-            <td>{shortOrderId(order.id)}</td><td>{orderDate(order.created_at)}</td><td>{order.email}</td>
-            <td>{vnd(order.total_vnd)}</td><td>{orderLabel(order.order_state)}</td><td>{orderLabel(order.payment_method)}<br/>{orderLabel(order.payment_state)}</td>
+            <td><BusinessId value={orderIdText(order.id)} /></td><td>{orderDate(order.created_at)}</td><td>{order.email}</td>
+            <td>{vnd(order.total_vnd)}</td><td><StatusBadge domain="order" value={order.order_state} /></td><td>{orderLabel(order.payment_method)}<br/><StatusBadge domain="payment" value={order.payment_state} /></td>
             <td><button className="button secondary" onClick={() => select(order.id)}>Chi tiết / xử lý</button></td>
           </tr>)}</tbody></table>
-        </div>
+        </TableRegion>
       </>}
       <div className="retail-actions">
         <button className="button secondary" disabled={!offset} onClick={() => setOffset(offset - 30)}>Trang trước</button>
@@ -97,10 +98,10 @@ export function CheckoutAdmin() {
         <button className="button secondary" disabled={orders.length < 30} onClick={() => setOffset(offset + 30)}>Trang sau</button>
       </div>
     </>}</Load>
-    {id && <Load result={detail}>{order => <>
+    {id && <Drawer open title="Chi tiết và xử lý đơn hàng" onClose={() => select("")}><Load result={detail}>{order => <>
       <OrderSummary order={order}/>
       <PaymentActions key={`payment-${order.id}-${order.version}`} order={order} refresh={()=>refresh(value=>value+1)}/>
       <OrderActions key={`${order.id}-${order.version}`} order={order} refresh={() => refresh(value => value + 1)}/>
-    </>}</Load>}
+    </>}</Load></Drawer>}
   </section>
 }
