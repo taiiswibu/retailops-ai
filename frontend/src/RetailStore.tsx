@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
-import { Package, Search, ShoppingBasket, Store as StoreIcon } from "lucide-react"
+import { ArrowLeft, ArrowRight, Check, ChevronRight, ClipboardList, Package, Search, ShoppingBasket, SlidersHorizontal, Store as StoreIcon, UserRound } from "lucide-react"
 import { store, useStore, vnd, json, label, type Account, type Facets, type Product, type Order, type Result, type Term } from "./storeApi"
 import { AdminPortal as RetailAdmin } from "./AdminPortal"
 import "./retail.css"
 import { ShoppingChat } from "./ShoppingChat"
-import { Button, CopyOrderId, EmptyState, ErrorState, LoadingState } from "./ui"
+import { Button, CopyOrderId, Drawer, EmptyState, ErrorState, LoadingState, Pagination, StatusBadge } from "./ui"
 import { formatBusinessId, formatDate, formatError, formatOrderLabel } from "./ui/formatters"
 
 type Cart = { key: string; lines: { item: Product; quantity: number }[] }
 const emptyCart = (): Cart => ({ key: crypto.randomUUID(), lines: [] })
 export const staffRoute = /^\/(?:admin|commerce-admin|overview|automation|forecast|rfm|sales|customers|quality)(?:[/?]|$)/
 
-export function Load<T>({ result, children }: { result: { data?: T; error?: string }; children: (data: T) => ReactNode }) {
-  if (result.error) return <ErrorState message={formatError(result.error)} />
+export function Load<T>({ result, children, onRetry }: { result: { data?: T; error?: string }; children: (data: T) => ReactNode; onRetry?: () => void }) {
+  if (result.error) return <ErrorState message={formatError(result.error)} onRetry={onRetry} />
   if (result.data === undefined) return <LoadingState />
   return <>{children(result.data)}</>
 }
@@ -30,16 +30,18 @@ export function Terms({ items = [], tree = false }: { items?: Term[]; tree?: boo
 
 function Photo({ item }: { item: Product }) {
   const [failed, fail] = useState(false)
-  useEffect(() => fail(false), [item.image_url])
+  const [loaded, setLoaded] = useState(false)
+  const image = useRef<HTMLImageElement>(null)
+  useEffect(() => {fail(false);setLoaded(!!image.current?.complete && image.current.naturalWidth > 0)}, [item.image_url])
   const allowed = item.image_url?.startsWith("https://images.openfoodfacts.org/") || item.image_checked_at
   return <div className="retail-photo">{item.image_url && allowed && !failed ?
-    <img src={item.image_url} alt={label(item)} loading="lazy" referrerPolicy="no-referrer" onError={() => fail(true)} />
+    <><img ref={image} src={item.image_url} alt={label(item)} loading="lazy" referrerPolicy="no-referrer" onLoad={() => setLoaded(true)} onError={() => fail(true)} />{!loaded && <div className="store-photo-loading" aria-hidden><Package size={28} /><small>Đang tải ảnh…</small></div>}</>
     : <div><Package aria-hidden size={38} /><small>Chưa có ảnh sản phẩm</small></div>}</div>
 }
 
 function Price({ item }: { item: Product }) {
   return <div className="retail-price">
-    {item.sale_vnd ? <strong>{vnd(item.sale_vnd)}</strong> : <span>Chưa có giá bán</span>}
+    {item.sale_vnd ? <><strong>{vnd(item.sale_vnd)}</strong><small>/ {item.stock_unit || "sản phẩm"}</small></> : <span>Chưa có giá bán</span>}
   </div>
 }
 
@@ -57,52 +59,73 @@ function Purchase({ item, add }: { item: Product; add: (product: Product, quanti
 }
 
 function Listings({ add }: { add: (product: Product, quantity: number) => void }) {
-  const form = useRef<HTMLFormElement>(null)
-  const [filter, setFilter] = useState({ q: "", category: "", brand: "", offset: 0 })
+  const query = new URLSearchParams(location.hash.split("?")[1])
+  const offset = Number(query.get("offset"))
+  const filter = { q: (query.get("q") || "").slice(0, 120), category: query.get("category") || "", brand: query.get("brand") || "", offset: Number.isFinite(offset) ? Math.min(9996, Math.max(0, Math.floor(offset / 12) * 12)) : 0 }
+  const categoryBar = useRef<HTMLElement>(null)
+  const [revision, retry] = useState(0)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const facets = useStore<Facets>("facets")
+  useEffect(() => {categoryBar.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" })}, [filter.category, facets.data])
   const params = new URLSearchParams({ q: filter.q, offset: String(filter.offset), limit: "12" })
   if (filter.category) params.set("category", filter.category)
   if (filter.brand) params.set("brand", filter.brand)
-  const listing = useStore<Result<Product>>(`products?${params}`)
+  const listing = useStore<Result<Product>>(`products?${params}`, "", revision)
+  function navigate(values: Partial<typeof filter>) {
+    const next = { ...filter, ...values }
+    const search = new URLSearchParams()
+    for (const key of ["q", "category", "brand", "offset"] as const) if (next[key]) search.set(key, String(next[key]))
+    location.hash = `#/store${search.size ? `?${search}` : ""}`
+  }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    setFilter({ q: String(data.get("q")), category: String(data.get("category")), brand: String(data.get("brand")), offset: 0 })
+    navigate({ category: String(data.get("category")), brand: String(data.get("brand")), offset: 0 })
   }
   function clearFilters() {
-    form.current?.reset()
-    setFilter({ q: "", category: "", brand: "", offset: 0 })
-    form.current?.querySelector<HTMLInputElement>('[name="q"]')?.focus()
+    navigate({ q: "", category: "", brand: "", offset: 0 })
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.store-search input')?.focus())
   }
   return <>
-    <section className="retail-hero"><StoreIcon size={26} aria-hidden /><h1>Gian hàng siêu thị mini</h1>
-      <p>Tìm sản phẩm theo tên hoặc thương hiệu, xem giá và chọn hàng cho giỏ của bạn.</p></section>
-    <form ref={form} className="retail-filters" onSubmit={submit}>
-      <label>Sản phẩm<input name="q" placeholder="Tên, thương hiệu, SKU hoặc barcode" maxLength={120} /></label>
-      <label>Danh mục<select name="category"><option value="">Tất cả</option><Terms items={facets.data?.categories} tree /></select></label>
-      <label>Thương hiệu<select name="brand"><option value="">Tất cả</option><Terms items={facets.data?.brands} /></select></label>
-      <button className="button primary"><Search size={16} /> Tìm kiếm</button>
+    <nav ref={categoryBar} className="store-categories" aria-label="Danh mục sản phẩm">
+      <button aria-pressed={!filter.category} onClick={() => navigate({ category: "", offset: 0 })}>Tất cả sản phẩm</button>
+      {facets.data?.categories.filter(category => !category.parent_id).map(category => <button key={category.id} aria-pressed={filter.category === category.id}
+        onClick={() => navigate({ category: category.id, offset: 0 })}>{category.name}</button>)}
+    </nav>
+    <div className="store-list-heading"><div><h1>{filter.q ? `Kết quả cho “${filter.q}”` : facets.data?.categories.find(c => c.id === filter.category)?.name || "Gian hàng siêu thị mini"}</h1>
+      <p>Chọn đúng sản phẩm, xem giá rồi thêm vào giỏ</p></div>
+      <a className="store-text-link" href="#/store/cart">Xem giỏ hàng<ArrowRight size={18} aria-hidden /></a></div>
+    <button className="store-filter-toggle" aria-expanded={filtersOpen} aria-controls="store-filters" onClick={() => setFiltersOpen(v => !v)}><SlidersHorizontal size={18} aria-hidden />Bộ lọc sản phẩm<span>{filter.category || filter.brand ? "Đang lọc" : "Danh mục · Thương hiệu"}</span></button>
+    <form id="store-filters" className="retail-filters store-filters" data-open={filtersOpen} onSubmit={submit} aria-label="Bộ lọc sản phẩm">
+      <SlidersHorizontal size={18} aria-hidden />
+      <label>Danh mục<select name="category" defaultValue={filter.category}><option value="">Tất cả danh mục</option><Terms items={facets.data?.categories} tree /></select></label>
+      <label>Thương hiệu<select name="brand" defaultValue={filter.brand}><option value="">Tất cả thương hiệu</option><Terms items={facets.data?.brands} /></select></label>
+      <button className="button secondary">Áp dụng</button>
+      {(filter.q || filter.category || filter.brand) && <Button variant="secondary" onClick={clearFilters}>Xóa bộ lọc</Button>}
+      <span className="store-page-label">Trang {Math.floor(filter.offset / 12) + 1}</span>
     </form>
-    <Load result={listing}>{page => <>
+    {facets.error && <ErrorState message="Chưa tải được danh mục và thương hiệu. Bạn vẫn có thể tìm theo tên hoặc mã." onRetry={() => location.reload()} />}
+    <Load result={listing} onRetry={() => retry(v => v + 1)}>{page => <>
       {!page.items.length && <EmptyState title="Không tìm thấy sản phẩm" action={<Button variant="secondary" onClick={clearFilters}>Xóa bộ lọc</Button>}>
         Thử tên, SKU hoặc barcode khác, hoặc xóa bộ lọc để xem tất cả sản phẩm.
       </EmptyState>}
       <div className="retail-grid">{page.items.map(item => <article key={item.id} className="retail-card">
         <a href={`#/store/products/${item.id}`}><Photo item={item} /><h2>{label(item)}</h2></a>
-        <p>{[item.brand, item.package].filter(Boolean).join(" · ") || "Quy cách chưa được nguồn cung cấp"}</p><Price item={item} />
-        <Purchase item={item} add={add} />
+        <p className="store-product-meta">{[item.brand, item.package].filter(Boolean).join(" · ") || "Chưa có thông tin quy cách"}</p>
+        <div className="store-card-bottom"><Price item={item} />
+          <p className={`store-availability${item.can_order ? " available" : ""}`}>{item.can_order ? <><Check size={14} aria-hidden />Có thể đặt hàng</> : "Chưa thể đặt hàng"}</p>
+          <button className="button primary" disabled={!item.can_order} onClick={() => add(item, 1)} aria-label={`Thêm vào giỏ: ${label(item)}`}><ShoppingBasket size={18} aria-hidden /><span>Thêm vào giỏ</span></button>
+        </div>
       </article>)}</div>
-      <div className="retail-actions">
-        {filter.offset > 0 && <button className="button secondary" onClick={() => setFilter({ ...filter, offset: filter.offset - 12 })}>Trang trước</button>}
-        {page.has_more && <button className="button secondary" onClick={() => setFilter({ ...filter, offset: filter.offset + 12 })}>Trang sau</button>}
-      </div>
+      {!!page.items.length && <Pagination page={Math.floor(filter.offset / 12) + 1} hasNext={page.has_more} onPage={page => navigate({ offset: (page - 1) * 12 })} />}
     </>}</Load>
   </>
 }
 
 function Detail({ id, add }: { id: string; add: (product: Product, quantity: number) => void }) {
-  return <Load result={useStore<Product>(`products/${encodeURIComponent(id)}`)}>{item => <section className="retail-detail">
-    <Photo key={item.id} item={item} /><div><a href="#/store">← Danh mục</a><h1>{label(item)}</h1>
+  const [revision, retry] = useState(0)
+  return <><a className="store-back" href="#/store"><ArrowLeft size={18} aria-hidden />Tiếp tục chọn sản phẩm</a><Load result={useStore<Product>(`products/${encodeURIComponent(id)}`, "", revision)} onRetry={() => retry(v => v + 1)}>{item => <section className="retail-detail">
+    <Photo key={item.id} item={item} /><div><p className="store-product-meta">{item.category || "Thông tin sản phẩm"}</p><h1>{label(item)}</h1>
       <p>{[item.brand, item.category, item.package].filter(Boolean).join(" · ")}</p>
       <Price item={item} />
       <Purchase item={item} add={add} />
@@ -120,7 +143,7 @@ function Detail({ id, add }: { id: string; add: (product: Product, quantity: num
       {item.reference_url && <p><a href={item.reference_url} rel="noreferrer" target="_blank">Quan sát giá tham chiếu</a></p>}
       {item.reference_vnd && <p>Giá tham chiếu {vnd(item.reference_vnd)} · {item.price_observed_on}</p>}
       </details>
-    </div></section>}</Load>
+    </div></section>}</Load></>
 }
 
 function SignIn({ refresh, account }: { refresh: () => void; account: Account | null }) {
@@ -134,15 +157,16 @@ function SignIn({ refresh, account }: { refresh: () => void; account: Account | 
     catch (failure) { setError((failure as Error).message) }
     finally { setBusy(false) }
   }
-  if (account) return <section className="retail-panel"><h1>Tài khoản</h1><p>{account.email}</p><a href="#/store/addresses">Sổ địa chỉ</a>
+  if (account) return <section className="retail-panel retail-narrow store-account"><UserRound size={28} aria-hidden /><h1>Tài khoản của bạn</h1><p>{account.email}</p><div className="store-account-links"><a href="#/store/orders"><ClipboardList size={20} aria-hidden />Đơn của tôi<ChevronRight size={18} aria-hidden /></a><a href="#/store/addresses"><Package size={20} aria-hidden />Sổ địa chỉ<ChevronRight size={18} aria-hidden /></a></div>
     <button className="button secondary" onClick={() => store("logout", { method: "POST" }).then(refresh, failure => setError(failure.message))}>Đăng xuất</button>
     {error && <p role="alert">{error}</p>}</section>
-  return <section className="retail-panel retail-narrow"><h1>{register ? "Đăng ký" : "Đăng nhập"}</h1>
+  return <section className="retail-panel retail-narrow store-account"><UserRound size={28} aria-hidden /><h1>{register ? "Tạo tài khoản" : "Đăng nhập"}</h1><p>{register ? "Lưu thông tin nhận hàng và theo dõi đơn của bạn." : "Đăng nhập để đặt hàng và xem đơn của bạn."}</p>
     <form className="retail-form" onSubmit={submit}>
       <label>Email<input name="email" type="email" required autoComplete="email" /></label>
       <label>Mật khẩu<input name="password" type="password" required minLength={12} maxLength={128}
         autoComplete={register ? "new-password" : "current-password"} /></label>
-      <button className="button primary" disabled={busy}>{register ? "Tạo tài khoản" : "Đăng nhập"}</button>
+      {register && <small>Mật khẩu từ 12 đến 128 ký tự</small>}
+      <button className="button primary" disabled={busy} aria-busy={busy}>{busy ? "Đang xử lý…" : register ? "Tạo tài khoản" : "Đăng nhập"}</button>
     </form>
     <button className="button secondary" onClick={() => { setError(""); setRegister(!register) }}>
       {register ? "Quay lại đăng nhập" : "Tạo tài khoản mới"}</button>
@@ -175,25 +199,28 @@ function CartPage({ cart, change, account }: { cart: Cart; change: (cart: Cart) 
     } catch (failure) { setError((failure as Error).message) }
     finally { setBusy(false) }
   }
-  return <section className="retail-panel"><h1>Giỏ hàng và xác nhận đơn</h1>
-    {!cart.lines.length ? <p>Giỏ chưa có sản phẩm.</p> : <><ul className="retail-rows">{cart.lines.map(line => {
+  return <section className="store-cart"><div className="store-list-heading"><div><h1>Giỏ hàng</h1><p>Kiểm tra sản phẩm trước khi xác nhận đơn</p></div><a className="store-text-link" href="#/store"><ArrowLeft size={18} aria-hidden />Tiếp tục mua hàng</a></div>
+    {!cart.lines.length ? <EmptyState title="Giỏ chưa có sản phẩm" action={<a className="button primary" href="#/store">Chọn sản phẩm<ArrowRight size={18} aria-hidden /></a>}>Tìm món bạn cần và thêm vào giỏ để bắt đầu.</EmptyState> : <div className="store-checkout-layout"><div className="retail-panel store-cart-items"><h2>Sản phẩm đã chọn <span>({cart.lines.reduce((n, line) => n + line.quantity, 0)})</span></h2><ul className="retail-rows">{cart.lines.map(line => {
       const item=fresh.find(p=>p.id===line.item.id)||line.item
       return <li key={item.id} className="retail-cart-line"><a href={`#/store/products/${item.id}`} aria-label={`Xem ${label(item)}`}><Photo item={item}/></a><span><strong>{label(item)}</strong><br/>Đơn giá: {item.sale_vnd?vnd(item.sale_vnd):"Chưa có giá bán duyệt"}<br/>{!item.can_order&&reason(item)}</span>
-      <label>Số lượng<input type="number" min={1} max={99} value={line.quantity} disabled={busy}
+      <label>Số lượng<input aria-label={`Số lượng ${label(item)}`} type="number" min={1} max={99} value={line.quantity} disabled={busy}
       onChange={e=>{const n=Number(e.target.value);if(Number.isInteger(n)&&n>=1&&n<=99)change({key:crypto.randomUUID(),lines:cart.lines.map(l=>l.item.id===item.id?{...l,quantity:n}:l)})}} /></label>
       <strong>Thành tiền: {item.sale_vnd?vnd(item.sale_vnd*line.quantity):"Chưa xác định"}</strong>
-      <button className="button secondary" disabled={busy} onClick={()=>change({key:crypto.randomUUID(),lines:cart.lines.filter(l=>l.item.id!==item.id)})}>Bỏ</button></li>})}</ul>
-      <p>Tổng tiền hàng: <strong>{ready?vnd(total):"Đang kiểm tra…"}</strong></p>
-      {account ? <form className="retail-form retail-checkout" onSubmit={submit}>
+      <button className="button secondary" aria-label={`Bỏ ${label(item)} khỏi giỏ`} disabled={busy} onClick={()=>change({key:crypto.randomUUID(),lines:cart.lines.filter(l=>l.item.id!==item.id)})}>Bỏ</button></li>})}</ul>
+      <p className="store-muted">Giá và hàng khả dụng được kiểm tra lại khi bạn đặt đơn.</p>
+      {blocked && ready && <p role="alert">Có sản phẩm không đủ hàng hoặc chưa có giá bán. Điều chỉnh số lượng hoặc bỏ sản phẩm để tiếp tục.</p>}</div>
+      <section className="retail-panel store-checkout-summary"><h2>Xác nhận đơn</h2><dl className="store-totals"><div><dt>Tiền hàng</dt><dd>{ready?vnd(total):"Đang kiểm tra…"}</dd></div><div><dt>Phí giao hàng</dt><dd>{method === "pickup" ? "Không áp dụng" : "Chờ báo phí"}</dd></div><div className="store-total"><dt>{method === "pickup" ? "Tổng thanh toán" : "Tạm tính tiền hàng"}</dt><dd>{ready?vnd(total):"Đang kiểm tra…"}</dd></div></dl>
+      {account ? <form className="retail-form retail-checkout" onSubmit={submit} aria-label="Thông tin đặt hàng">
         <label>Phương thức nhận<select value={method} onChange={e=>setMethod(e.target.value)}><option value="pickup">Nhận tại cửa hàng · không phí giao</option><option value="delivery">Giao đến địa chỉ · chờ báo phí riêng</option></select></label>
         <label>Phương thức thanh toán<select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)}><option value="cod">Thanh toán khi nhận hàng (COD)</option><option value="vnpay" disabled={!paymentOptions.data?.vnpay_sandbox}>VNPAY Sandbox{paymentOptions.data?.vnpay_sandbox?"":" · chưa cấu hình merchant"}</option></select></label>
         <label>Địa chỉ đã lưu<select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Nhập thông tin mới</option>{addresses.data?.map(a=><option value={a.id} key={a.id}>{a.recipient} · {a.address_line}, {a.locality}</option>)}</select></label>
         {!selected&&<AddressFields/>}<a href="#/store/addresses">Quản lý sổ địa chỉ</a>
         <p>{method==="delivery"?"Tổng hiện tại chỉ gồm tiền hàng. Nhân viên báo phí; bạn phải duyệt phí trước khi xác nhận giao.":"Nhận tại cửa hàng, thanh toán khi nhận. Chưa thu tiền trực tuyến."}</p>
-        <label><input type="checkbox" required/>Tôi đã kiểm tra sản phẩm, số lượng, thông tin nhận và tiền hàng.</label>
-        <button className="button primary" disabled={busy||blocked}>Đặt hàng</button>
-      </form>:<a href="#/store/account">Đăng nhập để đặt giữ hàng</a>}</>}
-    {error&&<p role="alert">{error}</p>}
+        <label className="store-consent"><input type="checkbox" required/>Tôi đã kiểm tra sản phẩm, số lượng, thông tin nhận và tiền hàng.</label>
+        <button className="button primary" disabled={busy||blocked} aria-busy={busy}>{busy ? "Đang đặt hàng…" : "Đặt hàng"}</button>
+      </form>:<><p>Đăng nhập để lưu đơn và theo dõi việc nhận hàng.</p><a className="button primary" href="#/store/account">Đăng nhập để đặt giữ hàng<ArrowRight size={18} aria-hidden /></a></>}
+      <p className="store-muted">DEMO · Không thu tiền thật</p></section></div>}
+    {error&&<ErrorState message={formatError(error)} onRetry={() => location.reload()} />}
   </section>
 }
 
@@ -214,15 +241,16 @@ function Orders(){
   const list=useStore<(Order&{order_state:string;payment_state:string;items:{name:string;quantity:number}[]})[]>("orders","",revision)
   const detail=useStore<OrderView>(selected?`orders/${selected}`:"","",revision)
   async function action(path:string,body?:unknown){setBusy(true);setError("");try{await store(path,body?json(body):{method:"POST"});refresh(v=>v+1)}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
-  return <section className="retail-panel"><h1>Đơn của tôi</h1>{error&&<p role="alert">{error}</p>}
-    <Load result={list}>{rows=>rows.length ? <ul className="retail-rows">{rows.map(o=><li key={o.id}>
+  return <section className="retail-panel store-orders"><div className="store-list-heading"><div><h1>Đơn của tôi</h1><p>Theo dõi đơn và thông tin nhận hàng</p></div><a className="store-text-link" href="#/store">Tiếp tục mua hàng<ArrowRight size={18} aria-hidden /></a></div>{error&&<p role="alert">{error}</p>}
+    <Load result={list} onRetry={() => refresh(v => v + 1)}>{rows=>rows.length ? <ul className="retail-rows">{rows.map(o=><li key={o.id}>
       <div><strong>Đơn {orderIdText(o.id)}</strong><p>Ngày đặt: {orderDate(o.created_at)}</p>
       <p>{o.items.map((i,index)=><span key={index}>{index>0&&" · "}{i.name} × {i.quantity}</span>)}</p>
-      <p>Tiền hàng: <strong>{vnd(o.total_vnd)}</strong> · {orderLabel(o.order_state)} · {orderLabel(o.payment_state)}</p></div>
+      <p>Tiền hàng: <strong>{vnd(o.total_vnd)}</strong></p><div className="retail-actions"><StatusBadge value={o.order_state} domain="order" /><StatusBadge value={o.payment_state} domain="payment" /></div></div>
       <div className="retail-actions"><button className="button secondary" onClick={()=>select(o.id)}>Xem chi tiết</button>
       {o.status==="reserved"&&<button disabled={busy} onClick={()=>action(`orders/${o.id}/cancel`)}>Hủy giữ hàng</button>}</div>
-    </li>)}</ul>:<p>Chưa có đơn hàng. <a href="#/store">Chọn sản phẩm</a></p>}</Load>
-    {selected&&<Load result={detail}>{o=><><OrderSummary order={o}/>{o.payment_method==="vnpay"&&o.payment_state!=="paid"&&!["cancelled","expired","completed"].includes(o.order_state)&&<button disabled={busy} onClick={async()=>{setBusy(true);try{const r=await store<{payment_url:string}>(`orders/${o.id}/payment`,{method:"POST"});location.assign(r.payment_url)}catch(e){setError((e as Error).message)}finally{setBusy(false)}}}>Mở VNPAY Sandbox</button>}{o.fulfillment==="delivery"&&!o.fee_accepted&&o.shipping_fee_vnd!==null&&o.status==="reserved"&&<button disabled={busy} onClick={()=>action(`orders/${o.id}/accept-fee`,{version:o.version,evidence:"Khách xác nhận phí"})}>Chấp nhận phí {vnd(o.shipping_fee_vnd)}</button>}</>}</Load>}
+    </li>)}</ul>:<EmptyState title="Chưa có đơn hàng" action={<a className="button primary" href="#/store">Chọn sản phẩm</a>}>Đơn đã đặt sẽ xuất hiện ở đây.</EmptyState>}</Load>
+    <Drawer open={!!selected} title="Chi tiết đơn hàng" onClose={() => select("")}>
+    <Load result={detail} onRetry={() => refresh(v => v + 1)}>{o=><><OrderSummary order={o}/>{o.payment_method==="vnpay"&&o.payment_state!=="paid"&&!["cancelled","expired","completed"].includes(o.order_state)&&<button className="button primary" disabled={busy} onClick={async()=>{setBusy(true);try{const r=await store<{payment_url:string}>(`orders/${o.id}/payment`,{method:"POST"});location.assign(r.payment_url)}catch(e){setError((e as Error).message)}finally{setBusy(false)}}}>Mở VNPAY Sandbox</button>}{o.fulfillment==="delivery"&&!o.fee_accepted&&o.shipping_fee_vnd!==null&&o.status==="reserved"&&<button className="button primary" disabled={busy} onClick={()=>action(`orders/${o.id}/accept-fee`,{version:o.version,evidence:"Khách xác nhận phí"})}>Chấp nhận phí {vnd(o.shipping_fee_vnd)}</button>}{error && <p role="alert">{error}</p>}</>}</Load></Drawer>
   </section>
 }
 export type OrderView={id:string;created_at:string;total_vnd:number;status:string;order_state:string;payment_state:string;payment_method:string;payments:{method:string;amount_vnd:number;reference:string;actor:string;evidence:string;review_required:boolean;created_at:string}[];payment_checks:{source:string;result:string;actor:string;created_at:string}[];shipping_state:string;fulfillment:string;version:number;shipping_fee_vnd:number|null;fee_accepted:boolean;recipient:Record<string,string>|null;expires_at:string;items:{sku:string;name:string;price_vnd:number;quantity:number}[];events:{state:string;actor:string;evidence:string;created_at:string}[]}
@@ -239,12 +267,12 @@ function Support() {
     catch (failure) { setError((failure as Error).message) }
     finally { setLoading(false) }
   }
-  return <section className="retail-panel"><h1>Hỗ trợ mua hàng</h1>
+  return <section className="retail-panel retail-narrow store-support"><h1>Hỗ trợ mua hàng</h1><p>Tìm sản phẩm theo nhu cầu hoặc ngân sách từ catalog đang công bố.</p>
     <form className="retail-form" onSubmit={ask}><label>Câu hỏi<textarea name="message" required maxLength={400} /></label>
       <label>Ngân sách tối đa VND <input type="number" name="budget" min={0} max={9999999999} /></label>
       <button className="button primary" disabled={loading}>Tra cứu catalog</button></form>
     {error && <p role="alert">{error}</p>}
-    {answer && <div role="status"><p>{answer.answer}</p><p>{answer.mode === "llm_tools" ? `${answer.provider} · ${answer.model} chọn công cụ; trả lời từ dữ liệu` : "Local fallback · tra cứu quy tắc"}</p><ul className="retail-rows">{answer.items.map(item => <li key={item.id}>
+    {answer && <div role="status"><p>{answer.answer}</p><details className="retail-extra"><summary>Cách tra cứu</summary><p>{answer.mode === "llm_tools" ? `${answer.provider} · ${answer.model} chọn công cụ; trả lời từ dữ liệu` : "Tra cứu quy tắc từ catalog"}</p></details><ul className="retail-rows">{answer.items.map(item => <li key={item.id}>
       <span><a href={`#/store/products/${item.id}`}>{label(item)}</a><br />{item.source}</span><Price item={item} />
     </li>)}</ul></div>}
   </section>
@@ -254,6 +282,7 @@ export function RetailApp() {
   const [path, setPath] = useState(() => location.hash.slice(1))
   const [version, setVersion] = useState(0)
   const [notice, setNotice] = useState("")
+  const main = useRef<HTMLElement>(null)
   const [cart, setCart] = useState<Cart>(()=>{try{const saved=JSON.parse(localStorage.getItem("retailops-cart-v1")||"null");if(saved&&typeof saved.key==="string"&&/^[0-9a-f-]{36}$/i.test(saved.key)&&Array.isArray(saved.lines)&&saved.lines.length<=30&&saved.lines.every((l:Cart["lines"][number])=>l.item?.id&&Number.isInteger(l.quantity)&&l.quantity>0&&l.quantity<=99))return saved}catch{}return emptyCart()})
   useEffect(()=>{try{localStorage.setItem("retailops-cart-v1",JSON.stringify(cart))}catch{}},[cart])
   const session = useStore<Account | null>("session", "", version)
@@ -265,6 +294,12 @@ export function RetailApp() {
     return () => window.removeEventListener("hashchange", onHash)
   }, [])
   const route = path.split("?")[0]
+  useEffect(() => { main.current?.focus({ preventScroll: true }) }, [path])
+  useEffect(() => {
+    if (!notice) return
+    const timeout = window.setTimeout(() => setNotice(""), 4500)
+    return () => window.clearTimeout(timeout)
+  }, [notice])
   const id = route.match(/^\/store\/products\/([0-9a-f-]{36})$/i)?.[1]
   if (staffRoute.test(path)) return <RetailAdmin />
   function add(item: Product, quantity: number) {
@@ -276,21 +311,26 @@ export function RetailApp() {
     })
     setNotice(`Đã thêm ${label(item)} vào giỏ`)
   }
-  return <div className="retail-shell">
-    <header className="retail-bar"><a href="#/store"><ShoppingBasket size={22} /> RetailOps Siêu thị</a>
-      <nav aria-label="Cửa hàng"><a href="#/store">Sản phẩm</a><a href="#/store/support">Hỗ trợ</a>
-        <a href={account ? "#/store/orders" : "#/store/account"}>{account ? "Đơn của tôi" : "Tài khoản"}</a>
-        <a href="#/store/cart">Giỏ ({cart.lines.reduce((n,l) => n+l.quantity, 0)})</a></nav></header>
-    <main className="retail-main">
-      {notice && <p role="status" className="retail-alert">{notice}</p>}
+  const count = cart.lines.reduce((n,l) => n+l.quantity, 0)
+  return <div className="retail-shell storefront">
+    <a className="skip-link" href="#store-main" onClick={event => {event.preventDefault();main.current?.focus()}}>Đến nội dung chính</a>
+    <header className="retail-bar store-header"><a className="store-brand" href="#/store"><ShoppingBasket size={32} strokeWidth={1.8} aria-hidden /><span>RetailOps<strong>Siêu thị mini</strong></span></a>
+      <form className="store-search" role="search" key={path} onSubmit={event => {event.preventDefault();const q = String(new FormData(event.currentTarget).get("q") || "").trim();location.hash = `#/store${q ? `?q=${encodeURIComponent(q)}` : ""}`}}>
+        <label className="store-sr-only" htmlFor="store-search">Sản phẩm</label><input id="store-search" type="search" name="q" placeholder="Tìm sản phẩm, thương hiệu, mã vạch…" maxLength={120} defaultValue={new URLSearchParams(path.split("?")[1]).get("q") || ""} />
+        <button type="submit" aria-label="Tìm kiếm"><Search size={20} aria-hidden /></button></form>
+      <nav aria-label="Cửa hàng"><a href="#/store/orders" aria-current={route === "/store/orders" ? "page" : undefined}><ClipboardList size={20} aria-hidden /><span>Đơn của tôi</span></a>
+        <a href="#/store/account" aria-current={route === "/store/account" ? "page" : undefined}><UserRound size={20} aria-hidden /><span>Tài khoản</span></a>
+        <a className="store-cart-link" href="#/store/cart" aria-current={route === "/store/cart" ? "page" : undefined}><ShoppingBasket size={22} aria-hidden /><span>Giỏ hàng <b>{count}</b></span></a></nav></header>
+    <main ref={main} id="store-main" tabIndex={-1} className="retail-main">
+      <div className="store-notice" role="status">{notice && <><Check size={18} aria-hidden /><span>{notice}</span><a href="#/store/cart">Xem giỏ</a></>}</div>
       {id ? <Detail key={id} id={id} add={add} /> : route === "/store/cart" ? <CartPage cart={cart} change={setCart} account={account} /> :
         route === "/store/support" ? <Support /> : route === "/store/orders" ?
-          account ? <Orders /> : <p><a href="#/store/account">Đăng nhập</a> để xem đơn.</p> :
+          account ? <Orders /> : <section className="retail-panel retail-narrow store-account"><ClipboardList size={28} aria-hidden /><h1>Đơn của tôi</h1><p>Đăng nhập để xem và theo dõi đơn của bạn.</p><a className="button primary" href="#/store/account">Đăng nhập</a></section> :
         route.startsWith("/store/policies/") ? <StorePolicy topic={route.split("/").pop() || ""} /> :
-        route === "/store/addresses" ? account ? <AddressBook/> : <p>Đăng nhập để quản lý địa chỉ.</p> : route === "/store/account" ? <SignIn account={account} refresh={() => setVersion(v => v + 1)} /> : <Listings add={add} />}
+        route === "/store/addresses" ? account ? <AddressBook/> : <section className="retail-panel retail-narrow"><h1>Sổ địa chỉ</h1><p>Đăng nhập để quản lý địa chỉ nhận hàng.</p><a className="button primary" href="#/store/account">Đăng nhập</a></section> : route === "/store/account" ? <SignIn account={account} refresh={() => setVersion(v => v + 1)} /> : <Listings key={path} add={add} />}
     </main>
-    <footer className="retail-footer"><span>RetailOps · Việt Nam · VND</span><a href="/api/v1/store/open-data">Dữ liệu mở ODbL</a><a href="#/admin">Nhân viên</a></footer>
-    <ShoppingChat key={account?.id || "guest"} />
+    <footer className="retail-footer store-footer"><div><a className="store-footer-brand" href="#/store"><ShoppingBasket size={24} aria-hidden />RetailOps Siêu thị</a><p>Chọn hàng, kiểm tra giỏ và theo dõi đơn tại một nơi.</p><small>Việt Nam · Giá bán bằng VND</small></div><nav aria-label="Thông tin cửa hàng"><strong>Mua sắm</strong><a href="#/store">Tất cả sản phẩm</a><a href="#/store/orders">Đơn của tôi</a><a href="#/store/addresses">Sổ địa chỉ</a></nav><nav aria-label="Hỗ trợ và dữ liệu"><strong>Thông tin & hỗ trợ</strong><a href="#/store/support">Hỗ trợ mua hàng</a><a href="/api/v1/store/open-data">Dữ liệu mở ODbL</a><a href="#/admin">Dành cho nhân viên</a></nav></footer>
+    <nav className="store-mobile-nav" aria-label="Điều hướng nhanh"><a href="#/store" aria-current={!id && !["/store/cart","/store/orders","/store/account","/store/addresses","/store/support"].includes(route) ? "page" : undefined}><StoreIcon size={22} aria-hidden />Sản phẩm</a><a href="#/store/orders" aria-current={route === "/store/orders" ? "page" : undefined}><ClipboardList size={22} aria-hidden />Đơn của tôi</a><a href="#/store/cart" aria-current={route === "/store/cart" ? "page" : undefined}><span><ShoppingBasket size={22} aria-hidden /><b>{count}</b></span>Giỏ hàng</a><ShoppingChat key={account?.id || "guest"} /></nav>
   </div>
 }
 
