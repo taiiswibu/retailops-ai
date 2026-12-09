@@ -16,6 +16,8 @@ test('quantity uses only supplied units and preserves zero', () => {
   assert.equal(formatQuantity(null, 'chai'), 'Chưa có dữ liệu');
 });
 test('business timestamps use Vietnam regardless of browser/host timezone', () => {
+  assert.equal(formatDate('2026-12-09 03:00:00.123456+00:00'), formatDate('2026-12-09T03:00:00.123Z'));
+  assert.equal(formatDate('2026-12-09 03:00:00'), 'Ngày giờ không hợp lệ');
   process.env.TZ = 'Pacific/Honolulu';
   assert.match(formatDate('2026-12-08T18:05:00Z'), /01:05/);
   assert.match(formatDate('2026-12-08T18:05:00Z'), /09\/12\/2026/);

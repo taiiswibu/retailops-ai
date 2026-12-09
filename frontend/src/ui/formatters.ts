@@ -35,6 +35,8 @@ const timestamp = new Intl.DateTimeFormat("vi-VN", {
 
 export function formatDate(value?: string | null, includeTime = true) {
   if (!value) return missingText
+  // Python/psycopg serializes aware datetime with a space; retain its explicit offset.
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?[+-]\d{2}:\d{2}$/.test(value)) value = value.replace(' ', 'T')
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value)
   // A timestamp without an offset is ambiguous; never infer the browser timezone.
   if (!dateOnly && !/T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:\d{2})$/i.test(value)) return "Ngày giờ không hợp lệ"

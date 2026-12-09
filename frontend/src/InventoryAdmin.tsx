@@ -2,23 +2,30 @@ import { formatDate } from "./ui/formatters"
 import { useState, type FormEvent } from "react";
 import { Panel, Empty, Metric } from "./components";
 import { Chart } from "./charts";
-import { Load } from "./RetailStore";
+import { Load, Photo } from "./RetailStore";
 import { store, useStore, json, type Result, type Product } from "./storeApi";
+import { Drawer, TableRegion } from './ui';
+import { RecordDetails, RecordValue, isTechnicalField } from './BackofficeRecord';
 
 export type InventoryProps = { token: string; revision: number; action: (path: string, init: RequestInit) => Promise<boolean> };
 type PurchaseItem = { id: string; product_id: string; sku: string; ordered: number; received: number; unit_cost_vnd: number; expiry_required: boolean };
 type Purchase = { id: string; code: string; status: string; version: number; total_vnd: string; document: string; items: PurchaseItem[]; receipts: Row[] };
 type Row = Record<string, unknown>;
+function StockProduct({ sku }: { sku: string }) {
+  const result = useStore<Result<Product>>(`staff/products?q=${encodeURIComponent(sku)}&limit=2`)
+  const product = result.data?.items.find(p => p.sku === sku)
+  return <div className="backoffice-product">{product && <Photo item={product}/>}<span>{product && <><strong>{product.name_vi || product.name}</strong><br/></>}<small>{sku}</small></span></div>
+}
 type Supplier = { id: string; code: string; name: string; contact: string; address: string; tax_code: string; website: string | null; terms: string; active: boolean; version: number };
 const columnLabels: Record<string, string> = {sku:"SKU",code:"Mã",name:"Tên",contact:"Liên hệ",address:"Địa chỉ",tax_code:"Mã số thuế",website:"Website",terms:"Điều khoản",active:"Hoạt động",version:"Phiên bản",created_at:"Ngày tạo",status:"Trạng thái",expected_on:"Dự kiến nhận",notes:"Ghi chú",document:"Chứng từ",created_by:"Người tạo",approved_by:"Người duyệt",supplier:"Nhà cung cấp",total_vnd:"Tổng VND",ordered:"Đặt",received:"Đã nhận",accepted:"Chấp nhận",rejected:"Từ chối",unit_cost_vnd:"Giá nhập VND",supplier_lot:"Mã lô",source_evidence:"Chứng từ nguồn",received_at:"Ngày nhận",manufactured_on:"Ngày sản xuất",expires_on:"Hạn dùng",on_hand:"Trong kho",reserved:"Đang giữ",available:"Khả dụng",sellable:"Đủ điều kiện bán",stock_unit:"Đơn vị",minimum_stock:"Tối thiểu",expiry_required:"Bắt buộc hạn",verified_value_vnd:"Giá trị có giá vốn VND",uncosted_quantity:"Lượng thiếu giá vốn",kind:"Loại giao dịch",quantity:"Số lượng",evidence:"Bằng chứng",actor:"Người thực hiện",action:"Hành động",detail:"Chi tiết",confirmed_at:"Ngày xác nhận"};
 Object.assign(columnLabels, {state:"Trạng thái",system_quantity:"Số sổ tại mốc",batch_version:"Phiên bản mốc",counted:"Đếm thực tế",reason:"Lý do",current_quantity:"Số sổ hiện tại",current_batch_version:"Phiên bản hiện tại",difference:"Chênh lệch"});
 export function InventoryTable({ rows, select }: { rows: Row[]; select?: (row: Row) => void }) {
   if (!rows.length) return <Empty>Chưa có dữ liệu.</Empty>;
-  const keys = Object.keys(rows[0]).filter(k => !k.endsWith("_id") && !["fingerprint","id","legacy"].includes(k));
+  const keys = Object.keys(rows[0]).filter(k => !isTechnicalField(k) && !['notes','terms','address','tax_code','website','contact','created_by','approved_by','source_evidence','detail','image_url'].includes(k));
   keys.sort((a,b) => (["sku","code","name","supplier","supplier_lot"].includes(a) ? 0 : 1) - (["sku","code","name","supplier","supplier_lot"].includes(b) ? 0 : 1));
-  return <div className="admin-table-wrap"><table className="admin-table"><thead><tr>{keys.map(k => <th key={k}>{columnLabels[k] || k}</th>)}{select && <th>Chi tiết</th>}</tr></thead>
-    <tbody>{rows.map((row, i) => <tr key={String(row.id ?? i)}>{keys.map(k => <td key={k}>{row[k] == null ? "Chưa có dữ liệu" : typeof row[k] === "object" ? JSON.stringify(row[k]) : String(row[k])}</td>)}
-      {select && <td><button onClick={() => select(row)}>Mở</button></td>}</tr>)}</tbody></table></div>;
+  return <TableRegion label="Danh sách chứng từ hoặc tồn kho"><table className="admin-table"><thead><tr>{keys.map(k => <th scope="col" key={k}>{columnLabels[k] || k}</th>)}<th>Chi tiết</th></tr></thead>
+    <tbody>{rows.map((row, i) => <tr key={String(row.id ?? i)}>{keys.map(k => <td key={k}>{k === 'sku' ? <StockProduct sku={String(row[k])}/> : <RecordValue name={k} value={row[k]} />}</td>)}
+      <td>{select ? <button className="button secondary" onClick={() => select(row)}>Mở</button> : <details><summary>Đầy đủ</summary><RecordDetails row={row} labels={columnLabels} /></details>}</td></tr>)}</tbody></table></TableRegion>;
 }
 export function Pager({ offset, more, set }: { offset: number; more: boolean; set: (n: number) => void }) {
   return <div className="admin-actions"><button disabled={!offset} onClick={() => set(offset - 20)}>Trang trước</button><span>Trang {offset / 20 + 1}</span><button disabled={!more} onClick={() => set(offset + 20)}>Trang sau</button></div>;
@@ -70,7 +77,7 @@ export function PurchasePage(props: InventoryProps) {
   return <><Panel title="Đơn nhập hàng"><div className="admin-actions"><label>Tìm đơn hoặc nhà cung cấp<input value={q} onChange={e => { setQ(e.target.value); setOffset(0); }} /></label>
     <label>Trạng thái<select value={status} onChange={e => { setStatus(e.target.value); setOffset(0); }}><option value="">Tất cả</option>{["draft", "submitted", "approved", "partially_received", "received", "rejected", "cancelled"].map(s => <option key={s}>{s}</option>)}</select></label></div>
     <Load result={records}>{d => <><InventoryTable rows={d.items} select={r => setSelected(String(r.id))} /><Pager offset={offset} more={d.has_more} set={setOffset} /></>}</Load></Panel>
-    <Panel title="Tạo đơn nhập"><p>Liên kết SKU với nhà cung cấp bằng chứng xác nhận trước. Duyệt đơn chưa làm tăng tồn. Xác nhận chính sách hạn dùng tại trang Tồn kho trước khi nhận hàng.</p><a href="#/admin/inventory">Xác nhận chính sách SKU</a>
+    <Panel title="Tạo đơn nhập"><p>Liên kết SKU với nhà cung cấp bằng chứng xác nhận trước. Duyệt đơn chưa làm tăng tồn. Xác nhận chính sách hạn dùng tại Cài đặt trước khi nhận hàng.</p><a href="#/admin/settings">Xác nhận chính sách SKU</a>
       <ProductPicker token={token} choose={p => setLines(old => old.some(l => l.product_id === p.id) ? old : [...old, { product_id: p.id, sku: p.sku, ordered: 1, unit_cost_vnd: "" }])} />
       <form className="retail-form" onSubmit={async e => { e.preventDefault(); const form = e.currentTarget; const f = new FormData(form); if (await action("staff/inventory/purchases", json({ code: f.get("code"), supplier_id: f.get("supplier_id"), expected_on: f.get("expected_on") || null, document: f.get("document"), notes: f.get("notes"), items: lines.map(({ product_id, ordered, unit_cost_vnd }) => ({ product_id, ordered, unit_cost_vnd })) }))) { setLines([]); form.reset(); } }}>
         <label>Mã đơn nhập<input name="code" required maxLength={40} /></label>
@@ -79,10 +86,10 @@ export function PurchasePage(props: InventoryProps) {
         {lines.map((line, i) => <fieldset key={line.product_id}><legend>{line.sku}</legend><label>Số lượng đặt<input aria-label={`Số lượng ${line.sku}`} type="number" min={1} max={1000000} required value={line.ordered} onChange={e => setLines(old => old.map((l, j) => j === i ? { ...l, ordered: Number(e.target.value) } : l))} /></label>
           <label>Đơn giá nhập VND<input aria-label={`Giá nhập ${line.sku}`} type="number" min={1} max={9999999999} required value={line.unit_cost_vnd} onChange={e => setLines(old => old.map((l, j) => j === i ? { ...l, unit_cost_vnd: e.target.value ? Number(e.target.value) : "" } : l))} /></label><button type="button" onClick={() => setLines(old => old.filter((_, j) => j !== i))}>Bỏ SKU</button></fieldset>)}
         <button disabled={!lines.length}>Lưu đơn nháp</button></form></Panel>
-    {selected && <Load result={detail}>{p => <Panel title={`Đơn ${p.code}`}><p>{p.status} · phiên bản {p.version} · {BigInt(p.total_vnd).toLocaleString("vi-VN")} VND · {p.document}</p><InventoryTable rows={p.items} />
+    {selected && <Load result={detail}>{p => <Drawer open title={`Đơn ${p.code}`} onClose={() => setSelected("")}><p>{p.status} · phiên bản {p.version} · {BigInt(p.total_vnd).toLocaleString("vi-VN")} VND · {p.document}</p><InventoryTable rows={p.items} />
       <label>Lý do từ chối hoặc hủy<input value={reason} onChange={e => setReason(e.target.value)} maxLength={240} /></label><div className="admin-actions">
         {([ ["submit", "Trình duyệt", ["draft", "rejected"]], ["approve", "Duyệt đơn nhập", ["submitted"]], ["reject", "Từ chối", ["submitted"]], ["cancel", "Hủy đơn nhập", ["draft", "submitted", "approved", "rejected"]] ] as [string, string, string[]][]).filter(([, , states]) => states.includes(p.status)).map(([a, title]) => <button key={a} disabled={["reject", "cancel"].includes(a) && !reason.trim()} onClick={() => action(`staff/inventory/purchases/${p.id}/actions/${a}`, json({ version: p.version, reason: reason || null }))}>{title}</button>)}
-      </div><h3>Phiếu nhận</h3><InventoryTable rows={p.receipts} />{["approved", "partially_received"].includes(p.status) && <ReceiptForm key={`${p.id}-${p.version}`} purchase={p} {...props} />}</Panel>}</Load>}</>;
+      </div><h3>Phiếu nhận</h3><InventoryTable rows={p.receipts} />{["approved", "partially_received"].includes(p.status) && <ReceiptForm key={`${p.id}-${p.version}`} purchase={p} {...props} />}</Drawer>}</Load>}</>;
 }
 
 function ReceiptForm({ purchase, action }: InventoryProps & { purchase: Purchase }) {
@@ -102,7 +109,7 @@ function ReceiptForm({ purchase, action }: InventoryProps & { purchase: Purchase
 export function InventoryRecords({ kind, ...props }: InventoryProps & { kind: string }) {
   const query = new URLSearchParams(location.hash.split("?")[1]);
   const [q, setQ] = useState(query.get("q") || ""); const [offset, setOffset] = useState(0); const [state, setState] = useState(query.get("state") || (kind === "expiry" ? "near" : "all")); const [selected, setSelected] = useState<Row | null>(null);
-  const api = kind === "inventory" ? "balances" : kind === "expiry" ? "batches" : kind;
+  const api = kind === "inventory" || kind === "settings" ? "balances" : kind === "expiry" ? "batches" : kind;
   const records = useStore<Result<Row>>(`staff/inventory/${api}?q=${encodeURIComponent(q)}&offset=${offset}${api === "batches" ? `&state=${state}` : api === "balances" ? `&issue=${query.get("issue") || "all"}` : ""}`, props.token, props.revision);
   const receipt = useStore<Row & { items: Row[] }>(selected && api === "receipts" ? `staff/inventory/receipts/${selected.id}` : "", props.token, props.revision);
   return <Panel title={{ inventory: "Tồn kho theo SKU và đơn vị", batches: "Lô hàng · FEFO", expiry: "Hạn sử dụng theo chính sách cửa hàng", receipts: "Phiếu nhận hàng", movements: "Sổ nhập xuất tồn", "cost-history":"Lịch sử giá nhập và giá vốn theo lô" }[kind] || kind}>
@@ -110,9 +117,13 @@ export function InventoryRecords({ kind, ...props }: InventoryProps & { kind: st
       {api === "batches" && <label>Bộ lọc lô<select value={state} onChange={e => { setState(e.target.value); setOffset(0); }}>{[ ["all", "Tất cả"], ["near", "Cận hạn"], ["expired", "Hết hạn"], ["valid", "Còn hạn"], ["stocked", "Có hàng"], ["empty", "Hết hàng"] ].map(([v, title]) => <option key={v} value={v}>{title}</option>)}</select></label>}<a href="#/admin/purchases">Nhận hàng từ đơn nhập</a></div>
     <p>Available = on-hand − reserved. Sellable loại lô hết hạn/bị khóa/thiếu hạn bắt buộc. Giá vốn trống không được tính thành giá trị tồn đã xác minh.</p>
     <Load result={records}>{d => <><InventoryTable rows={d.items} select={setSelected} /><Pager offset={offset} more={d.has_more} set={setOffset} /></>}</Load>
-    {selected && api === "receipts" && <Load result={receipt}>{d => <InventoryTable rows={d.items} />}</Load>}
-    {selected && api !== "receipts" && <><h3>Chi tiết bản ghi</h3><InventoryTable rows={[selected]} /><a href={`#/admin/catalog?q=${encodeURIComponent(String(selected.sku || ""))}`}>Mở SKU và giá bán</a></>}
-    {kind === "inventory" && <InventoryPolicy {...props} />}</Panel>;
+    {selected && <Drawer open title="Chi tiết tồn kho và chứng từ" onClose={() => setSelected(null)}>
+      <RecordDetails row={selected} labels={columnLabels} />
+      {api === "receipts" && <Load result={receipt}>{d => <InventoryTable rows={d.items} />}</Load>}
+      <a href={`#/admin/catalog?q=${encodeURIComponent(String(selected.sku || ""))}`}>Mở sản phẩm và giá bán</a>
+    </Drawer>}
+    {kind === "inventory" && <a href="#/admin/settings">Chính sách giữ hàng, hạn dùng và tồn tối thiểu</a>}
+    {kind === "settings" && <InventoryPolicy {...props} />}</Panel>;
 }
 
 type Stocktake = {id:string;code:string;state:string;version:number;items:({batch_id:string;sku:string;supplier_lot:string;system_quantity:number;counted:number|null;reason:string|null;difference:number|null;current_quantity:number;batch_version:number;current_batch_version:number})[]};
@@ -144,7 +155,7 @@ export function InventoryAnalytics(props: InventoryProps) {
     <Panel title="Báo cáo và đối soát"><p>SQL và quy tắc tính chỉ số. Mỗi cảnh báo có owner, bằng chứng và hành động. Không có dự báo hoặc tự đặt mua.</p><button onClick={()=>props.action("staff/agents/inventory/run",json({key:crypto.randomUUID()}))}>Chạy Inventory Agent</button><a href="#/admin/approvals">Duyệt báo cáo đúng phiên bản</a></Panel></>}</Load>;
 }
 
-function InventoryPolicy(props: InventoryProps) {
+export function InventoryPolicy(props: InventoryProps) {
   const policy = useStore<{ version: number; hold_minutes: number; expiry_days: number }>("staff/inventory/policy", props.token, props.revision); const [product, setProduct] = useState<Product | null>(null);
   return <><h3>Chính sách cửa hàng</h3><Load result={policy}>{p => <form key={p.version} className="retail-form" onSubmit={async e => { e.preventDefault(); const f = new FormData(e.currentTarget); await props.action("staff/inventory/policy", json({ version: p.version, hold_minutes: Number(f.get("hold_minutes")), expiry_days: Number(f.get("expiry_days")) }, "PUT")); }}>
     <label>Thời hạn giữ (phút)<input name="hold_minutes" type="number" min={1} max={1440} defaultValue={p.hold_minutes} required /></label><label>Ngưỡng cận hạn (ngày)<select name="expiry_days" defaultValue={p.expiry_days}>{[7, 15, 30].map(n => <option key={n}>{n}</option>)}</select></label><button>Lưu chính sách</button></form>}</Load>

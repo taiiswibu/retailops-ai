@@ -1,15 +1,16 @@
+import { BackofficeHome } from "./BackofficeHome";
+import { HistoricalBI } from './HistoricalBI';
+import { BackofficeCustomers } from './BackofficeCustomers';
+import { RecordDetails, RecordValue, isTechnicalField } from './BackofficeRecord';
+import { backofficeGroups as groups } from "./backofficeNavigation";
 import { CheckoutAdmin } from "./CheckoutAdmin";
 import { useEffect, useRef, useState } from "react";
 import {
-  Activity,
   BarChart3,
-  Bot,
-  Boxes,
-  LayoutGrid,
   Menu,
   X,
 } from "lucide-react";
-import { Metric, Panel, Empty } from "./components";
+import { Panel, Empty } from "./components";
 import { Chart } from "./charts";
 import { Login, CatalogPanel, SourcePanel, Taxonomy } from "./RetailAdmin";
 import { Load } from "./RetailStore";
@@ -22,11 +23,11 @@ import {
   type Source,
 } from "./storeApi";
 import "./admin.css";
-import { SupplierPage, PurchasePage, InventoryRecords, StocktakePage, InventoryAnalytics } from "./InventoryAdmin";
+import { SupplierPage, PurchasePage, InventoryRecords, StocktakePage, InventoryAnalytics, InventoryPolicy } from "./InventoryAdmin";
 import { StaffUsers } from "./StaffUsers";
 import { DesignSystemPage } from "./ui/DesignSystemPage";
 import { Input, nativeDateHint, StatusBadge, TableRegion } from "./ui";
-import { formatDate, formatMoney } from "./ui/formatters";
+import { formatDate } from "./ui/formatters";
 
 type Row = Record<string, unknown>;
 type Page = { items: Row[]; has_more: boolean };
@@ -68,66 +69,6 @@ type ReportDetail = Report & {
   audit: Row[];
 };
 
-const groups = [
-  {
-    label: "Tổng quan",
-    icon: LayoutGrid,
-    items: [
-      ["dashboard", "Tổng quan"],
-      ["sales", "Sales Analytics"],
-      ["products-bi", "Product Analytics"],
-      ["customers-bi", "Customer Analytics"],
-      ["inventory-bi", "Inventory Analytics"],
-      ["decisions", "Decision Center"],
-    ],
-  },
-  {
-    label: "Quản lý cửa hàng",
-    icon: Boxes,
-    items: [
-      ["catalog", "Sản phẩm"],
-      ["categories", "Danh mục"],
-      ["brands", "Thương hiệu"],
-      ["prices", "Giá bán"],
-      ["cost-history", "Giá nhập và giá vốn"],
-      ["orders", "Đơn hàng"],
-      ["customers", "Khách hàng"],
-      ["inventory", "Tồn kho"],
-      ["suppliers", "Nhà cung cấp"],
-      ["purchases", "Đơn nhập hàng"],
-      ["receipts", "Nhận hàng"],
-      ["batches", "Quản lý lô"],
-      ["expiry", "Hạn sử dụng"],
-      ["stocktakes", "Kiểm kê"],
-      ["movements", "Lịch sử nhập, giữ, nhả"],
-    ],
-  },
-  {
-    label: "AI & Automation",
-    icon: Bot,
-    items: [
-      ["agents", "AI Agent Center"],
-      ["runs", "Agent Monitoring"],
-      ["approvals", "Approval Center"],
-      ["workflows", "Workflow Center"],
-    ],
-  },
-  {
-    label: "Hệ thống",
-    icon: Activity,
-    items: [
-      ["system", "System Monitoring"],
-      ["sources", "Thu thập dữ liệu"],
-      ["quality", "Chất lượng dữ liệu"],
-      ["reference-prices", "Giá tham chiếu"],
-      ["audit", "Audit Logs"],
-      ["staff-users", "Tài khoản nhân viên"],
-      ["support", "Yêu cầu hỗ trợ"],
-      ["design-system", "Nền tảng giao diện"],
-    ],
-  },
-];
-const primaryPages = new Set(["dashboard", "catalog", "orders", "customers", "inventory", "agents", "approvals", "workflows", "system", "staff-users", "sources"]);
 const all = groups.flatMap((g) => g.items);
 function currentPage() {
   const path = location.hash.split("?")[0].split("/").slice(2).join("/");
@@ -138,6 +79,8 @@ function display(value: unknown): string {
   return typeof value === "object" ? JSON.stringify(value) : String(value);
 }
 const labels: Record<string, string> = {
+  metric: "Chỉ số",
+  value: "Giá trị",
   title: "Báo cáo",
   id: "Mã",
   sku: "SKU",
@@ -191,7 +134,7 @@ function Table({
   onRow?: (r: Row) => void;
 }) {
   if (!rows.length) return <Empty>Chưa có dữ liệu trong phạm vi này.</Empty>;
-  const keys = columns ?? Object.keys(rows[0]);
+  const keys = columns ?? Object.keys(rows[0]).filter(k => !isTechnicalField(k) && typeof rows[0][k] !== 'object');
   return (
     <TableRegion label="Danh sách bản ghi">
       <table className="admin-table">
@@ -200,23 +143,22 @@ function Table({
             {keys.map((k) => (
               <th scope="col" key={k}>{labels[k] || k}</th>
             ))}
-            {onRow && <th>Chi tiết</th>}
+            <th>Chi tiết</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={String(r.id ?? i)}>
               {keys.map((k) => (
-                <td key={k}>{typeof r[k] === "string" && (k.endsWith("_at") || k.endsWith("_on")) ? formatDate(String(r[k])) :
-                  k.endsWith("_vnd") && (typeof r[k] === "number" || typeof r[k] === "string") ? formatMoney(r[k] as string | number) : display(r[k])}</td>
+                <td key={k}><RecordValue name={k} value={r[k]} /></td>
               ))}
-              {onRow && (
+              {onRow ? (
                 <td>
                   <button className="button secondary" onClick={() => onRow(r)}>
                     Mở
                   </button>
                 </td>
-              )}
+              ) : <td><details><summary>Đầy đủ</summary><RecordDetails row={r} labels={labels} /></details></td>}
             </tr>
           ))}
         </tbody>
@@ -327,202 +269,29 @@ function Records({
   );
 }
 
-function Dashboard({
-  token,
-  revision,
-  page,
-}: {
-  token: string;
-  revision: number;
-  page: string;
-}) {
+function Dashboard({ token, revision, page }: { token: string; revision: number; page: string }) {
   const [scope, setScope] = useState("");
-  const data = useStore<BI>(`staff/bi?${scope}`, token, revision);
-  return (
-    <>
-      <form
-        className="admin-filter"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const d = new FormData(e.currentTarget);
-          const p = new URLSearchParams();
-          d.forEach((v, k) => {
-            if (v) p.set(k, String(v));
-          });
-          setScope(p.toString());
-        }}
-      >
-        <label>
-          Từ ngày
-          <input type="date" name="start" />
-        </label>
-        <label>
-          Đến hết ngày
-          <input type="date" name="end" />
-        </label>
-        <button className="button primary">Áp dụng kỳ đơn</button>
-      </form>
-      <Load result={data}>
-        {(d) => (
-          <>
-            <p className="admin-meta">
-              Retail · VND · {formatDate(d.as_of)} ·
-              Catalog và khách theo hiện trạng
-            </p>
-            <div className="admin-metrics">
-              {[
-                ["Tổng sản phẩm", d.catalog.total, "catalog"],
-                ["Đã công bố", d.catalog.published, "catalog"],
-                [
-                  "Đủ điều kiện bán",
-                  d.catalog.ready,
-                  "products-bi?issue=ready",
-                ],
-                [
-                  "Thiếu giá bán",
-                  d.catalog.missing_price,
-                  "products-bi?issue=missing_price",
-                ],
-                [
-                  "Thiếu tồn",
-                  d.catalog.missing_stock,
-                  "products-bi?issue=missing_stock",
-                ],
-                ["Đơn hàng", d.business.orders, "orders"],
-                [
-                  "Giá trị đơn đã đặt",
-                  vnd(d.business.ordered_vnd ?? 0),
-                  "orders",
-                ],
-                [
-                  "Giá trị đang giữ",
-                  vnd(d.business.reserved_vnd ?? 0),
-                  "orders",
-                ],
-                ["Khách hàng", d.business.customers, "customers"],
-                ["Yêu cầu hỗ trợ", d.business.support_requests, "support"],
-                ["Doanh thu xác nhận", "Chưa có dữ liệu", "sales"],
-              ].map(([name, value, target]) => (
-                <a key={String(name)} href={`#/admin/${target}`}>
-                  <Metric
-                    label={String(name)}
-                    value={String(value)}
-                    note="Mở bản ghi liên quan"
-                  />
-                </a>
-              ))}
-            </div>
-            {(page === "dashboard" || page === "sales") && (
-              <Panel
-                title="Đơn hàng theo ngày"
-                subtitle="Giá trị giữ hàng được theo dõi riêng với doanh thu."
-              >
-                {d.trend.length ? (
-                  <Chart
-                    label="Số đơn retail theo ngày"
-                    option={{
-                      animation: false,
-                      tooltip: { trigger: "axis" },
-                      xAxis: {
-                        type: "category",
-                        data: d.trend.map((r) => r.day),
-                      },
-                      yAxis: { type: "value" },
-                      series: [
-                        { type: "line", data: d.trend.map((r) => r.orders) },
-                      ],
-                    }}
-                  />
-                ) : (
-                  <Empty>
-                    Chưa có đơn hàng retail trong kỳ. Chưa có dữ liệu thanh toán
-                    để lập biểu đồ doanh thu.
-                  </Empty>
-                )}
-              </Panel>
-            )}
-            {(page === "dashboard" || page === "products-bi") && (
-              <Panel title="Cơ cấu danh mục">
-                {d.categories.length ? (
-                  <Chart
-                    label="Số sản phẩm theo danh mục"
-                    option={{
-                      animation: false,
-                      tooltip: { trigger: "axis" },
-                      grid: { left: 180, right: 25, bottom: 30 },
-                      yAxis: {
-                        type: "category",
-                        data: d.categories.map((r) => r.name),
-                      },
-                      xAxis: { type: "value" },
-                      series: [
-                        {
-                          type: "bar",
-                          data: d.categories.map((r) => r.count),
-                          itemStyle: { color: "#3670bd" },
-                        },
-                      ],
-                    }}
-                  />
-                ) : (
-                  <Empty />
-                )}
-              </Panel>
-            )}
-            {page === "sales" && (
-              <Panel title="Mô hình phân tích">
-                <p>
-                  Forecast, RFM và Market Basket chưa đủ dữ liệu bán hàng đã xác
-                  nhận. Phương pháp holdout thời gian, RFM và đếm cặp được giữ
-                  trong roadmap.
-                </p>
-              </Panel>
-            )}
-            {page === "products-bi" && (
-              <Records
-                key={location.hash}
-                kind="products"
-                token={token}
-                revision={revision}
-                issue={
-                  new URLSearchParams(location.hash.split("?")[1]).get(
-                    "issue",
-                  ) || "all"
-                }
-              />
-            )}
-            {page === "customers-bi" && (
-              <Records kind="customers" token={token} revision={revision} />
-            )}
-            {page === "inventory-bi" && (
-              <Records kind="inventory" token={token} revision={revision} />
-            )}
-            {page === "dashboard" && (
-              <Panel title="Tình trạng thực thi">
-                <p>
-                  {d.agents.total ?? 0} lượt Agent · {d.agents.failed ?? 0} lỗi
-                  · Thời gian trung bình{" "}
-                  {d.agents.latency_ms === null
-                    ? "chưa đo"
-                    : `${d.agents.latency_ms} ms`}
-                </p>
-                <p>
-                  {d.workflows.total} job thu thập · {d.workflows.active} đang
-                  chạy/chờ · {d.workflows.failed} job lỗi
-                </p>
-                <p>
-                  Chất lượng ảnh: {d.catalog.verified_images}/{d.catalog.total}{" "}
-                  đã kiểm · Tên Việt: {d.catalog.names_vi}/{d.catalog.total} ·
-                  Giá tham chiếu: {d.catalog.reference_prices}/{d.catalog.total}
-                </p>
-                <a href="#/admin/workflows">Xem nhánh và lịch sử workflow</a>
-              </Panel>
-            )}
-          </>
-        )}
-      </Load>
-    </>
-  );
+  const result = useStore<BI>(`staff/bi?${scope}`, token, revision);
+  if (page === "products-bi") return <Panel title="Sản phẩm theo chất lượng và điều kiện bán">
+    <p>Catalog hiện hành · VND. Mở chi tiết sản phẩm để kiểm nguồn, revision và giá duyệt.</p>
+    <Records key={location.hash} kind="products" token={token} revision={revision} issue={new URLSearchParams(location.hash.split("?")[1]).get("issue") || "all"}/>
+  </Panel>;
+  if (page === "customers-bi") return <Panel title="Phân tích khách hàng vận hành">
+    <Load result={result}>{d => <p>{d.business.customers} tài khoản trong môi trường hiện tại · {formatDate(d.as_of)}. Chưa đủ dữ liệu bán hàng retail để áp RFM hoặc kết luận giá trị vòng đời.</p>}</Load>
+    <p><a href="#/admin/customers">Mở hồ sơ và đơn hàng</a></p><a href="#/admin/history?view=customers">Xem RFM lịch sử UCI · GBP</a>
+  </Panel>;
+  return <>
+    <form className="admin-filter" onSubmit={event => { event.preventDefault();const f=new FormData(event.currentTarget);const p=new URLSearchParams();f.forEach((v,k)=>{if(v)p.set(k,String(v))});setScope(p.toString()); }}>
+      <Input label="Từ ngày" type="date" name="start" hint={nativeDateHint}/><Input label="Đến hết ngày" type="date" name="end" hint={nativeDateHint}/><button className="button primary">Áp dụng kỳ đơn</button>
+    </form>
+    <Load result={result}>{d => <>
+      <p className="admin-meta">Đơn retail VND theo ngày tạo Asia/Ho_Chi_Minh · {formatDate(d.as_of)} · toàn bộ kỳ nếu không chọn ngày</p>
+      <dl className="backoffice-facts"><div><dt>Số đơn được tạo, gồm đơn hủy/hết hạn</dt><dd>{d.business.orders}</dd></div><div><dt>Giá trị tiền hàng của nhóm đơn</dt><dd>{vnd(d.business.ordered_vnd)}</dd></div><div><dt>Giá trị tiền hàng đang giữ</dt><dd>{vnd(d.business.reserved_vnd)}</dd></div></dl>
+      <p>Chưa gồm phí giao; không phải doanh thu đã thực hiện. Tiền thu theo chứng từ có phạm vi riêng tại <a href="#/admin/orders">Đơn hàng và thanh toán</a>.</p>
+      <Panel title="Đơn được tạo theo ngày">{d.trend.length ? <Chart label="Số đơn retail theo ngày" option={{animation:false,tooltip:{trigger:"axis"},xAxis:{type:"category",data:d.trend.map(r=>r.day)},yAxis:{type:"value",min:0},series:[{type:"line",data:d.trend.map(r=>r.orders),itemStyle:{color:"#17634b"}}]}}/> : <Empty>Chưa có đơn trong kỳ.</Empty>}</Panel>
+    </>}</Load>
+    <Panel title="Phân tích lịch sử có nguồn"><p>Forecast và RFM UCI sử dụng GBP và kỳ lịch sử riêng, không áp vào cửa hàng DEMO/LIVE hiện tại.</p><a href="#/admin/history">Mở Sales, RFM và forecast UCI</a></Panel>
+  </>;
 }
 
 type Action = (path: string, init: RequestInit) => Promise<boolean>;
@@ -933,6 +702,8 @@ export function AdminPortal() {
       setBusy(false);
     }
   }
+  const visibleGroups = groups.map(g => ({ ...g, items: g.items.filter(([id]) => id !== "staff-users" || identity.data?.role === "admin") }));
+  const activeGroup = visibleGroups.find(g => g.items.some(([id]) => id === page)) || visibleGroups[0];
   const title = all.find(([id]) => id === page)?.[1] || "Tổng quan";
   if (checking) return <p role="status">Đang kiểm tra phiên đăng nhập…</p>;
   if (!token)
@@ -949,9 +720,9 @@ export function AdminPortal() {
   else if (page === "staff-users") content = identity.data?.role === "admin"
     ? <StaffUsers revision={revision} action={action} />
     : <p role="alert">Chỉ Admin được quản lý tài khoản nhân viên.</p>;
+  else if (page === "dashboard") content = <BackofficeHome token={token} revision={revision} retry={() => refresh(v => v + 1)} />;
   else if (
     [
-      "dashboard",
       "sales",
       "products-bi",
       "customers-bi",
@@ -959,6 +730,8 @@ export function AdminPortal() {
   )
     content = <Dashboard token={token} revision={revision} page={page} />;
   else if (page === "orders") content = <CheckoutAdmin />;
+  else if (page === "history") content = <HistoricalBI query={routeQuery}/>;
+  else if (page === "customers") content = <BackofficeCustomers {...shared}/>;
   else if (page === "catalog")
     content = (
       <CatalogPanel {...shared} facets={facets.data} sources={sources.data} />
@@ -967,6 +740,7 @@ export function AdminPortal() {
   else if (page === "stocktakes") content = <StocktakePage {...shared} />;
   else if (page === "inventory-bi") content = <InventoryAnalytics {...shared} />;
   else if (page === "purchases") content = <PurchasePage {...shared} />;
+  else if (page === "settings") content = <Panel title="Chính sách kho và giữ hàng"><InventoryPolicy {...shared} /></Panel>;
   else if (["inventory", "receipts", "batches", "expiry", "movements", "cost-history"].includes(page)) content = <InventoryRecords key={`${page}?${routeQuery}`} kind={page} {...shared} />;
   else if (page === "prices")
     content = (
@@ -1040,23 +814,9 @@ export function AdminPortal() {
           RetailOps AI<small>Quản trị siêu thị</small>
         </a>
         <nav aria-label="Quản trị">
-          {groups.map((g) => (
-            <details key={g.label} open>
-              <summary>
-                <g.icon size={17} />
-                {g.label}
-              </summary>
-              {g.items.filter(([id]) => primaryPages.has(id)).map(([id, text]) => (
-                <a key={id} href={`#/admin/${id}`} aria-current={id === page ? "page" : undefined}>{text}</a>
-              ))}
-              <details key={`${g.label}-${page}`} open={g.items.some(([id]) => id === page && !primaryPages.has(id))}>
-                <summary>Chức năng nâng cao</summary>
-                {g.items.filter(([id]) => !primaryPages.has(id)).map(([id, text]) => (
-                  <a key={id} href={`#/admin/${id}`} aria-current={id === page ? "page" : undefined}>{text}</a>
-                ))}
-              </details>
-            </details>
-          ))}
+          {visibleGroups.map(g => <a key={g.label} href={`#/admin/${g.items[0][0]}`} aria-current={g.label === activeGroup.label ? "page" : undefined}>
+            <g.icon size={18} strokeWidth={1.7} aria-hidden="true" />{g.label}
+          </a>)}
         </nav>
         <a className="admin-store" href="#/store">
           Mở cửa hàng
@@ -1076,7 +836,7 @@ export function AdminPortal() {
           </button>
           <span className="admin-user">
             RetailOps / Quản trị / {title} ·{" "}
-            {identity.data ? `${identity.data.display_name} (${identity.data.username}) · ${identity.data.role}` : "Đang kiểm tra quyền"}
+            {identity.data ? `Vai trò: ${identity.data.role}` : "Đang kiểm tra quyền"}
           </span>
           <button className="button secondary" disabled={busy} onClick={async () => {
             if (await action("staff/logout", json({}))) setToken("");
@@ -1087,7 +847,7 @@ export function AdminPortal() {
         <main id="admin-main" tabIndex={-1} className="admin-content">
           <div className="admin-heading">
             <div>
-              <p>VẬN HÀNH CỬA HÀNG</p>
+
               <h1>{title}</h1>
             </div>
             <span className="data-mode">Retail · VND</span>
@@ -1098,6 +858,9 @@ export function AdminPortal() {
               Làm mới
             </button>
           </div>
+          {activeGroup.items.length > 1 && <nav className="admin-context-nav" aria-label={`Tác vụ ${activeGroup.label}`}>
+            {activeGroup.items.map(([id, text]) => <a key={id} href={`#/admin/${id}`} aria-current={id === page ? "page" : undefined}>{text}</a>)}
+          </nav>}
           {notice && (
             <p role="status" className="admin-notice">
               {notice}
@@ -1163,7 +926,7 @@ function QualityPage({ token, revision }: { token: string; revision: number }) {
         <Panel title="Chất lượng catalog retail">
           <Table
             rows={Object.entries(d.catalog).map(([metric, value]) => ({
-              metric,
+              metric: ({total:'Tổng sản phẩm',published:'Đã công bố',ready:'Đủ điều kiện bán',missing_price:'Thiếu giá duyệt',missing_stock:'Chưa có tồn khả dụng',missing_image:'Thiếu ảnh',verified_images:'Ảnh đã kiểm',names_vi:'Có tên Việt',reference_prices:'Có giá tham chiếu'} as Record<string,string>)[metric] || metric,
               value,
             }))}
           />

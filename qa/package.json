@@ -8,7 +8,8 @@
     "test:design-system": "node design-system.mjs",
     "test:design-review": "node design-review.mjs",
     "test:catalog-standardization": "node catalog-standardization.mjs",
-    "test:storefront": "node storefront-redesign.mjs"
+    "test:storefront": "node storefront-redesign.mjs",
+    "test:backoffice": "node backoffice-redesign.mjs"
   },
   "dependencies": {"playwright": "1.66.0-alpha-2026-11-18"}
 }

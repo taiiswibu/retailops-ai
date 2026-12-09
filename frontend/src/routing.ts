@@ -29,5 +29,6 @@ export function readRoute(): Route {
 export function href(page: PageName, filters: Filters = blankFilters,
   extra: Record<string, string | number> = {}) {
   const query = queryParams({ ...filters, ...extra }).toString()
+  if (window.location.hash.startsWith('#/admin/history')) return `#/admin/history?view=${page}${query ? `&${query}` : ''}`
   return `#/${page}${query ? `?${query}` : ""}`
 }

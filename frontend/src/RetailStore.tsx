@@ -28,7 +28,7 @@ export function Terms({ items = [], tree = false }: { items?: Term[]; tree?: boo
   return <>{nested(null, 0)}</>
 }
 
-function Photo({ item }: { item: Product }) {
+export function Photo({ item }: { item: Product }) {
   const [failed, fail] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const image = useRef<HTMLImageElement>(null)

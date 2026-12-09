@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react"
 import { DataCollection } from './DataCollection'
-import { Load, Terms } from "./RetailStore"
+import { Load, Terms, Photo } from "./RetailStore"
 import { store, useStore, json, label, vnd, type Facets, type Product, type Quality, type Result, type Source } from "./storeApi"
 import { Drawer, EmptyState, FilterBar, Input, nativeDateHint, Pagination, SearchField, Select, StatusBadge } from "./ui"
 import { formatDate, formatProductIdentity, formatQuantity } from "./ui/formatters"
@@ -241,8 +241,8 @@ export function CatalogPanel({ token, revision, action, facets, sources }: { tok
       <Load result={rows}>{page => <>
         {!page.items.length && <EmptyState>Thử tìm tên, SKU hoặc barcode khác; chọn Tất cả để mở rộng bộ lọc.</EmptyState>}
         <ul className="retail-rows">{page.items.map(item => <li key={item.id}>
-          <span><strong>{label(item)}</strong><br />{formatProductIdentity(item)} · <StatusBadge domain="catalog" value={item.active ? item.published_version === item.current_version ? "published" : "draft" : "retired"} />
-            {" · "}{item.sale_vnd === null ? "Chưa có giá bán" : vnd(item.sale_vnd)} · Khả dụng {formatQuantity(item.available, item.stock_unit)}</span>
+          <div className="backoffice-product"><Photo item={item}/><span><strong>{label(item)}</strong><br />{formatProductIdentity(item)} · <StatusBadge domain="catalog" value={item.active ? item.published_version === item.current_version ? "published" : "draft" : "retired"} />
+            {" · "}{item.sale_vnd === null ? "Chưa có giá bán" : vnd(item.sale_vnd)} · Khả dụng {formatQuantity(item.available, item.stock_unit)}</span></div>
           <div className="retail-controls">
             {item.active && item.current_version !== item.published_version && <button type="button" className="button secondary"
               aria-pressed={selected[item.id] !== undefined} onClick={() => select(current => {

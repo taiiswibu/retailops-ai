@@ -66,7 +66,8 @@ function PaymentActions({order,refresh}:{order:OrderView;refresh:()=>void}) {
 }
 
 export function CheckoutAdmin() {
-  const [q, setQ] = useState(""), [state, setState] = useState("all"), [offset, setOffset] = useState(0)
+  const query = new URLSearchParams(location.hash.split('?')[1])
+  const [q, setQ] = useState(query.get('q') || ""), [state, setState] = useState(query.get('state') || "all"), [offset, setOffset] = useState(0)
   const [id, select] = useState(""), [revision, refresh] = useState(0)
   const rows = useStore<(OrderView & { email: string })[]>(`staff/order-management?q=${encodeURIComponent(q)}&state=${state}&offset=${offset}`, "", revision)
   const totals = useStore<{environment:string;collected_vnd:number;outstanding_vnd:number;awaiting_fee_orders:number;review_required:number;scope:string;as_of:string}>("staff/payments/summary", "", revision)
@@ -84,10 +85,10 @@ export function CheckoutAdmin() {
         <p className="retail-table-hint">Cuộn ngang để xem đủ cột trên màn hình nhỏ.</p>
         <TableRegion label="Danh sách đơn hàng">
           <table className="retail-order-table"><thead><tr>
-            <th>Mã đơn</th><th>Ngày đặt</th><th>Khách hàng</th><th>Tiền hàng</th><th>Trạng thái</th><th>Thanh toán</th><th>Thao tác</th>
+            <th>Mã đơn</th><th>Ngày đặt</th><th>Khách hàng</th><th>Tiền hàng</th><th>Phí giao</th><th>Trạng thái</th><th>Thanh toán</th><th>Thao tác</th>
           </tr></thead><tbody>{orders.map(order => <tr key={order.id}>
             <td><BusinessId value={orderIdText(order.id)} /></td><td>{orderDate(order.created_at)}</td><td>{order.email}</td>
-            <td>{vnd(order.total_vnd)}</td><td><StatusBadge domain="order" value={order.order_state} /></td><td>{orderLabel(order.payment_method)}<br/><StatusBadge domain="payment" value={order.payment_state} /></td>
+            <td>{vnd(order.total_vnd)}</td><td>{order.shipping_fee_vnd == null ? 'Chưa báo phí' : <>{vnd(order.shipping_fee_vnd)}<br/><small>{order.fee_accepted ? 'Đã chấp nhận' : 'Chờ khách chấp nhận'}</small></>}</td><td><StatusBadge domain="order" value={order.order_state} /></td><td>{orderLabel(order.payment_method)}<br/><StatusBadge domain="payment" value={order.payment_state} /></td>
             <td><button className="button secondary" onClick={() => select(order.id)}>Chi tiết / xử lý</button></td>
           </tr>)}</tbody></table>
         </TableRegion>
