@@ -1,5 +1,7 @@
 """Bounded downloads and actual pixel decoding for approved image hosts."""
 from hashlib import sha256
+from datetime import datetime, timedelta, timezone
+import re
 from io import BytesIO
 import os
 from urllib.parse import urlsplit
@@ -10,6 +12,21 @@ from PIL import Image, UnidentifiedImageError
 MAX_BYTES = 5 * 1024 * 1024
 MAX_PIXELS = 16_000_000
 FORMATS = {'JPEG': 'image/jpeg', 'PNG': 'image/png', 'WEBP': 'image/webp'}
+
+
+def cached_image_proof(row, url, *, now=None):
+    """Reuse a recent byte proof only for the identical URL; never refresh its age."""
+    checked = row.get('image_checked_at')
+    now = now or datetime.now(timezone.utc)
+    if (not url or url != row.get('image_url') or not checked or not checked.tzinfo
+            or not timedelta(0) <= now - checked <= timedelta(days=7)
+            or not re.fullmatch(r'[a-f0-9]{64}', row.get('image_sha256') or '')
+            or not row.get('image_width') or not row.get('image_height')
+            or min(row['image_width'], row['image_height']) <= 0
+            or not 0 < row['image_width'] * row['image_height'] <= MAX_PIXELS):
+        return None
+    return {'url': url, 'sha256': row['image_sha256'], 'width': row['image_width'],
+            'height': row['image_height'], 'checked_at': checked.isoformat(), 'cached': True}
 
 
 class ImageCheckError(ValueError):

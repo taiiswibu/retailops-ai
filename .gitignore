@@ -43,4 +43,5 @@ dist-demo/
 playwright-report/
 test-results/
 output/playwright/
+output/catalog-standardization/
 .playwright-cli/

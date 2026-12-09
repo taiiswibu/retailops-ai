@@ -20,7 +20,8 @@ from retailops.commerce.auth import database
 OFF = "https://world.openfoodfacts.org"
 PRICES = "https://prices.openfoodfacts.org"
 PRODUCT_FIELDS = ("code", "product_name", "product_name_vi", "brands", "categories_tags",
-                  "generic_name_vi", "quantity", "product_quantity_unit", "image_front_url")
+                  "generic_name_vi", "quantity", "product_quantity_unit", "image_front_url",
+                  "countries_tags", "origins_tags", "packagings", "images")
 RATE_SECONDS = 7
 PAGE_SIZE = 28
 PAGES = 6
@@ -195,6 +196,10 @@ class Collector:
             self.db.execute("UPDATE open_catalog.crawl_runs SET next_page = %s WHERE id = %s", (checkpoint, self.run_id))
 
     def collect(self, start):
+        selection = self.db.execute("""SELECT payload FROM open_catalog.raw_pages
+            WHERE run_id=%s AND source='off' AND page='selection'""", (self.run_id,)).fetchone()
+        if selection:
+            return self.collect_targets(selection['payload']['barcodes'])
         for page in range(start, PAGES + 1) if self.selection != 'prices' else ():
             payload = self.fetch("off", "/api/v2/search", {"countries_tags": "vietnam", "page_size": PAGE_SIZE,
                                                           "page": page, "fields": ",".join(PRODUCT_FIELDS)})
@@ -225,6 +230,24 @@ class Collector:
             self.save_products(code, found, PAGES + 1)
 
         self.finish(rows)
+
+    def collect_targets(self, codes):
+        """Exact-GTIN bulk lookup using the same fetch, checkpoints and proposal queue."""
+        for index in range(0, len(codes), PAGE_SIZE):
+            group = codes[index:index + PAGE_SIZE]
+            key = 'gtins:' + stable_hash(group)
+            if self.db.execute("SELECT 1 FROM open_catalog.raw_pages WHERE run_id=%s AND source='off' AND page=%s",
+                               (self.run_id, key)).fetchone():
+                continue
+            payload = self.fetch('off', '/api/v2/search', {'code': ','.join(group), 'page_size': len(group),
+                                                         'fields': ','.join(PRODUCT_FIELDS)})
+            rows = payload.get('products')
+            if not isinstance(rows, list) or any(not isinstance(row, dict) or row.get('code') not in group for row in rows):
+                raise CollectionError('off_target_identity_mismatch')
+            if len({row['code'] for row in rows}) != len(rows):
+                raise CollectionError('off_target_duplicate_gtin')
+            self.save_products(key, rows, index // PAGE_SIZE + 2)
+        self.finish([])  # Metadata lookup never fetches or invents prices.
 
     def collect_price_pages(self):
         rows = []

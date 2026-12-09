@@ -7,16 +7,16 @@ from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, HTTPException
-from pydantic import Field
+from pydantic import Field, field_validator, model_validator
 from psycopg.types.json import Jsonb
 from psycopg.errors import UniqueViolation
 
-from retailops.catalog.collect import CollectionError, OFF, stable_hash
+from retailops.catalog.collect import CollectionError, OFF, stable_hash, barcode
 from retailops.catalog.api import enqueue
 from retailops.commerce.auth import DB, Input
 from retailops.store.catalog import (Admin, Staff, Service, Revision, Source, CreateProduct,
     save_source, catalog_term, create_product, save_revision, locked_product, record_audit)
-from retailops.store.images import check_image, ImageCheckError
+from retailops.store.images import check_image, cached_image_proof, ImageCheckError
 
 router = APIRouter(prefix='/api/v1/store', tags=['data automation'])
 
@@ -28,16 +28,54 @@ def event(db, run_id, stage, detail):
 
 class CollectionRequest(Input):
     source: Literal['both', 'off', 'prices'] = 'both'
+    barcodes: list[str] | None = Field(default=None, min_length=1, max_length=500)
+    key: UUID | None = None
+
+    @field_validator('barcodes')
+    @classmethod
+    def checked_barcodes(cls, values):
+        if values is not None and (len(values) != len(set(values)) or any(barcode(value) != value for value in values)):
+            raise ValueError('Danh sách phải gồm các GTIN hợp lệ, không trùng')
+        return values
+
+    @model_validator(mode='after')
+    def key_requires_target_scope(self):
+        if self.key is not None and self.barcodes is None:
+            raise ValueError('Idempotency key phải gắn với danh sách GTIN cụ thể')
+        return self
 
 
 def queue(db, actor, body):
     # This feature is accepted on DEMO first; the older LIVE paths remain unchanged.
-    if os.getenv('RETAILOPS_DEMO') != '1' or db.info.dbname != 'retailops_demo':
+    from retailops.store.catalog_standardization import review_database
+    demo = os.getenv('RETAILOPS_DEMO') == '1' and db.info.dbname == 'retailops_demo'
+    targeted_test = body.barcodes is not None and db.info.dbname.startswith('retailops_test_') and review_database(db)
+    if not (demo or targeted_test):
         raise HTTPException(409, 'Pipeline mới chỉ chạy trên DEMO retailops_demo')
     with db.transaction():
+        if body.barcodes is not None:
+            if body.source != 'off':
+                raise HTTPException(422, 'Đối chiếu GTIN chỉ dùng nguồn OFF đã được cấu hình')
+            db.execute('SELECT pg_advisory_xact_lock(410142)')
+            selection = {'purpose': 'catalog_standardization', 'barcodes': body.barcodes,
+                         'request_key': str(body.key) if body.key else None}
+            if body.key:
+                prior = db.execute("""SELECT r.id,r.state,p.payload FROM open_catalog.raw_pages p
+                    JOIN open_catalog.crawl_runs r ON r.id=p.run_id
+                    WHERE p.source='off' AND p.page='selection' AND p.payload->>'request_key'=%s""", (str(body.key),)).fetchone()
+                if prior:
+                    if prior['payload'] != selection:
+                        raise HTTPException(409, 'Idempotency key đã gắn với danh sách khác')
+                    return {'id': prior['id'], 'state': prior['state'], 'replayed': True}
+            existing = db.execute('SELECT barcode FROM retail.products WHERE active AND barcode=ANY(%s)', (body.barcodes,)).fetchall()
+            if len(existing) != len(body.barcodes):
+                raise HTTPException(422, 'Chỉ đối chiếu SKU đang có; không tạo thêm sản phẩm')
         row = enqueue(db, actor)
         db.execute('UPDATE open_catalog.crawl_runs SET source_selection=%s,automation=true WHERE id=%s',
                    (body.source, row['id']))
+        if body.barcodes is not None:
+            db.execute("""INSERT INTO open_catalog.raw_pages(run_id,source,page,content_hash,payload)
+                VALUES (%s,'off','selection',%s,%s)""", (row['id'], stable_hash(selection), Jsonb(selection)))
         event(db, row['id'], 'queued', body.source)
     return row
 
@@ -87,6 +125,8 @@ def detail(run_id: UUID, db: DB, role: Staff):
 
 def prepare(db, run_id, client):
     """Checkpoint each proposal after bounded pixel verification, before ready state."""
+    standardization = db.execute("""SELECT 1 FROM open_catalog.raw_pages
+        WHERE run_id=%s AND source='off' AND page='selection'""", (run_id,)).fetchone() is not None
     rows = db.execute("""SELECT p.*,a.amount,a.observed_on,a.source_url AS reference_url
         FROM open_catalog.product_sources p LEFT JOIN LATERAL (
           SELECT amount,observed_on,source_url FROM open_catalog.price_observations a
@@ -114,11 +154,15 @@ def prepare(db, run_id, client):
         # Taxonomy is resolved only on approval; staging itself adds no retail records.
         payload['brand'] = row['brand'] if not old or not old['brand_id'] else None
         payload['category'] = row['category'] if not old or not old['category_id'] else None
-        proof = None
+        proof = cached_image_proof(old, payload.get('image_url')) if old and standardization else None
         warnings = [f'Thiếu {key}' for key in ('name_vi','package','image_url') if not payload.get(key)]
+        if payload['name'].isdigit() and payload['name'].zfill(14) == row['barcode'].zfill(14) and not payload.get('name_vi'):
+            warnings.append('Tên nguồn chỉ là GTIN; chưa đủ căn cứ nhận diện sản phẩm')
         if not payload.get('reference_vnd'):
             warnings.append('Chưa có giá tham chiếu đúng GTIN/VND/VN')
-        if payload.get('image_url'):
+        if proof:
+            event(db, run_id, 'image_cached', f"{row['barcode']}; checked_at={proof['checked_at']}; sha256={proof['sha256']}")
+        if payload.get('image_url') and not proof:
             for attempt in range(3):
                 time.sleep(1 if attempt == 0 else 2**attempt)
                 try:
@@ -184,6 +228,8 @@ def review(run_id: UUID, code: str, body: Decision, db: DB, role: Admin):
             if not current and db.execute('SELECT 1 FROM retail.products WHERE barcode=%s OR sku=%s', (code,f'OFF-{code}')).fetchone():
                 raise HTTPException(409, 'SKU đã được tạo; thu thập lại')
             data = item['payload'].copy()
+            if data['name'].isdigit() and data['name'].zfill(14) == code.zfill(14) and not data.get('name_vi'):
+                raise HTTPException(409, 'Chưa đủ tên/nhãn để nhận diện đúng SKU; không công bố ảnh mã vạch thay ảnh sản phẩm')
             if data.get('image_url') and not item['image_proof']:
                 raise HTTPException(409, 'Ảnh chưa kiểm được; không phát hành')
             if item['kind'] == 'updated' and db.execute('SELECT 1 FROM retail.sale_prices WHERE product_id=%s AND version=%s',
@@ -213,9 +259,9 @@ def review(run_id: UUID, code: str, body: Decision, db: DB, role: Admin):
                 version = item['base_version']
             proof = item['image_proof']
             if proof:
-                db.execute('''UPDATE retail.revisions SET image_checked_at=now(),image_sha256=%s,image_width=%s,image_height=%s
+                db.execute('''UPDATE retail.revisions SET image_checked_at=COALESCE(%s::timestamptz,now()),image_sha256=%s,image_width=%s,image_height=%s
                     WHERE product_id=%s AND version=%s AND image_url=%s''',
-                    (proof['sha256'],proof['width'],proof['height'],product_id,version,proof['url']))
+                    (proof.get('checked_at'),proof['sha256'],proof['width'],proof['height'],product_id,version,proof['url']))
             record_audit(db,role,'collection_approved',product_id,version,f'{run_id};{body.digest};{body.note}')
         db.execute('''UPDATE open_catalog.catalog_proposals SET state=%s,reviewed_by=%s,reviewed_at=now(),result_product=%s
             WHERE run_id=%s AND barcode=%s''',(desired,role,product_id,run_id,code))
