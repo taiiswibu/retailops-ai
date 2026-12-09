@@ -29,11 +29,13 @@ Hướng giao diện: siêu thị mini gần gũi, rõ ràng, trật tự; nền
 
 Lỗi gặp/sửa: tràn 4px ở 320 do gutter thanh danh mục, overlay tải ảnh giữ khi ảnh đã vào cache. Đã bổ sung kiểm cached image không còn overlay sau load. Harness từng đọc drawer trước khi dữ liệu tải xong, mask form nền qua dialog và gỡ intercept trước request trễ hoàn tất; sửa/rerun, không gọi lỗi harness là lỗi app hoặc gọi lượt lỗi PASS. Ảnh chụp ngay khi trang mở có thể còn loading; bằng chứng browser chờ ảnh hoặc ghi trạng thái chờ/fallback trung thực.
 
+Rà accessibility bổ sung phát hiện empty dưới H1 dùng H3. Đã thêm tùy chọn `headingLevel` cho EmptyState, chỉ Storefront dùng H2 ở search/giỏ/đơn, giữ mặc định cũ cho các nơi khác; browser kiểm lại cả ba trạng thái. Detector URL đầy hàng có một lượt navigation timeout 30s khi ảnh ngoài tải chậm; lần kiểm empty vẫn chạy được và giữ cảnh báo mép chip cuộn. Không ghi lượt timeout thành PASS. Build cuối main chunk 601,25 kB; C còn ~14,2 GiB tại lượt đo sau kiểm thử.
+
 DoD kỹ thuật hoàn tất trong phạm vi trên; owner chủ dự án trải nghiệm/nghiệm thu. Chưa customer validation, conversion/ROI, thiết bị iOS thật, screenreader hoặc kiểm thử thanh toán production. Dừng ở Storefront, chưa chuyển Backoffice.
 
 ## Chạy lại và bàn giao
 
-Các file thay đổi: `frontend/src/{RetailStore,ShoppingChat,main}.tsx`, `frontend/src/storefront.css`, `qa/{storefront-redesign.mjs,storefront_fixture.py,package.json}`, tài liệu này và mục mới trong `PROGRESS.md`. Giữ 27 dòng diff PROGRESS và output có sẵn của chủ máy ngoài commit. Evidence local ngoài Git tại `output/storefront-redesign/`: `before-*.png`, `browser/`, `test/`, `db-{before,final}.json`, log/detector; không credential, trace hoặc customer export.
+Các file thay đổi: `frontend/src/{RetailStore,ShoppingChat,main}.tsx`, `frontend/src/storefront.css`, `frontend/src/ui/index.tsx`, `qa/{storefront-redesign.mjs,storefront_fixture.py,package.json}`, tài liệu này và mục mới trong `PROGRESS.md`. Giữ 27 dòng diff PROGRESS và output có sẵn của chủ máy ngoài commit. Evidence local ngoài Git tại `output/storefront-redesign/`: `before-*.png`, `browser/`, `test/`, `final/`, `db-{before,final}.json`, log/detector; không credential, trace hoặc customer export.
 
 Từ worktree này, `$Root` là workspace chính có venv và cấu hình local. PowerShell 7:
 

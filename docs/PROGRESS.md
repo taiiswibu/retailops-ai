@@ -9,6 +9,8 @@
 - **Dữ liệu bất biến:** public 118 SKU/24 mua được, metadata/identity/ảnh/giá/tồn/đơn vị khớp baseline. Count+digest 12 bảng chọn DEMO/LIVE khớp trước/sau; absent LIVE ghi rõ, không suy toàn DB. DEMO 277 revision; review `31b40ecf-4c54-495a-b1f0-6a0156bb4cc2` vẫn draft 40 SKU, digest `818e7b414fcce8c3c49bfbd451eb6a78bf2d60a3422000c01dfa0114aa2c5e5c` giữ nguyên. Không sửa backend/schema/nghiệp vụ hoặc duyệt/công bố lô.
 - **Paths/handoff:** frontend/{RetailStore,ShoppingChat,main,storefront.css}; qa/{storefront-redesign.mjs,storefront_fixture.py,package.json}; docs/{STOREFRONT_REDESIGN,PROGRESS}. Evidence ngoài Git tại output/storefront-redesign; giữ 27 dòng diff PROGRESS/output có sẵn ngoài commit. Commit/push đúng `feature/storefront-redesign`; launcher stop/start/status và browser cuối đối chiếu revision HEAD/sourceHash, giữ DEMO 4180/API 8016 private. Selector Git local cùng nhánh; không merge/deploy/n8n/OpenClaw/Backoffice. Next: chủ máy trải nghiệm [Storefront](http://127.0.0.1:4180/#/store); chưa real iOS/screenreader/customer validation.
 
+- **Rà cuối:** sửa cấp tiêu đề empty search/giỏ/đơn từ H3 sang H2 bằng prop tùy chọn của EmptyState, giữ các nơi khác. Browser kiểm lại cả ba. Source build cuối 601,25kB; C ~14,2 GiB tại lượt đo sau test. Detector URL có lượt timeout 30s khi ảnh ngoài chậm; bản empty vẫn kiểm được, không gọi timeout là PASS. Chi tiết và evidence cuối ở runbook/output.
+
 # Storefront Redesign · preflight BLOCKED · 09/12/2026 (lịch sử)
 
 - **Decision/scope:** khách tìm SKU→giỏ→checkout→đơn, persona chưa validation; owner nghiệm thu chủ dự án. Baseline React/CSS/API hiện có, không AI/dependency/prototype mới. Giữ nhận diện và wireframe V2 đã duyệt. [Decision card, DoD, lệnh và blocker](STOREFRONT_REDESIGN.md).

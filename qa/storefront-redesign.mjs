@@ -88,6 +88,7 @@ try {
         await search(selected.barcode || selected.sku); await page.waitForFunction(() => document.querySelectorAll('.retail-card').length === 1);
         assert.equal(await page.locator('.retail-card > a').getAttribute('href'), `#/store/products/${selected.id}`); await fits();
         await search('NO-MATCH-STOREFRONT-TEST-000'); await page.getByRole('heading', { name: 'Không tìm thấy sản phẩm' }).waitFor();
+        assert.equal(await page.locator('.ds-empty > :is(h2,h3)').evaluate(e => e.tagName), 'H2');
         await page.locator('.ds-empty').getByRole('button', { name: 'Xóa bộ lọc' }).click(); await ready();
         assert.equal(await page.locator('[name=q]').inputValue(), '');
         if (mobile) await page.getByRole('button', { name: /Bộ lọc sản phẩm/ }).click();
@@ -139,6 +140,7 @@ try {
       await page.getByRole('spinbutton').fill('1'); await page.waitForFunction(() => !document.querySelector('.store-totals').textContent.includes('Đang kiểm tra'));
       assert((await page.locator('.store-total').innerText()).includes(money(selected.sale_vnd)));
       await page.getByRole('button', { name: /^Bỏ .* khỏi giỏ$/ }).click(); await page.getByRole('heading', { name: 'Giỏ chưa có sản phẩm' }).waitFor();
+      assert.equal(await page.locator('.ds-empty > :is(h2,h3)').evaluate(e => e.tagName), 'H2');
       await page.getByRole('link', { name: 'Chọn sản phẩm', exact: true }).click(); await ready();
     });
     await check('loading-api-error-retry-and-image-fallback-injected', async () => {
@@ -186,6 +188,7 @@ try {
       const email = `storefront-${Date.now()}@example.invalid`;
       await page.locator('[name=email]').fill(email); await page.locator('[name=password]').fill('storefront-test-password');
       await page.getByRole('button', { name: 'Tạo tài khoản', exact: true }).click(); await page.getByRole('heading', { name: 'Đơn của tôi', exact: true }).waitFor();
+      await page.getByRole('heading', { name: 'Chưa có đơn hàng', level: 2, exact: true }).waitFor();
       await page.reload(); await page.getByRole('heading', { name: 'Đơn của tôi', exact: true }).waitFor();
       await go('store/addresses'); await page.locator('[name=recipient]').waitFor(); await fitsAllWidths();
       await page.locator('[name=recipient]').fill('TEST Người nhận'); await page.locator('[name=phone]').fill('0900000000');

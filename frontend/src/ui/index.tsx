@@ -137,8 +137,9 @@ export function Skeleton({ lines = 3 }: { lines?: number }) {
 export function LoadingState({ label = "Đang tải dữ liệu…" }: { label?: string }) {
   return <div className="ds-state" role="status"><LoaderCircle size={22} className="ds-spin" aria-hidden="true" /><p>{label}</p><Skeleton /></div>
 }
-export function EmptyState({ title = "Chưa có dữ liệu", children, action }: { title?: string; children?: ReactNode; action?: ReactNode }) {
-  return <div className="ds-state ds-empty"><Inbox size={28} aria-hidden="true" /><h3>{title}</h3>{children && <p>{children}</p>}{action}</div>
+export function EmptyState({ title = "Chưa có dữ liệu", children, action, headingLevel = 3 }: { title?: string; children?: ReactNode; action?: ReactNode; headingLevel?: 2 | 3 }) {
+  const Heading = headingLevel === 2 ? "h2" : "h3"
+  return <div className="ds-state ds-empty"><Inbox size={28} aria-hidden="true" /><Heading>{title}</Heading>{children && <p>{children}</p>}{action}</div>
 }
 export function ErrorState({ message, onRetry, reference }: { message: string; onRetry?: () => void; reference?: string }) {
   return <div className="ds-state ds-error" role="alert"><AlertTriangle size={24} aria-hidden="true" /><h3>Chưa hoàn tất yêu cầu</h3><p>{message}</p>

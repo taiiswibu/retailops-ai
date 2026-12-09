@@ -106,7 +106,7 @@ function Listings({ add }: { add: (product: Product, quantity: number) => void }
     </form>
     {facets.error && <ErrorState message="Chưa tải được danh mục và thương hiệu. Bạn vẫn có thể tìm theo tên hoặc mã." onRetry={() => location.reload()} />}
     <Load result={listing} onRetry={() => retry(v => v + 1)}>{page => <>
-      {!page.items.length && <EmptyState title="Không tìm thấy sản phẩm" action={<Button variant="secondary" onClick={clearFilters}>Xóa bộ lọc</Button>}>
+      {!page.items.length && <EmptyState headingLevel={2} title="Không tìm thấy sản phẩm" action={<Button variant="secondary" onClick={clearFilters}>Xóa bộ lọc</Button>}>
         Thử tên, SKU hoặc barcode khác, hoặc xóa bộ lọc để xem tất cả sản phẩm.
       </EmptyState>}
       <div className="retail-grid">{page.items.map(item => <article key={item.id} className="retail-card">
@@ -200,7 +200,7 @@ function CartPage({ cart, change, account }: { cart: Cart; change: (cart: Cart) 
     finally { setBusy(false) }
   }
   return <section className="store-cart"><div className="store-list-heading"><div><h1>Giỏ hàng</h1><p>Kiểm tra sản phẩm trước khi xác nhận đơn</p></div><a className="store-text-link" href="#/store"><ArrowLeft size={18} aria-hidden />Tiếp tục mua hàng</a></div>
-    {!cart.lines.length ? <EmptyState title="Giỏ chưa có sản phẩm" action={<a className="button primary" href="#/store">Chọn sản phẩm<ArrowRight size={18} aria-hidden /></a>}>Tìm món bạn cần và thêm vào giỏ để bắt đầu.</EmptyState> : <div className="store-checkout-layout"><div className="retail-panel store-cart-items"><h2>Sản phẩm đã chọn <span>({cart.lines.reduce((n, line) => n + line.quantity, 0)})</span></h2><ul className="retail-rows">{cart.lines.map(line => {
+    {!cart.lines.length ? <EmptyState headingLevel={2} title="Giỏ chưa có sản phẩm" action={<a className="button primary" href="#/store">Chọn sản phẩm<ArrowRight size={18} aria-hidden /></a>}>Tìm món bạn cần và thêm vào giỏ để bắt đầu.</EmptyState> : <div className="store-checkout-layout"><div className="retail-panel store-cart-items"><h2>Sản phẩm đã chọn <span>({cart.lines.reduce((n, line) => n + line.quantity, 0)})</span></h2><ul className="retail-rows">{cart.lines.map(line => {
       const item=fresh.find(p=>p.id===line.item.id)||line.item
       return <li key={item.id} className="retail-cart-line"><a href={`#/store/products/${item.id}`} aria-label={`Xem ${label(item)}`}><Photo item={item}/></a><span><strong>{label(item)}</strong><br/>Đơn giá: {item.sale_vnd?vnd(item.sale_vnd):"Chưa có giá bán duyệt"}<br/>{!item.can_order&&reason(item)}</span>
       <label>Số lượng<input aria-label={`Số lượng ${label(item)}`} type="number" min={1} max={99} value={line.quantity} disabled={busy}
@@ -248,7 +248,7 @@ function Orders(){
       <p>Tiền hàng: <strong>{vnd(o.total_vnd)}</strong></p><div className="retail-actions"><StatusBadge value={o.order_state} domain="order" /><StatusBadge value={o.payment_state} domain="payment" /></div></div>
       <div className="retail-actions"><button className="button secondary" onClick={()=>select(o.id)}>Xem chi tiết</button>
       {o.status==="reserved"&&<button disabled={busy} onClick={()=>action(`orders/${o.id}/cancel`)}>Hủy giữ hàng</button>}</div>
-    </li>)}</ul>:<EmptyState title="Chưa có đơn hàng" action={<a className="button primary" href="#/store">Chọn sản phẩm</a>}>Đơn đã đặt sẽ xuất hiện ở đây.</EmptyState>}</Load>
+    </li>)}</ul>:<EmptyState headingLevel={2} title="Chưa có đơn hàng" action={<a className="button primary" href="#/store">Chọn sản phẩm</a>}>Đơn đã đặt sẽ xuất hiện ở đây.</EmptyState>}</Load>
     <Drawer open={!!selected} title="Chi tiết đơn hàng" onClose={() => select("")}>
     <Load result={detail} onRetry={() => refresh(v => v + 1)}>{o=><><OrderSummary order={o}/>{o.payment_method==="vnpay"&&o.payment_state!=="paid"&&!["cancelled","expired","completed"].includes(o.order_state)&&<button className="button primary" disabled={busy} onClick={async()=>{setBusy(true);try{const r=await store<{payment_url:string}>(`orders/${o.id}/payment`,{method:"POST"});location.assign(r.payment_url)}catch(e){setError((e as Error).message)}finally{setBusy(false)}}}>Mở VNPAY Sandbox</button>}{o.fulfillment==="delivery"&&!o.fee_accepted&&o.shipping_fee_vnd!==null&&o.status==="reserved"&&<button className="button primary" disabled={busy} onClick={()=>action(`orders/${o.id}/accept-fee`,{version:o.version,evidence:"Khách xác nhận phí"})}>Chấp nhận phí {vnd(o.shipping_fee_vnd)}</button>}{error && <p role="alert">{error}</p>}</>}</Load></Drawer>
   </section>
