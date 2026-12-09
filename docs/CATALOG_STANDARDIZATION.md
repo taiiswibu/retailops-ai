@@ -75,3 +75,7 @@ node qa/catalog-standardization.mjs --before
 ```
 
 Không commit raw/proposal/ảnh/backup/credential/skill. Tài liệu và mã transform có thể commit; tiền/stock unit trong nguồn mô phỏng không được đổi thành chứng từ thật. Mục tiêu 500SKU/95% theo feed được phép trong roadmap vẫn chưa đạt; milestone này chuẩn hóa118SKU hiện hữu, không mở rộng số lượng để làm đẹp metric. Chưa Storefront Redesign.
+
+## Runtime bàn giao phần kỹ thuật
+
+Code pipeline đã push `eb81edc` trên `feature/catalog-standardization`; DEMO loopback4180 chạy đúng commit này trước commit tài liệu/QA tiếp theo. TypeScript và Vite build đạt; warning main chunk590,48kB còn như checkpoint trước. Runtime mới đạt32 kiểm tra giao diện; kiểm tra replay đầu bị chặn vì harness thiếu header X-RetailOps-Action, đã sửa harness và chạy lại. Lượt cuối33/33PASS,0error/business write; replay trả đúng job cũ, không thêm job/API nguồn. Kết quả/digest/runtime ở output/catalog-standardization; lô40SKU vẫn pending, không tự công bố.

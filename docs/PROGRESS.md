@@ -1,3 +1,5 @@
+- **Bàn giao kỹ thuật:** đã push eb81edc đúng feature/catalog-standardization và chạy DEMO cùng revision; TypeScript/Vite đạt (warning590,48kB có sẵn). Playwright runtime mới33/33PASS,0error/businesswrite, replay đúng job cũ; lượt replay đầu harness thiếu action header đã sửa/rerun. Commit tiếp theo chỉ QA/docs; restart lại đúng HEAD. Lô40SKU vẫn chờ duyệt, chưa có số sau công bố.
+
 # Catalog Standardization · nháp chờ duyệt · 09/12/2026
 
 - **Decision/scope:** chủ dự án đã nghiệm thu Design System6be7690; branch catalog cũ23a7916 được kiểm ancestry rồi fast-forward tới6be7690. Khách cần nhận diện đúng hàng; quản lý catalog duyệt bản có nguồn. Persona chưa customer validation, baseline GTIN/SQL/HTTPX/đọc nhãn, không LLM/crawler mới. Dừng trước Storefront Redesign. [Decision card và runbook](CATALOG_STANDARDIZATION.md).

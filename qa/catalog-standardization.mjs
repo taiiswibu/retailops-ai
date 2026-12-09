@@ -96,9 +96,10 @@ try {
     const selection = JSON.parse(fs.readFileSync(`${root}/priority-selection.json`, 'utf8'));
     const run = JSON.parse(fs.readFileSync(`${root}/priority-run.json`, 'utf8'));
     const response = await context.request.post(base + '/api/v1/store/staff/collection/runs', {
+      headers: { 'X-RetailOps-Action': 'store' },
       data: { source: 'off', barcodes: selection.barcodes, key: selection.request_key },
     });
-    assert.equal(response.status(), 202);
+    assert.equal(response.status(), 202, `Replay HTTP ${response.status()}`);
     const replay = await response.json(); assert.equal(replay.id, run.id); assert.equal(replay.replayed, true);
   });
   await check('admin-current-published-revision-and-original-source', async () => {
