@@ -238,4 +238,6 @@ def test_local_sales_skills_and_cart_plan(monkeypatch):
     # Search fixture accepts IDs normalized by the read tool schema.
     assert follow['items']==[seven] and follow['tools']==['check_stock']
     assert not shopping.answer(None, 'Tui đói bụng, tui có 5k', None, {}, None, call=forbidden)['items']
+    revised = shopping.answer(None, 'Dưới 15k', None, {'topic':'soda'}, None, call=forbidden)
+    assert revised['intent']=='soda' and revised['items']==[pepsi] and not revised['attempts']
     assert not shopping.answer(None, 'Thêm 100 chai Pepsi vào giỏ', None, {}, None, call=forbidden)['items']
