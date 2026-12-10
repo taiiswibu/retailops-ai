@@ -470,3 +470,64 @@ def test_scoped_search_checks_later_catalog_pages(monkeypatch):
         return first if offset==0 else [food]
     assert shopping_scope.candidates(lookup,None,'quick_food',15000,30000)==[food]
     assert calls==[0,100]
+
+
+@pytest.mark.parametrize('turns,expected_scope,expected_names,minimum,maximum', [
+    (['đồ ăn nhanh','Tui chỉ có 30k thôi'], 'quick_food', {'Mì ăn liền','Bánh quy','Bánh snack'}, None,30000),
+    (['đồ ăn nhanh','30k nha'], 'quick_food', {'Mì ăn liền','Bánh quy','Bánh snack'}, None,30000),
+    (['đồ ăn nhanh','từ 15k đến 30k'], 'quick_food', {'Mì ăn liền','Bánh quy'},15000,30000),
+    (['đồ ăn nhanh','dưới 30k','tầm 40k thôi'], 'quick_food', {'Mì ăn liền','Bánh quy','Bánh snack','Mì ly'},None,40000),
+    (['đồ ăn nhanh','dưới 30k','đổi sang nước ngọt','20k thôi'], 'soda', {'Pepsi'},None,20000),
+    (['nước ngọt','dưới 20k','chuyển sang đồ ăn nhanh','15k-30k'], 'quick_food', {'Mì ăn liền','Bánh quy'},15000,30000),
+    (['đồ uống','15k nha'], 'drink', {'Trà ô long','Pepsi'},None,15000),
+    (['đồ ăn nhanh','dưới 1k','dưới 20k'], 'quick_food', {'Mì ăn liền','Bánh snack'},None,20000),
+    (['đồ ăn nhanh','dưới 30k','Tìm Basilico'], None, {'Xốt Basilico'},None,None),
+])
+def test_multi_turn_catalog_scenarios_without_provider(monkeypatch, turns, expected_scope, expected_names, minimum, maximum):
+    """Exercise the session and real router on different needs, not reply strings."""
+    p=shopping.prefix()
+    monkeypatch.setenv(p+'ENABLED','1')
+    monkeypatch.setenv(p+'FREE_TIER_CONFIRMED','1')
+    monkeypatch.setenv(p+'GEMINI_MODEL','fixture-model')
+    monkeypatch.setenv(p+'GEMINI_API_KEY','fixture')
+    raw=[
+        ('Mì ăn liền','Mì ăn liền',18000,True),
+        ('Bánh quy','Bánh kẹo',25000,True),
+        ('Bánh snack','Đồ ăn nhẹ',10000,True),
+        ('Mì ly','Mì ăn liền',35000,True),
+        ('Mì gói','Mì ăn liền',16000,False),
+        ('Trà ô long','Đồ uống',15000,True),
+        ('Pepsi','Nước ngọt',12000,True),
+        ('7Up','Nước ngọt',24000,True),
+        ('Sữa nguyên kem','Sữa',16000,True),
+        ('Xốt Basilico','Gia vị',19000,True),
+        ('Mì không giá','Mì ăn liền',None,False),
+    ]
+    rows=[{'id':uuid4(),'sku':f'TEST-SCENARIO-{i}','name':name,'category':category,
+           'sale_vnd':amount,'available':8 if buyable else 0,'can_order':buyable,
+           'source':'TEST','version':1,'stock_unit':'gói'} for i,(name,category,amount,buyable) in enumerate(raw)]
+    def lookup(db, *, q='', budget=None, product_id=None, limit=100, offset=0, **kw):
+        matches=[r for r in rows if (str(r['id'])==str(product_id) if product_id else q.casefold() in (r['name']+' '+r['category']).casefold())
+                 and (budget is None or (r['sale_vnd'] is not None and r['sale_vnd']<=budget))]
+        return matches[offset:offset+limit]
+    monkeypatch.setattr(shopping,'search',lookup)
+    def forbidden(*args):
+        raise AssertionError('A recognized scope or budget refinement must not call provider')
+    shopping._sessions.clear()
+    request=SimpleNamespace(cookies={shopping.COOKIE:'x'*43})
+    response=SimpleNamespace(set_cookie=lambda *a,**kw:None)
+    try:
+        for message in turns:
+            key,context=shopping.conversation(request,response,None)
+            result=shopping.answer(None,message,None,context,None,call=forbidden)
+            shopping.remember(key,result)
+            assert not result['attempts']
+            assert len(result['items'])<=6
+            if result['scope']:
+                assert all(row['can_order'] for row in result['items'])
+        assert result['scope']==expected_scope
+        assert result['min_vnd']==minimum
+        assert result['budget_vnd']==maximum
+        assert {row['name'] for row in result['items']}==expected_names
+    finally:
+        shopping._sessions.clear()
