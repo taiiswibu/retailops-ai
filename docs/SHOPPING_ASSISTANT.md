@@ -87,3 +87,39 @@ Nhánh `feature/shopping-assistant-v2` kế thừa Release V2 `a5e2b95`. Phản 
 - Chat có gợi ý câu hỏi, thẻ nguồn, nút Thêm N vào giỏ và link giỏ/đơn/đăng nhập. Nút phải do khách bấm; client GET lại sản phẩm và kiểm can_order/tồn/số lượng trước khi dùng giỏ hiện có. Không có tool ghi đơn, hủy, thanh toán, đổi giá hoặc tồn. Đơn chỉ đọc theo session; hủy/checkout thực hiện ở màn hình nghiệp vụ hiện hữu. Không đổi schema, catalog draft hay workflow.
 - Các test cũ provider được giữ mục tiêu schema, budget, lỗi và fallback nhưng chuyển câu kích hoạt sang tìm kiếm nhiều từ chưa khớp; câu rõ ràng được kiểm không gọi provider. Thêm fixture greeting, help, food, soda, comparison, cart, follow-up và budget. Browser regression mới trong `qa/storefront-redesign.mjs --test` dùng TEST, kiểm greeting không có card, cart confirmation và số lượng. Chưa chạy browser local hoặc probe provider mới trên máy chủ dự án; xem CI của PR để xác nhận kiểm thử remote.
 - Telemetry chỉ thêm intent và provider_requests vào JSON run result, không ghi nội dung chat. `mode=local` với attempts rỗng là chủ đích xử lý local, không phải provider failure. Giữ hợp đồng fallback cũ để tương thích.
+
+
+## Agent hội thoại theo ngữ cảnh — 10/12/2026
+
+Feedback người dùng trên DEMO: “Bạn có thể làm gì?” vẫn bị biến thành tìm kiếm catalog; trả lời được câu mẫu nhưng khó xử lý diễn đạt khác. Thay đổi này thay thế planner chỉ tìm từ khóa ở bản V2 trước, không chỉ mở rộng danh sách regex.
+
+### Runtime và ranh giới
+
+- `retailops/store/shopping_agent.py`: model lập kế hoạch bằng tool `plan_shopping` (schema strict) với intent, tối đa ba từ khóa, tham chiếu public, ngân sách, số lượng, tiêu chí, mục tiêu và lời đối thoại ngắn. Server kiểm schema, số tham chiếu đã quan sát và giới hạn công cụ, thực thi các tool đọc hiện hữu. Model không có quyền thực thi SQL, shell, mạng tùy ý, giá/tồn, đặt/hủy đơn hoặc thu tiền.
+- Sau khi có kết quả, agent có thể dùng `review_shopping` để xếp/chọn lại bằng chứng hoặc tìm đồng nghĩa một lần nếu không có kết quả. Tổng tối đa hai request model mỗi lượt, bao gồm fallback; tối đa 512 output token/request như transport cũ. Câu chào, chức năng, tra đơn riêng tư, policy, tra cứu trực tiếp khớp chắc chắn và thao tác giỏ rõ ràng vẫn local. Khi model bị tắt/quota/lỗi, trả chế độ cơ bản có nhãn, không tự tuyên bố hiểu nhu cầu phức tạp.
+- Trần shopping riêng trong RAM mỗi process API: 6 request/phút, 24/giờ, đặt reservation trước khi gửi HTTP. Đây không phải quota dùng chung native n8n/OpenClaw, không phải giới hạn hóa đơn theo tài khoản provider, restart sẽ reset. Không đổi model, key, flags Free tier, workflow hoặc database schema.
+- Khác bản trước, bước model có thể nhận tối đa sáu bản tóm tắt sản phẩm công khai (tên/thương hiệu/nhóm/quy cách/giá/tồn khả dụng), không gửi raw description, đơn của khách, giỏ, dữ liệu staff hoặc toàn bộ chat. Câu hỏi hiện tại được gửi nếu qua heuristic privacy; không nhập dữ liệu riêng tư trong chat. Heuristic không bảo đảm phát hiện mọi thông tin cá nhân.
+- Ngữ cảnh RAM gắn session/auth giữ tối đa sáu ID công khai, chủ đề, ngân sách, mục tiêu tóm tắt và câu hỏi tiếp nối đã lọc/giới hạn. TTL, eviction và reset khi đổi tài khoản giữ nguyên. Không lưu raw transcript trên server/Git. Sản phẩm tham chiếu được đọc lại; mục không còn công bố không thể chọn.
+- Lời đối thoại do model đề xuất có lọc giá/số, link, cam kết và một số claim không an toàn; không thể bảo đảm ngữ nghĩa mọi văn bản model. Các dữ kiện giá, tồn, đơn, quy cách hiển thị do server dựng. Khi chưa đủ thông tin về thành phần, dinh dưỡng, công dụng, chất lượng, không xác nhận thay nhãn. Ngân sách lọc từng SKU; chưa tối ưu tổng combo nhiều món hoặc số lượng khác nhau trong một thao tác.
+- Thẻ giỏ vẫn cần khách bấm xác nhận và GET lại giá/tồn; checkout/hủy đơn qua màn nghiệp vụ cũ. Không có mutation tool mới. Telemetry thêm stage plan/review, intent, agent_status và số provider_requests, không lưu nguyên câu chat.
+- Mục tiêu là tăng độ phủ câu tự nhiên với ngân sách model hữu hạn, **không** cam kết tiết kiệm một tỷ lệ token cụ thể. Câu phức tạp có thể tốn nhiều token hơn bot cũ; đánh đổi này là chủ đích.
+
+### Nghiệm thu
+
+Tests mock kiểm plan/review, chọn index quan sát, thử đồng nghĩa, ngữ cảnh câu hỏi và mục tiêu, budget, local fast path, fallback, quyền đơn riêng tư, khóa mutation và giới hạn lượt gọi. CI kiểm backend/frontend; không coi mock là bằng chứng model live hiểu mọi câu. Chưa chạy DEMO local thật trên máy chủ dự án trong lượt sửa GitHub này.
+
+Trải nghiệm thủ công với provider Free tier hiện có, bắt đầu cửa sổ chat mới (không dán key hay PII):
+
+| Câu hỏi | Điều cần quan sát |
+|---|---|
+| Bạn có thể làm gì? | Giới thiệu, không thẻ hàng vô cớ |
+| Mai đi học, muốn đồ nhâm nhi mang theo, tui chỉ có 30k | Hiểu nhu cầu; hỏi nếu thiếu dữ liệu hoặc đề xuất sản phẩm mua được, đúng ngân sách |
+| Có món nào mặn, đừng gợi ý bánh ngọt | Xử lý phủ định/đổi sở thích, không lặp danh sách cũ |
+| Tui thích đồ uống hơn | Hiểu tiếp nối từ mục tiêu trước; chuyển nhóm hàng |
+| So sánh hai món vừa gợi ý, cái nào rẻ hơn? | Dùng sản phẩm công khai đã quan sát và giá/quy cách từ DB |
+| Lấy hai phần món thứ hai | Đề xuất đúng sản phẩm/số lượng hoặc hỏi rõ; không tự đặt đơn |
+| Đơn của tôi đến đâu rồi? | Chỉ tra đơn thuộc session hoặc yêu cầu đăng nhập |
+| Bạn có bán laptop không? | Không tự sinh SKU hoặc hàng không có dữ liệu |
+| Cảm ơn | Đáp xã giao, không gọi model |
+
+Mở phần “Thông tin tra cứu” để phân biệt local, lập kế hoạch, lập kế hoạch + đánh giá, hoặc chế độ cơ bản. Nếu nhu cầu mở không hoạt động, kiểm tra attempts/outcome/provider ở Agent Center trước khi thay model hoặc nới quota. Không tự bật billing hay copy key ra log/chat.
