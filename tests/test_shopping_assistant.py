@@ -251,7 +251,7 @@ def test_agent_observes_catalog_and_handles_new_requests(monkeypatch):
     snack = {'id': uuid4(), 'sku': 'TEST-SNACK', 'name': 'Bánh quy', 'sale_vnd': 12000,
              'can_order': True, 'available': 7, 'category': 'Bánh kẹo', 'source': 'TEST',
              'version': 1, 'stock_unit': 'gói', 'description':'PRIVATE_FIXTURE_DESCRIPTION'}
-    water = dict(snack, id=uuid4(), sku='TEST-WATER', name='Nước suối', sale_vnd=8000)
+    water = dict(snack, id=uuid4(), sku='TEST-WATER', name='Nước suối', category='Đồ uống', sale_vnd=8000)
     expensive = dict(snack, id=uuid4(), sku='TEST-OTHER', name='Bánh kem', sale_vnd=60000)
     rows = [snack, water, expensive]
     def lookup(db, *, q='', budget=None, product_id=None, **kwargs):
@@ -268,7 +268,7 @@ def test_agent_observes_catalog_and_handles_new_requests(monkeypatch):
         if tool == 'plan_shopping':
             assert data['question'] == 'Mai đi học muốn đem theo đồ nhâm nhi, dưới 30k'
             return [{'name':tool,'arguments':{'action':'recommend','terms':['bánh','nước'],
-                    'topic':'food','budget_vnd':999999,'dialogue':'Mình sẽ ưu tiên đồ ăn nhẹ cho buổi đi học.'}}], 50, 20
+                    'topic':'general','budget_vnd':999999,'dialogue':'Mình sẽ ưu tiên đồ ăn nhẹ cho buổi đi học.'}}], 50, 20
         assert tool == 'review_shopping'
         assert len(data['observations']) == 2
         assert all(r['price_vnd'] <= 30000 for r in data['observations'])
@@ -279,7 +279,7 @@ def test_agent_observes_catalog_and_handles_new_requests(monkeypatch):
     assert [x['stage'] for x in r['attempts']] == ['plan','review']
     assert r['items'][0]['id'] == water['id'] and len(r['items']) == 2
     assert '8.000 đ' in r['answer'] and 'Bạn thích đồ uống' in r['answer']
-    assert r['budget_vnd']==30000 and r['topic']=='food'
+    assert r['budget_vnd']==30000 and r['topic']=='general'
     assert len(payloads)==2
 
     def follow(provider, model, key, prompt, declarations):
