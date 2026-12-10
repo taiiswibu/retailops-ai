@@ -1,6 +1,6 @@
 import { blankFilters, queryParams, type Filters, type Grain } from "./api"
 
-export const pageNames = ["overview", "sales", "products", "customers", "markets", "forecast", "decisions", "quality"] as const
+export const pageNames = ["overview", "sales", "products", "customers", "markets", "forecast", "decisions", "quality", "automation"] as const
 export type PageName = typeof pageNames[number]
 export type Route = { page: PageName; filters: Filters; grain: Grain; offset: number; rank: "sales" | "cancellations" }
 
@@ -29,5 +29,6 @@ export function readRoute(): Route {
 export function href(page: PageName, filters: Filters = blankFilters,
   extra: Record<string, string | number> = {}) {
   const query = queryParams({ ...filters, ...extra }).toString()
+  if (window.location.hash.startsWith('#/admin/history')) return `#/admin/history?view=${page}${query ? `&${query}` : ''}`
   return `#/${page}${query ? `?${query}` : ""}`
 }

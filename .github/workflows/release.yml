@@ -1,0 +1,65 @@
+name: Portfolio release checks
+
+on:
+  pull_request:
+  push:
+    branches: ["release/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16.16@sha256:3950ad7c3148ca2175ef1b6c36c9efbf78957ae8fbe8b3a5d7c35af50500382f
+        env:
+          POSTGRES_USER: retailops
+          POSTGRES_PASSWORD: ci-fixture-only
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U retailops -d postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: retailops
+      PGPASSWORD: ci-fixture-only
+      PGDATABASE: retailops_test_ci
+      RETAILOPS_TEST_KEEP_DATABASES: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pip check
+      - run: python scripts/test_suite.py
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "26.13.1"
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            qa/package-lock.json
+      - run: npm ci --prefix frontend
+      - run: npm run check --prefix frontend
+      - run: npm run build --prefix frontend
+      - run: npm audit --prefix frontend --omit=dev --audit-level=high
+      - run: npm ci --prefix qa --ignore-scripts
+      - run: npm run check --prefix qa
+      - run: npm run test:formatters --prefix qa
+      - run: npm run test:contracts --prefix qa
+      - run: npm audit --prefix qa --audit-level=high
+      - run: git diff --check

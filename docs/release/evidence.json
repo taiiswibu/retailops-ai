@@ -1,0 +1,199 @@
+{
+  "date": "2026-12-08",
+  "audit_code_commit": "fb2899c92bbcdae351f26f066e97c4d21429417f",
+  "local_pytest": {
+    "passed": 94,
+    "skipped": 0,
+    "seconds": 184.42,
+    "postgres": "isolated TEST; retained"
+  },
+  "ci": {
+    "run_id": 48096837645,
+    "backend": "success",
+    "frontend": "success",
+    "pytest_passed": 94,
+    "seconds": 77.6
+  },
+  "browser": [
+    {
+      "name": "storefront",
+      "status": "PASS"
+    },
+    {
+      "name": "product",
+      "status": "PASS"
+    },
+    {
+      "name": "checkout",
+      "status": "PASS"
+    },
+    {
+      "name": "chatbot",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-dashboard",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-sales",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-products-bi",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-customers-bi",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-inventory-bi",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-decisions",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-catalog",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-categories",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-brands",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-prices",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-cost-history",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-orders",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-customers",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-inventory",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-suppliers",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-purchases",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-receipts",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-batches",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-expiry",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-stocktakes",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-movements",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-agents",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-runs",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-approvals",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-workflows",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-system",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-sources",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-quality",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-reference-prices",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-audit",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-staff-users",
+      "status": "PASS"
+    },
+    {
+      "name": "admin-support",
+      "status": "PASS"
+    },
+    {
+      "name": "qa-incident-panel",
+      "status": "PASS"
+    },
+    {
+      "name": "n8n-canvas",
+      "status": "BLOCKED",
+      "code": "owner_login_required"
+    },
+    {
+      "name": "openclaw-control-ui",
+      "status": "BLOCKED",
+      "code": "gateway_token_not_entered_in_browser"
+    }
+  ],
+  "pageerrors": [],
+  "fixture_checks": 9,
+  "shopping_questions": 6,
+  "commerce": "TEST checkout, fulfillment, COD receipt, guest denial PASS",
+  "master_execution": "52",
+  "mock_delivery_executions": [
+    "53",
+    "57",
+    "61"
+  ],
+  "qa_execution": "65",
+  "openclaw_tools": {
+    "allow_200": 6,
+    "deny_404": 11
+  },
+  "limitations": [
+    "Fixed scenarios, no full security/load/accessibility certification",
+    "n8n canvas and OpenClaw authenticated Control UI blocked",
+    "Gemini OpenClaw multi-turn deadline; no confirmed new provider call",
+    "VNPAY merchant unavailable; Telegram real and schedules not authorized"
+  ],
+  "responsive_fix_commit": "c231d5f0f32fbfc78c604e604c2d50be8ea926d1"
+}

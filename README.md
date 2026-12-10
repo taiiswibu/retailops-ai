@@ -1,65 +1,156 @@
-# RetailOps AI · Phân tích bán lẻ lịch sử
+# RetailOps AI
 
-Source: Chen, D. (2012). Online Retail II [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5CG6D (CC BY 4.0).
+Nền tảng bán lẻ local-first cho siêu thị mini Việt Nam: khách tìm hàng và đặt COD; nhân viên xử lý đơn/kho; quản lý đọc báo cáo có nguồn, duyệt trước khi gửi. Đây là **portfolio MVP/DEMO**, chưa chứng nhận production hoặc xác thực nhu cầu với cửa hàng thật.
 
-## Day 1 trên Windows
+[Release V2 audit/checklist](docs/RELEASE_AUDIT_V2.md) · [Handoff](docs/PROGRESS.md) · [BRD](docs/BUSINESS_REQUIREMENTS.md) · [Roadmap](docs/ROADMAP.md) · [Release V1](docs/RELEASE_AUDIT.md)
 
-Cần Python 3.12 và Docker Desktop. Dùng lại `.venv` và dữ liệu local nếu đã có.
+![Storefront DEMO chụp bằng Edge trên Release V2](docs/release-v2/storefront.png)
 
-```powershell
-if (!(Test-Path .venv)) { py -3.12 -m venv .venv }
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-if (!(Test-Path data/processed/manifest.json)) { .\.venv\Scripts\python.exe -m retailops.ingest }
-.\.venv\Scripts\python.exe -m retailops.profile
+## Người dùng và nghiệp vụ
+
+| Persona giả định | Vấn đề | Quyết định/thao tác |
+|---|---|---|
+| Khách hàng | Khó biết giá, quy cách, hàng mua được | Tìm/lọc, so sánh có nguồn, giỏ, địa chỉ, COD, xem đơn của mình |
+| Nhân viên bán hàng/kho | Đơn, nhập hàng và tồn khó đối soát | Xử lý trạng thái, nhận PO theo lô, FEFO, kiểm kê có chứng từ |
+| Quản lý | Tổng hợp thủ công, nhầm tiền thu với giá trị đơn | SQL BI, duyệt giá/catalog/báo cáo theo phiên bản, xử lý chênh lệch |
+| IT Operations | Khó gắn lỗi với lượt chạy | Health, QA cố định, incident có evidence, owner và bước tiếp |
+
+Baseline là Python/SQL/rules và phê duyệt thủ công. LLM hỗ trợ chọn/giải thích bằng chứng; không tính KPI hoặc tự đặt giá/tồn. Chưa đo ROI, MTTR hay thời gian tiết kiệm tại cửa hàng thật.
+
+## Kiến trúc và công nghệ
+
+```mermaid
+flowchart LR
+  Users[Khách hàng / Nhân viên] --> UI[React / TypeScript / Vite]
+  UI --> API[FastAPI modular monolith]
+  API --> PG[(PostgreSQL)]
+  Sources[UCI / OFF / Open Prices] --> ETL[Python ingestion / HTTPX / staging]
+  ETL --> PG
+  Master[n8n Master] --> API
+  API --> Master
+  Master --> Delivery[Outbox / Telegram mock có duyệt]
+  OC[OpenClaw / 6 tool giới hạn] --> API
+  API --> QA[Playwright / Edge / TEST riêng]
+  API --> Models[Gemini / Groq / local fallback]
 ```
 
-If download fails, download the official workbook from https://archive.ics.uci.edu/dataset/502/online_retail%2Bii and run:
+Python **3.12**, FastAPI/Pydantic, psycopg, PostgreSQL **16.16**; React **19.3.1**, TypeScript **7.0.2**, Vite **8.4.1**, Tailwind **4.3.5**, ECharts **6.1.0**. n8n **2.50.7**, native OpenClaw **2026.12.5**, Node **26.13.1**, Playwright **1.66.0-alpha-2026-11-18** với Edge. HTTPX/requests, openpyxl/Pillow xử lý nguồn/ảnh; scikit-learn phục vụ baseline dự báo CPU trong archive. Dependency pin trong requirements/npm lockfiles; không cloud trả phí.
+
+[Architecture](docs/ARCHITECTURE.md) · [ERD](docs/DATA_MODEL.md) · [API](docs/API.md)
+
+## Tính năng
+
+- **Storefront:** tìm tên/SKU/barcode, danh mục/thương hiệu, chi tiết và nguồn ảnh, giỏ, tài khoản/địa chỉ, COD, lịch sử đơn theo chủ sở hữu.
+- **Backoffice:** tám nhóm menu theo quyền thực tế. Dashboard tách giá trị đơn với tiền đã/chưa thu và việc cần xử lý; đơn có trạng thái, payment, delivery và audit; catalog hiển thị tên/ảnh/nguồn/revision; kho có supplier, PO, lô/hạn/FEFO, kiểm kê và ledger; khách hàng và báo cáo vận hành nằm trong cùng app.
+- **Đơn/thanh toán:** state machine, báo/chấp nhận phí giao, giữ/nhả/xuất tồn và idempotency. Hoàn thành đơn chưa tự paid; COD cần chứng từ thu. VNPAY có adapter Sandbox/signature/reconciliation và mock tests, **chưa có merchant thật**.
+- **AI Automation trong Backoffice:** Agent Center theo mục tiêu, Approval Center có nháp/sửa/nộp/duyệt/từ chối/giao, Workflow Center hiển thị Master thật và Monitoring/QA/Incident theo quyền. Tài khoản nhân viên, phân quyền, audit, approval gắn actor/version/digest/đích, outbox/checkpoint và đối soát kết quả gửi chưa rõ.
+
+[Kho](docs/INVENTORY_MANAGEMENT.md) · [Checkout](docs/CHECKOUT.md) · [Payment](docs/PAYMENT.md) · [Staff](docs/STAFF_AUTHENTICATION.md)
+
+## AI Agents
+
+| Agent | Nguồn | Đầu ra và giới hạn |
+|---|---|---|
+| Shopping Assistant | Catalog/giá/tồn, KB, đơn của khách đã đăng nhập | Thẻ sản phẩm và nguồn; Gemini → Groq → local; từ chối ngoài quyền |
+| Sales Agent | Đơn retail VND, kỳ và receipt | Tiền đã/chưa thu, finding/action/owner; không gọi tiền thu là doanh thu |
+| Admin Agent | Catalog, kho, hạn và ledger | Công việc cần kiểm và khoảng trống dữ liệu |
+| AI Ops Agent | Run/provider/token/fallback/error | Ưu tiên điều tra; không gọi mọi fallback là lỗi provider |
+| Inventory Agent | SQL/rules tồn/lô/hạn | Nháp đề xuất cho quản lý duyệt |
+| Browser QA / Incident | Kịch bản cố định, URL/revision/ảnh/log lọc | PASS/FAIL/BLOCKED, incident và retest; không tự sửa production |
+
+Ba Reporting Agent chỉ chọn finding IDs hợp lệ; SQL/Python dựng số liệu từ evidence. Nháp phải trình/duyệt đúng phiên bản trước gửi; quota/fallback được ghi rõ.
+
+[Shopping Assistant](docs/SHOPPING_ASSISTANT.md) · [Reporting Agents](docs/REPORTING_AGENTS.md)
+
+## n8n Master và OpenClaw
+
+Một Master **86 node** điều phối reporting, delivery, collection, inventory, QA và error monitoring. Bốn schedule **đều disabled**. Nhánh chạy tay/webhook có xác thực; Telegram DEMO chỉ mock. Native Agent/Model/Tool/Parser đi qua gateway chung giới hạn 12 request/giờ; OpenClaw thêm giới hạn 4/giờ, tính cả retry/loop. Webhook read-only đã chạy và replay idempotent; owner UI n8n vẫn cần quyền đăng nhập riêng.
+
+OpenClaw thật chạy loopback **18789**, plugin ở `openclaw/retailops`. Chỉ sáu tool: health, n8n, report metadata, QA results, đề xuất incident, yêu cầu QA. Không cấp shell, SQL tùy ý, file/messaging/deploy cho model. n8n giữ vai trò điều phối. Groq/tool path có bằng chứng handoff; Gemini OpenClaw multi-turn còn **BLOCKED** sau retest deadline, độc lập với Reporting Gemini đã chạy được.
+
+[Master/outbox](docs/WORKFLOW_AUTOMATION.md) · [OpenClaw/QA/Incident](docs/OPENCLAW_OPERATIONS.md)
+
+## Data Automation và dữ liệu
+
+| Phạm vi | Nguồn và ý nghĩa |
+|---|---|
+| Historical/replay | UCI Online Retail II, GBP; SHA workbook + sheet + row, active snapshot, giữ lặp hợp lệ; loại China/Hong Kong/Macau theo cấu hình |
+| Reference | 118 SKU Open Food Facts/Open Prices; license/attribution, barcode, ngày quan sát/provenance; giá tham chiếu không phải giá bán |
+| LIVE retail | Chứng từ nghiệp vụ được xác nhận; hiện 0 đơn/movement/giá bán, chưa có hàng đủ điều kiện bán |
+| DEMO | `retailops_demo`: metadata nguồn thật; **giá/tồn/PO/lô/đơn/COD mô phỏng**, banner rõ; không thu tiền thật |
+| TEST/sandbox | Fixture tổng hợp riêng cho concurrency, lỗi và checkout; không customer export vào Git |
+
+HTTPX collector có checkpoint/retry/dedup, ảnh Pillow/SHA → staging → duyệt/reject theo digest/base version → catalog. Crawl không đổi tồn, giá vốn hoặc giá bán. Chưa có feed Việt Nam đủ quyền/độ phủ; không dùng Olist. Quan sát giá cũ không phải giá thị trường hiện tại.
+
+[Data Automation](docs/DATA_AUTOMATION.md) · [Nguồn và quyền](docs/DATA_SOURCES.md) · [DEMO](docs/DEMO_ENVIRONMENT.md)
+
+## Cài đặt và chạy
+
+Windows PowerShell, Python3.12, Node26.13.1, Docker Desktop. Dùng venv hiện có; máy mới tạo bằng `py -3.12 -m venv .venv`:
 
 ```powershell
-.\.venv\Scripts\python.exe -m retailops.ingest --workbook "D:\path\online_retail_II.xlsx"
+.venv/Scripts/python.exe -m pip install -r requirements.txt
+npm.cmd ci --prefix frontend
+npm.cmd ci --prefix qa --ignore-scripts
+# Chỉ copy khi chưa có .env, rồi tự đặt POSTGRES_PASSWORD local.
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose -p retailops_ai up -d db
 ```
 
-Outputs: `data/processed/transactions.csv`, `rejected.csv` (row locations and reasons), `manifest.json` (audit counts, SHA256, signed amounts). The original workbook is never modified; the processed output excludes the configured country labels (China, Hong Kong, Macau and variants), if present. The archive is the original unfiltered UK retailer dataset. Review the country coverage before business use.
-
-Missing customers and descriptions are retained, negative adjustments kept separate from cancellations. Zero price classified as adjustment. Apparent duplicate rows retained with stable source identity because there is no line identifier in the original. Review non-merchandise stock codes and abnormal prices before producing official KPIs. The dataset is historical; no live transactions claimed.
-
-Nếu chưa có `.env`, tạo từ `.env.example` rồi thay giá trị mẫu bằng mật khẩu local chỉ gồm chữ và số. Giữ mật khẩu đã đặt cho volume PostgreSQL đang dùng. Nếu đổi cổng trong `.env`, đặt cùng giá trị cho `$env:PGPORT` trước khi chạy Python.
+Tại checkout nhánh release, `$root` chứa `.venv` và `.env`; với worktree, trỏ về workspace chính:
 
 ```powershell
-docker compose up -d --wait
-$env:PGPASSWORD = (Get-Content -LiteralPath .env | Where-Object { $_ -like 'POSTGRES_PASSWORD=*' }).Split('=', 2)[1]
-.\.venv\Scripts\python.exe -m retailops.load
-.\.venv\Scripts\python.exe -m retailops.load
-.\.venv\Scripts\python.exe -m retailops.load --check
-$env:RETAILOPS_TEST_POSTGRES = '1'
-.\.venv\Scripts\python.exe -m pytest -q
-Remove-Item Env:PGPASSWORD, Env:RETAILOPS_TEST_POSTGRES
+$root = (Get-Location).Path
+./scripts/demo.ps1 -Action init -Root $root -Revision release/portfolio-v2
+./scripts/demo.ps1 -Action bootstrap -Root $root -Revision release/portfolio-v2
+./scripts/demo.ps1 -Action start -Root $root -Revision release/portfolio-v2 -NoBrowser
+./scripts/demo.ps1 -Action status -Root $root -Revision release/portfolio-v2
 ```
 
-PostgreSQL mở tại `127.0.0.1:55432` theo mặc định và lưu dữ liệu trong volume Compose. Lần nhập thứ hai phải báo 0 dòng mới. `--check` truy vấn snapshot đang hoạt động. Truy vấn nghiệp vụ qua `historical.active_transaction_lines`; dùng `historical.active_rejected_rows` để đối soát dòng lỗi. Test tích hợp mặc định được bỏ qua và khi bật sẽ tạo cơ sở dữ liệu tạm riêng.
+Bootstrap hỏi mật khẩu ẩn cho `demo-admin`, không password mặc định. Máy mới có catalog trống; repo không chứa dataset/dump. Nhập và duyệt nguồn theo [catalog runbook](docs/OPERATING_CATALOG.md), rồi seed theo [DEMO runbook](docs/DEMO_ENVIRONMENT.md). Không tự tái tạo snapshot 118 SKU nếu nguồn chưa được nhập. [TEST fixture](docs/OPENCLAW_OPERATIONS.md#runbook) cho phép thử checkout riêng.
 
-Nếu dùng workbook ở đường dẫn khác, truyền cùng đường dẫn cho `retailops.profile --workbook`. Xem [báo cáo chất lượng Day 1](docs/DAY1_DATA_QUALITY.md) để biết KPI được dùng, cách diễn giải và số đo trên dữ liệu lịch sử.
+| Runtime DEMO trên máy bàn giao | Địa chỉ |
+|---|---|
+| Storefront / Admin | http://127.0.0.1:4180/#/store · http://127.0.0.1:4180/#/admin |
+| FastAPI / OpenAPI | http://127.0.0.1:8016/docs |
+| PostgreSQL | loopback55432, database DEMO/LIVE/TEST riêng |
+| n8n | http://127.0.0.1:5683 — owner login BLOCKED |
+| OpenClaw Gateway | http://127.0.0.1:18789/readyz — Control UI cần token local |
 
-## Day 2 trên Windows
+Launcher không tự cài n8n/LLM. Môi trường mới theo [Master](docs/WORKFLOW_AUTOMATION.md) và [OpenClaw](docs/OPENCLAW_OPERATIONS.md) runbook với volume/credential riêng. Ba script cá nhân start/stop/status không nằm trong Git. Launcher `-Action stop` chỉ dừng DEMO API/frontend; không reset owner hoặc xóa volume để chạy demo.
 
-Cần Node.js tương thích Vite (đã thử với Node 26.13.1), PostgreSQL đang chạy và snapshot Day 1 đã nhập. Ở cửa sổ PowerShell thứ nhất, từ thư mục dự án:
+## Kết quả kiểm thử
+
+**Local Release V2: 122/122 backend PASS trong 215,15 giây** trên PostgreSQL TEST mới. Frontend typecheck/build và QA syntax/contract đạt. Edge thật: Storefront DEMO **26/26** không ghi dữ liệu; Backoffice **34/34**; AI Automation DEMO **10/10**, TEST **11/11**; lịch sử UCI Sales/RFM/forecast/quality **6/6** desktop/mobile; TEST kho browser **7/7** từ supplier tới receipt/ledger; QA runner TEST **9/9** sau fault và retest. Checkout, COD và nhân viên ghi chứng từ chỉ chạy TEST. Đây là phép đo kỹ thuật theo fixture, không phải kết quả vận hành cửa hàng.
+
+Master webhook read-only execution68/69 replay,70 sau publish và71 trên code Release V2 đạt 8 PASS/COD BLOCKED, 8 bảng DEMO bất biến. OpenClaw Gateway 4 tool đọc200/11 tool ngoài allowlist404; Groq tool loop thật thành công, Gemini multi-turn vẫn BLOCKED. Frontend main chunk giảm 625,46→61,83 kB bằng lazy route; npm audit frontend/QA tại lượt kiểm tra không báo vulnerability. [Bảng bằng chứng, giới hạn và lỗi đã sửa](docs/RELEASE_AUDIT_V2.md).
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-$env:PGPASSWORD = (Get-Content -LiteralPath .env | Where-Object { $_ -like 'POSTGRES_PASSWORD=*' }).Split('=', 2)[1]
-$env:OPENBLAS_NUM_THREADS = '1'
-.\.venv\Scripts\python.exe -m retailops.train_forecast
-.\.venv\Scripts\python.exe -m uvicorn retailops.api.app:app --host 127.0.0.1 --port 8000
+# Cấu hình PGHOST=127.0.0.1, PGPORT, PGUSER, PGPASSWORD trong môi trường local.
+# Không ghi password vào Git. Chọn tên TEST mới, chưa tồn tại.
+$env:PGDATABASE = 'retailops_test_my_release'
+.venv/Scripts/python.exe scripts/test_suite.py
+npm.cmd run check --prefix frontend
+npm.cmd run build --prefix frontend
+npm.cmd run check --prefix qa
+.venv/Scripts/python.exe -m pip check
 ```
 
-Ở cửa sổ thứ hai:
+Runner giữ TEST DB để đối chiếu. [CI](.github/workflows/release.yml) dùng PostgreSQL độc lập, Python3.12 và npm lockfiles, không API key/dữ liệu khách hàng. Kết quả local không thay thế CI; trạng thái remote ở [release audit V2](docs/RELEASE_AUDIT_V2.md).
 
-```powershell
-Set-Location frontend
-npm ci
-npm run dev
-```
+## Ảnh thật đã che dữ liệu riêng
 
-Mở dashboard tại `http://127.0.0.1:5173` và Swagger tại `http://127.0.0.1:8000/docs`. Chạy `npm run build` để kiểm tra TypeScript và tạo bản build. Từ thư mục dự án, dùng `.\.venv\Scripts\python.exe -m retailops.verify_analytics` khi API đang chạy và biến PostgreSQL đã được đặt để đối chứng KPI. [Hợp đồng API](docs/API.md).
+| Luồng | Bằng chứng Edge |
+|---|---|
+| Storefront | [Danh mục](docs/release-v2/storefront.png) · [Giỏ](docs/release-v2/cart.png) · [Mobile](docs/release-v2/storefront-mobile.png) |
+| Backoffice | [Dashboard](docs/release-v2/dashboard.png) · [Kho](docs/release-v2/inventory.png) · [Nhập hàng TEST](docs/release-v2/purchase-test.png) |
+| Báo cáo có nguồn | [Sales UCI](docs/release-v2/history-sales.png) · [RFM](docs/release-v2/history-rfm.png) · [Forecast](docs/release-v2/history-forecast.png) |
+| AI Automation | [Agent Center](docs/release-v2/agents.png) · [Approval](docs/release-v2/approval.png) · [Master](docs/release-v2/workflow.png) · [Monitoring](docs/release-v2/monitoring.png) |
 
-Luồng demo: mở Tổng quan, chọn tháng 12/2011 để xem nhãn kỳ thiếu, rồi vào Quyết định và mở mã hủy hoặc ngày bất thường để điều tra. Tab Dự báo hiển thị kiểm định lịch sử. Xem [decision card và hợp đồng nghiệp vụ](docs/DAY2_BUSINESS_INTELLIGENCE.md), [kết quả forecast](docs/DAY2_FORECAST.md) và [bàn giao kiểm thử](docs/PROGRESS.md).
+Không dựng ảnh/canvas giả. Canvas n8n và Control UI OpenClaw chưa nghiệm thu có quyền; Gateway health/tool được kiểm độc lập.
+
+## Giới hạn và hướng phát triển
+
+Catalog Standardization còn BLOCKED: nhãn Milo chưa chứng minh tên đề xuất “bột”, nên review 40 SKU/23 giá DEMO vẫn draft, chưa có completeness sau công bố. Owner UI n8n và Gemini OpenClaw multi-turn còn BLOCKED; merchant VNPAY Sandbox/HTTPS, Telegram thật và lịch cần quyền/cấu hình riêng. [Bằng chứng catalog](docs/PORTFOLIO_V2.md) · [Portfolio pitch và câu hỏi phỏng vấn](docs/PORTFOLIO_PITCH_V2.md).
+
+Trước pilot: feed có quyền, chứng từ nhập/giá bán thực, phỏng vấn/đo tác vụ tại cửa hàng; xác nhận kế toán/thuế/giao/hoàn, backup/restore và vận hành. Không suy diễn số mô phỏng thành doanh thu/lợi nhuận/hiệu quả khách hàng. Chưa audit bảo mật, tải lớn hoặc accessibility toàn diện; không triển khai production trong milestone này.

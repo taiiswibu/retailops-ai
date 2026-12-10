@@ -1,0 +1,89 @@
+{
+  "id": "RetailOpsDay3WF10",
+  "name": "WF10 · Ghi nhận lỗi workflow",
+  "active": false,
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "WF10-trigger",
+      "name": "Lỗi workflow",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "WF10-manual",
+      "name": "Chạy tay (kiểm tra ghi log)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://automation-api:8000/api/v1/store/service/workflow-errors",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ execution_id: $json.workflow?.id ? (\"error:\" + String($json.execution?.id ?? $execution.id)) : (\"check:\" + String($execution.id)), trigger_error: Boolean($json.workflow?.id) }) }}",
+        "options": {
+          "timeout": 40000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "RetailOpsHeader01",
+          "name": "RetailOps service"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1500,
+      "id": "WF10-http",
+      "name": "Gọi RetailOps",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        300,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Lỗi workflow": {
+      "main": [
+        [
+          {
+            "node": "Gọi RetailOps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chạy tay (kiểm tra ghi log)": {
+      "main": [
+        [
+          {
+            "node": "Gọi RetailOps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "executionTimeout": 60
+  }
+}

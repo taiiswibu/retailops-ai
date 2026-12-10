@@ -22,10 +22,15 @@ data/processed/
 # Database
 *.db
 *.sqlite3
+*.sqlite
+*.dump
+*.backup
+*.credential.xml
 
 # Frontend
 node_modules/
 dist/
+dist-demo/
 
 # Logs
 *.log
@@ -38,3 +43,6 @@ dist/
 playwright-report/
 test-results/
 output/playwright/
+output/catalog-standardization/
+output/storefront-redesign/
+.playwright-cli/

@@ -1,4 +1,4 @@
-import { LineChart } from "echarts/charts"
+import { BarChart, LineChart } from "echarts/charts"
 import { GridComponent, LegendComponent, TooltipComponent } from "echarts/components"
 import { init, use, type EChartsCoreOption } from "echarts/core"
 import { CanvasRenderer } from "echarts/renderers"
@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react"
 import type { Grain, Period, TrendPoint } from "./api"
 import { dateText, money, shiftDate } from "./format"
 
-use([LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
+use([BarChart, LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 const numbers = new Intl.NumberFormat("vi-VN", { notation: "compact", maximumFractionDigits: 1 })
 
 export function Chart({ option, label, onPoint }: { option: EChartsCoreOption; label: string;
