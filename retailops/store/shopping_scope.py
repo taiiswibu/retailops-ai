@@ -48,7 +48,7 @@ def explicit_scope(message, previous=None):
     q = fold(message)
     # Positive food correction wins over the excluded drink words.
     if has(q, ('do an nhanh', 'mon an nhanh', 'do an lien', 'an lien',
-               'fast food', 'an nhe', 'nham nhi')):
+               'fast food', 'an nhe')):
         return 'quick_food'
     if (has(q, ('do an', 'mon an', 'thuc pham', 'doi bung', 'an gi', 'an ngon'))
             or re.search(r'\bmon nao\b.{0,25}\ban\b', q)):
