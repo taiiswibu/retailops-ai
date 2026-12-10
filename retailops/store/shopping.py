@@ -84,9 +84,13 @@ def budget_and_query(message, maximum=None):
     # Recognize explicit caps and common shorthand, without treating an SKU,
     # product size (330ml) or quantity (2 chai) as a budget.
     amount_pattern = r'([0-9]+(?:[.,][0-9]+)*)(?:\s*(k|nghìn|ngàn|vnd|đồng|đ|₫)(?!\w))?'
-    budget = re.search(r'(?:dưới|tối đa|ngân sách|không quá|under|(?:tui|tôi|mình|em)(?:\s+chỉ)?\s+có|tầm|khoảng)\s*' + amount_pattern + r'(?![\w.,])', q)
+    budget = re.search(r'(?:dưới|tối đa|ngân sách|không quá|under|(?:tui|tôi|mình|em)(?:\s+chỉ)?\s+có|tầm|khoảng)\s*' + amount_pattern + r'(?!\w|[.,]\d)', q)
     if budget is None:
         budget = re.search(r'(?<![\w-])([0-9]+(?:[.,][0-9]+)*)\s*(k|nghìn|ngàn|vnd|đồng|đ|₫)(?!\w)', q)
+    if budget and budget[2] is None:
+        remainder = q[budget.end():].lstrip()
+        if re.match(r'(?:chai|lon|gói|hộp|cái|bịch|phần|món|sản phẩm)\b', remainder):
+            budget = None
     if budget:
         digits, unit = budget[1], budget[2]
         thousands = unit in ('k', 'nghìn', 'ngàn')
@@ -314,8 +318,9 @@ def confident(message, routed, items, maximum, context):
 
 
 def effective_budget(maximum, planned, context):
+    # A newly stated budget replaces the earlier session preference.
     values = [v for v in (maximum, planned.budget_vnd,
-              context.get('budget_vnd') if planned.use_previous_budget else None) if v is not None]
+              context.get('budget_vnd') if maximum is None and planned.use_previous_budget else None) if v is not None]
     return min(values) if values else None
 
 
@@ -469,6 +474,10 @@ def answer(db, message, maximum, context, account, call=None):
             result['agent_status'] = 'limited'
 
         intent = result['intent']
+        if result['agent_status'] == 'limited' and not certain and result['items'] and (
+                context.get('goal') or any(w in folded(q) for w in ('khong an', 'khong muon', 'khong thich', 'dung chon', 'ngoai tru'))):
+            result['items'] = []
+            result['citations'] = []
         if result['topic'] is None and intent in ('food', 'drink', 'soda'):
             result['topic'] = intent
         if result['topic'] is None and intent in ('follow_up', 'cart', 'compare'):
@@ -489,6 +498,8 @@ def answer(db, message, maximum, context, account, call=None):
                     first = items[0]
                 if first['sale_vnd'] is not None:
                     chunks.append(f"Mình gợi ý bạn xem {name(first)} ({price(first['sale_vnd'])}) và các lựa chọn bên dưới. Giá và tồn lấy từ catalog hiện tại.")
+                if maximum is not None and len(result['items']) > 1:
+                    chunks.append('Mức giá này được lọc cho từng sản phẩm, không phải tổng tiền của tất cả lựa chọn.')
                 if result['mode'] == 'local':
                     chunks.append('Bạn muốn chọn theo khẩu vị, quy cách hay mức giá?')
             elif intent == 'compare':
