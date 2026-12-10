@@ -8,7 +8,7 @@ import pytest
 from psycopg.rows import dict_row
 
 from retailops.automation import providers
-from retailops.store import shopping
+from retailops.store import shopping, shopping_agent
 from test_load import database, pytestmark
 from test_commerce import sandbox, ADMIN
 from test_operating_catalog import operating, client
@@ -20,6 +20,7 @@ ROOT = '/api/v1/store/'
 @pytest.fixture(autouse=True)
 def no_network(monkeypatch):
     monkeypatch.setenv(shopping.prefix() + 'ENABLED', '0')
+    monkeypatch.setattr(shopping_agent, 'reserve', lambda: True)
 
 
 @pytest.mark.anyio
@@ -99,7 +100,7 @@ async def test_native_plan_schema_budget_and_fallback(operating, monkeypatch):
         def fallback(provider,*args):
             seen.append(provider)
             if provider=='gemini':raise httpx.ReadTimeout('fixture')
-            return [{'name':'search_products','arguments':{'query':'Basilico','max_vnd':999999}}],12,7
+            return [{'name':'plan_shopping','arguments':{'action':'search','terms':['Basilico'],'budget_vnd':999999}}],12,7
         monkeypatch.setattr(providers,'shopping_call',fallback)
         local=(await c.post(ROOT+'support',json={'message':'Tìm Basilico dưới 20k'})).json()
         assert not seen and local['mode']=='local' and local['items'][0]['id']==pid
@@ -109,9 +110,9 @@ async def test_native_plan_schema_budget_and_fallback(operating, monkeypatch):
         assert not (await c.post(ROOT+'support',json={'message':'Tìm xốt dùng với mì Ý dưới 1k'})).json()['items']
         for bad in [[],[{'name':'delete_product','arguments':{}}],
                     [{'name':'get_my_orders','arguments':{'customer_id':str(uuid4())}}],
-                    [{'name':'get_my_orders','arguments':{}}],
-                    [{'name':'search_products','arguments':{'query':'Basilico'}}]*5,
-                    [{'name':'search_products','arguments':{'query':''}}]]:
+                    [{'name':'plan_shopping','arguments':{'action':'cart','references':[6]}}],
+                    [{'name':'plan_shopping','arguments':{'action':'search','terms':['Basilico']}}]*5,
+                    [{'name':'plan_shopping','arguments':{'action':'search','terms':['']}}]]:
             monkeypatch.setattr(providers,'shopping_call',lambda *args:(bad,3,2))
             r=(await c.post(ROOT+'support',json={'message':'Tìm xốt dùng với mì Ý'})).json()
             assert r['mode']=='local' and not r['items']
@@ -147,7 +148,7 @@ def test_billing_and_demo_namespace_are_fail_closed(monkeypatch):
     p=shopping.prefix()
     monkeypatch.setenv(p+'ENABLED','1');monkeypatch.setenv(p+'FREE_TIER_CONFIRMED','0')
     def forbidden(*args):raise AssertionError('must not call provider')
-    assert shopping.select_plan('Tìm Basilico',None,{},forbidden)[2]=='local'
+    assert shopping_agent.Agent(p, forbidden).plan('Tìm Basilico', None, {}, []) is None
     monkeypatch.setenv('RETAILOPS_DEMO','1')
     assert shopping.prefix()=='RETAILOPS_DEMO_SHOPPING_'
 
@@ -156,11 +157,10 @@ def test_named_comparison_does_not_reuse_unrelated_context(monkeypatch):
     p=shopping.prefix()
     monkeypatch.setenv(p+'ENABLED','1');monkeypatch.setenv(p+'FREE_TIER_CONFIRMED','1')
     def forbidden(*args):raise AssertionError('explicit names have a deterministic plan')
-    plan,attempts,mode,_,_=shopping.select_plan('So sánh Hảo Hảo với Basilico',None,
-        {'product_ids':[str(uuid4()),str(uuid4())]},forbidden)
-    assert mode=='local' and attempts==[]
+    plan=shopping.baseline_plan('So sánh Hảo Hảo với Basilico',None,
+        {'product_ids':[str(uuid4()),str(uuid4())]})
     assert [c['arguments']['query'] for c in plan]==['hảo hảo','basilico']
-    assert shopping.select_plan('Nguồn giá tham chiếu Basilico?',None,{},forbidden)[0][0] == {
+    assert shopping.baseline_plan('Nguồn giá tham chiếu Basilico?',None,{})[0] == {
         'name':'get_store_policy','arguments':{'topic':'sources'}}
     assert shopping.budget_and_query('Tìm Basilico dưới 20,5k')[1] == 20500
     assert shopping.budget_and_query('Tìm Basilico dưới 20.5k')[1] == 20500
@@ -189,7 +189,7 @@ def test_session_eviction_expiry_and_auth_rotation(monkeypatch):
 
 @pytest.mark.parametrize('message,expected', [
     ('hi', 'greeting'), ('Xin chào bạn!', 'greeting'), ('Hello shop', 'greeting'),
-    ('Bạn là ai?', 'help'), ('Cảm ơn bạn', 'social'), ('tìm', 'clarify'),
+    ('Bạn là ai?', 'help'), ('Bạn có thể làm gì?', 'help'), ('Cảm ơn bạn', 'social'), ('tìm', 'clarify'),
     ('so sánh', 'clarify'), ('món đó còn không?', 'clarify'), ('chốt đơn', 'checkout'),
 ])
 def test_simple_conversation_needs_no_catalog_or_model(monkeypatch, message, expected):
@@ -210,7 +210,7 @@ def test_simple_conversation_needs_no_catalog_or_model(monkeypatch, message, exp
 
 def test_local_sales_skills_and_cart_plan(monkeypatch):
     p = shopping.prefix()
-    monkeypatch.setenv(p+'ENABLED', '1')
+    monkeypatch.setenv(p+'ENABLED', '0')
     monkeypatch.setenv(p+'FREE_TIER_CONFIRMED', '1')
     noodle = {'id': uuid4(), 'sku': 'TEST-NOODLE', 'name': 'Mì Hảo Hảo',
               'sale_vnd': 12000, 'can_order': True, 'available': 4,
@@ -241,3 +241,96 @@ def test_local_sales_skills_and_cart_plan(monkeypatch):
     revised = shopping.answer(None, 'Dưới 15k', None, {'topic':'soda'}, None, call=forbidden)
     assert revised['intent']=='soda' and revised['items']==[pepsi] and not revised['attempts']
     assert not shopping.answer(None, 'Thêm 100 chai Pepsi vào giỏ', None, {}, None, call=forbidden)['items']
+
+
+def test_agent_observes_catalog_and_handles_new_requests(monkeypatch):
+    p = shopping.prefix()
+    for k,v in {'ENABLED':'1','FREE_TIER_CONFIRMED':'1','GEMINI_MODEL':'fixture-model','GEMINI_API_KEY':'fixture'}.items():
+        monkeypatch.setenv(p+k,v)
+    monkeypatch.setenv(p+'GROQ_API_KEY','')
+    snack = {'id': uuid4(), 'sku': 'TEST-SNACK', 'name': 'Bánh quy', 'sale_vnd': 12000,
+             'can_order': True, 'available': 7, 'category': 'Bánh kẹo', 'source': 'TEST',
+             'version': 1, 'stock_unit': 'gói', 'description':'PRIVATE_FIXTURE_DESCRIPTION'}
+    water = dict(snack, id=uuid4(), sku='TEST-WATER', name='Nước suối', sale_vnd=8000)
+    expensive = dict(snack, id=uuid4(), sku='TEST-OTHER', name='Bánh kem', sale_vnd=60000)
+    rows = [snack, water, expensive]
+    def lookup(db, *, q='', budget=None, product_id=None, **kwargs):
+        return [r for r in rows if (str(r['id']) == str(product_id) if product_id else q.casefold() in r['name'].casefold())
+                and (budget is None or r['sale_vnd'] <= budget)]
+    monkeypatch.setattr(shopping,'search',lookup)
+    payloads = []
+    def model(provider, model, key, prompt, declarations):
+        data = json.loads(prompt['user'])
+        payloads.append(data)
+        assert 'PRIVATE_FIXTURE_DESCRIPTION' not in prompt['user']
+        assert len(declarations) == 1
+        tool = declarations[0]['name']
+        if tool == 'plan_shopping':
+            assert data['question'] == 'Mai đi học muốn đem theo đồ nhâm nhi, dưới 30k'
+            return [{'name':tool,'arguments':{'action':'recommend','terms':['bánh','nước'],
+                    'topic':'food','budget_vnd':999999,'dialogue':'Mình sẽ ưu tiên đồ ăn nhẹ cho buổi đi học.'}}], 50, 20
+        assert tool == 'review_shopping'
+        assert len(data['observations']) == 2
+        assert all(r['price_vnd'] <= 30000 for r in data['observations'])
+        return [{'name':tool,'arguments':{'action':'answer','selected':[2,1],
+                'focus':'price','dialogue':'Bạn thích đồ uống hay món ăn nhẹ hơn?'}}],40,15
+    r = shopping.answer(None, 'Mai đi học muốn đem theo đồ nhâm nhi, dưới 30k', None, {}, None, call=model)
+    assert r['agent_status']=='reviewed' and r['mode']=='llm_tools'
+    assert [x['stage'] for x in r['attempts']] == ['plan','review']
+    assert r['items'][0]['id'] == water['id'] and len(r['items']) == 2
+    assert '8.000 đ' in r['answer'] and 'Bạn thích đồ uống' in r['answer']
+    assert r['budget_vnd']==30000 and r['topic']=='food'
+    assert len(payloads)==2
+
+    def follow(provider, model, key, prompt, declarations):
+        data = json.loads(prompt['user'])
+        assert data['context']['budget_vnd']==30000
+        assert data['context']['products'][0]['name']=='Bánh quy'
+        return [{'name':'plan_shopping','arguments':{'action':'cart','references':[1],
+                 'quantity':2,'use_previous_budget':True,'topic':'food'}}],20,8
+    follow_result = shopping.answer(None,'Cho mình lấy hai phần cái vừa xem nhé',None,
+        {'product_ids':[str(snack['id'])], 'budget_vnd':30000, 'topic':'food'}, None, call=follow)
+    assert follow_result['intent']=='cart' and follow_result['suggested_quantity']==2
+    assert follow_result['items']==[snack] and len(follow_result['attempts'])==1
+    assert follow_result['next_action']=='cart' and 'Chưa tạo đơn' in follow_result['answer']
+
+
+def test_agent_retries_synonym_once_and_never_returns_invented_ids(monkeypatch):
+    p = shopping.prefix()
+    for k,v in {'ENABLED':'1','FREE_TIER_CONFIRMED':'1','GEMINI_MODEL':'fixture-model','GEMINI_API_KEY':'fixture'}.items():
+        monkeypatch.setenv(p+k,v)
+    monkeypatch.setenv(p+'GROQ_API_KEY','')
+    item = {'id':uuid4(),'sku':'TEST-TEA','name':'Trà xanh','sale_vnd':10000,
+            'can_order':True,'available':5,'source':'TEST','version':1,'stock_unit':'chai'}
+    monkeypatch.setattr(shopping, 'search', lambda db, **kw: [item] if kw.get('q')=='trà' else [])
+    def retry(provider, model, key, prompt, declarations):
+        name=declarations[0]['name']
+        if name=='plan_shopping':
+            return [{'name':name,'arguments':{'action':'recommend','terms':['thức uống thanh nhẹ'],'topic':'drink'}}],20,5
+        assert json.loads(prompt['user'])['observations']==[]
+        return [{'name':name,'arguments':{'action':'retry','retry_terms':['trà']}}],15,5
+    r=shopping.answer(None,'Muốn thứ gì đó nhâm nhi khi đọc sách',None,{},None,call=retry)
+    assert r['items']==[item] and len(r['attempts'])==2 and r['agent_status']=='reviewed'
+    def invalid(*args):
+        return [{'name':'plan_shopping','arguments':{'action':'cart','references':[6]}}],10,2
+    r=shopping.answer(None,'Lấy cái vừa nói cho mình',None,{},None,call=invalid)
+    assert not r['items'] and r['mode']=='local' and r['attempts'][0]['outcome']=='schema'
+
+
+def test_agent_dialogue_is_not_a_product_search(monkeypatch):
+    p=shopping.prefix()
+    for k,v in {'ENABLED':'1','FREE_TIER_CONFIRMED':'1','GEMINI_MODEL':'fixture-model','GEMINI_API_KEY':'fixture'}.items():
+        monkeypatch.setenv(p+k,v)
+    monkeypatch.setenv(p+'GROQ_API_KEY','')
+    monkeypatch.setattr(shopping,'search',lambda db,**kw:[])
+    def clarify(provider,model,key,prompt,declarations):
+        return [{'name':'plan_shopping','arguments':{'action':'clarify',
+                 'dialogue':'Bạn đang mua cho bản thân hay cho cả gia đình?'}}],10,5
+    r=shopping.answer(None,'Mình chưa biết chọn gì cho cuối tuần',None,{},None,call=clarify)
+    assert r['answer']=='Bạn đang mua cho bản thân hay cho cả gia đình?'
+    assert r['mode']=='llm_tools' and not r['items'] and len(r['attempts'])==1
+    def forbidden(*args):
+        raise AssertionError('private question must not reach provider')
+    r=shopping.answer(None,'Email của mình example@example.invalid',None,{},None,call=forbidden)
+    assert not r['attempts']
+    assert shopping_agent.dialogue('Đã đặt hàng và giao miễn phí')==''
