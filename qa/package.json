@@ -3,8 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node --check runner.mjs && node --check review-drill.mjs && node --check release.mjs && node --check design-system.mjs && node --check design-review.mjs && node --check catalog-standardization.mjs && node --check storefront-redesign.mjs && node --check backoffice-redesign.mjs && node --check automation-redesign.mjs",
+    "check": "node --check runner.mjs && node --check review-drill.mjs && node --check release.mjs && node --check design-system.mjs && node --check design-review.mjs && node --check catalog-standardization.mjs && node --check storefront-redesign.mjs && node --check backoffice-redesign.mjs && node --check automation-redesign.mjs && node --check openclaw-arguments.test.mjs && node --check workflow-identity.test.mjs",
     "test:formatters": "node --test formatters.test.mjs",
+    "test:contracts": "node --test openclaw-arguments.test.mjs workflow-identity.test.mjs",
     "test:design-system": "node design-system.mjs",
     "test:design-review": "node design-review.mjs",
     "test:catalog-standardization": "node catalog-standardization.mjs",

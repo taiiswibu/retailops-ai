@@ -1797,6 +1797,40 @@
       "parameters": {
         "jsCode": "const qa=$('Run fixed Browser QA').first().json;return [{json:{...qa,incident:$json.result?.source_run_id ? $json:null,execution_id:String($execution.id)}}];"
       }
+    },
+    {
+      "id": "retail-master-qa-schedule-disabled",
+      "name": "Browser QA schedule (disabled)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -640,
+        1500
+      ],
+      "disabled": true,
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "retail-master-qa-scheduled-identity",
+      "name": "Browser QA scheduled identity",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -400,
+        1500
+      ],
+      "parameters": {
+        "jsCode": "const id=String($execution.id);if(!/^[1-9][0-9]{0,11}$/.test(id))throw new Error('Unsupported execution ID; scheduled QA stopped');return [{json:{body:{key:'00000000-0000-4000-9000-'+id.padStart(12,'0'),suite:'read_only'}}}];"
+      }
     }
   ],
   "connections": {
@@ -2412,12 +2446,34 @@
           }
         ]
       ]
+    },
+    "Browser QA schedule (disabled)": {
+      "main": [
+        [
+          {
+            "node": "Browser QA scheduled identity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Browser QA scheduled identity": {
+      "main": [
+        [
+          {
+            "node": "Run fixed Browser QA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "settings": {
     "executionOrder": "v1",
     "timezone": "Asia/Ho_Chi_Minh",
-    "executionTimeout": 95,
+    "executionTimeout": 240,
     "errorWorkflow": "RetailOpsDay3Master",
     "saveManualExecutions": true,
     "saveDataSuccessExecution": "all",

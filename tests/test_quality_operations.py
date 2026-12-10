@@ -80,6 +80,9 @@ def test_qa_replay_incident_evidence_and_child_secret_boundary(db,monkeypatch,tm
     with pytest.raises(HTTPException) as error:
         quality.browser_run(db,body.model_copy(update={'suite':'read_only'}))
     assert error.value.status_code==409
+    manual = quality.browser_run(db, body.model_copy(update={'key':uuid4(),'execution_id':None}))
+    assert manual['result']['orchestrator'] == 'manual'
+    assert result['result']['orchestrator'] == 'n8n'
 
 
 @pytest.mark.anyio
@@ -122,9 +125,37 @@ async def test_provider_error_arrays_are_filtered_and_reservations_close(db,monk
     payload=json.dumps({'model':'fixture','messages':[{'role':'user','content':'TEST'}]}).encode()
     async def receive():return {'type':'http.request','body':payload}
     response=await quality.operations_model('gemini',Request({'type':'http'},receive),db,None)
-    assert response.status_code==502 and b'untrusted provider' not in response.body
+    assert response.status_code==400 and b'untrusted provider' not in response.body
     row=db.execute("SELECT state,error,tokens FROM retail.agent_runs WHERE agent='openclaw-model' ORDER BY started_at DESC LIMIT 1").fetchone()
-    assert row=={'state':'failed','error':'network_or_invalid_json','tokens':None}
+    assert row=={'state':'failed','error':'http_400','tokens':None}
+    metadata=db.execute("SELECT result FROM retail.agent_runs WHERE agent='openclaw-model' ORDER BY started_at DESC LIMIT 1").fetchone()['result']['attempts'][0]
+    assert metadata['upstream_http_status']==400 and metadata['response_content_type']=='application/json'
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('kind,expected,upstream', [('html','http_429',429),('shape','invalid_schema',200),('network','network',None),('timeout','timeout',None)])
+async def test_operations_transport_decode_and_schema_have_distinct_metadata(db,monkeypatch,kind,expected,upstream):
+    from starlette.requests import Request
+    from retailops.store import native_reporting
+    monkeypatch.setattr(native_reporting,'settings',lambda:{'gemini':('fixture','never-logged')})
+    class Provider:
+        async def __aenter__(self):return self
+        async def __aexit__(self,*args):pass
+        async def post(self,*args,**kwargs):
+            if kind=='network':raise httpx.ConnectError('private transport details')
+            if kind=='timeout':raise httpx.ReadTimeout('private transport details')
+            if kind=='html':return httpx.Response(429,text='private provider body',headers={'content-type':'text/html'})
+            return httpx.Response(200,json={'choices':[42]})
+    monkeypatch.setattr(quality.httpx,'AsyncClient',lambda **kwargs:Provider())
+    payload=json.dumps({'model':'fixture','messages':[{'role':'user','content':'private TEST prompt'}]}).encode()
+    async def receive():return {'type':'http.request','body':payload}
+    response=await quality.operations_model('gemini',Request({'type':'http'},receive),db,None)
+    assert response.status_code == (429 if kind=='html' else 504 if kind=='timeout' else 502)
+    assert b'private' not in response.body
+    row=db.execute("SELECT state,error,result FROM retail.agent_runs WHERE agent='openclaw-model' ORDER BY started_at DESC LIMIT 1").fetchone()
+    assert row['state']=='failed' and row['error']==expected
+    assert row['result']['attempts'][0]['upstream_http_status']==upstream
+    assert 'private' not in json.dumps(row['result']) and 'never-logged' not in json.dumps(row['result'])
 
 
 def test_interrupted_qa_and_model_reservations_are_not_retried(db):

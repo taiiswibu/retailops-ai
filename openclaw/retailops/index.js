@@ -1,4 +1,6 @@
 import { definePluginEntry } from 'openclaw/plugin-sdk/plugin-entry';
+import { ToolArgumentValidationError } from 'openclaw/plugin-sdk/tool-plugin';
+import { validateFixedArguments } from './arguments.js';
 
 const root = 'http://127.0.0.1:8016/api/v1/store/service/operations/';
 const empty = {type:'object',properties:{},additionalProperties:false};
@@ -20,7 +22,17 @@ export default definePluginEntry({
   register(api) {
     for(const [name,description,endpoint,method,parameters] of definitions) api.registerTool({
       name,description,parameters,
+      prepareArguments(args) {
+        return validateFixedArguments(parameters, args, ToolArgumentValidationError);
+      },
       async execute(_id, args) {
+        // The pinned HTTP tools bridge can call execute without native preparation.
+        // Reject locally as structured data, before auth lookup or downstream fetch.
+        try { validateFixedArguments(parameters, args); }
+        catch {
+          const details = {status:'rejected',code:'invalid_arguments',message:'Use only the declared fields and valid UUIDs.'};
+          return {content:[{type:'text',text:JSON.stringify(details)}],details};
+        }
         const token = process.env.RETAILOPS_OPERATIONS_TOKEN;
         if(!token) throw new Error('Operations token not configured');
         const response = await fetch(root + endpoint, {method,redirect:'error',

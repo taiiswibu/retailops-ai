@@ -153,7 +153,7 @@ def browser_run(db, body):
         if db.execute("SELECT count(*) n FROM retail.agent_runs WHERE agent='browser-qa' AND started_at>now()-interval '1 hour'").fetchone()['n'] >= 6:
             raise HTTPException(429, 'QA budget exhausted (6/hour)')
         result = {'suite': body.suite, 'status': 'BLOCKED', 'execution_id': body.execution_id,
-                  'orchestrator': 'n8n', 'environment': 'TEST' if body.suite == 'fixture' else 'DEMO',
+                  'orchestrator': 'n8n' if body.execution_id else 'manual', 'environment': 'TEST' if body.suite == 'fixture' else 'DEMO',
                   'retest_of': str(body.retest_of) if body.retest_of else None}
         if body.retest_of:
             previous = db.execute("SELECT result FROM retail.agent_runs WHERE id=%s AND agent='browser-qa' AND state<>'running'", (body.retest_of,)).fetchone()
@@ -312,25 +312,49 @@ async def operations_model(provider: Literal['groq', 'gemini'], request: Request
     payload.update(max_tokens=512, stream=False, n=1)
     url = 'https://api.groq.com/openai/v1/chat/completions' if provider == 'groq' else 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
     outcome, status, data = 'network', 502, {}
+    upstream_status, response_type, response_bytes = None, None, None
     try:
         async with httpx.AsyncClient(timeout=20, trust_env=False, follow_redirects=False) as client:
             response = await client.post(url, headers={'Authorization':'Bearer ' + config[1]}, json=payload)
         status = response.status_code
-        data = response.json()
-        if not isinstance(data,dict):
-            raise ValueError()
-        outcome = 'ok' if response.is_success else 'http_' + str(status)
-        if outcome=='ok' and (not isinstance(data.get('choices'),list) or not data['choices'] or not isinstance(data['choices'][0].get('message'),dict)):
-            outcome,status='invalid_schema',502
+        upstream_status = status
+        raw_type = response.headers.get('content-type','').split(';',1)[0].lower()
+        response_type = raw_type if raw_type in {'application/json','text/html','text/plain'} else 'other'
+        response_bytes = len(response.content)
+        if not response.is_success:
+            # Keep upstream 429/5xx even when its error body is HTML or malformed.
+            outcome = 'http_' + str(status)
+        else:
+            data = response.json()
+            if not isinstance(data,dict):
+                outcome,status,data='invalid_schema',502,{}
+            else:
+                outcome = 'ok'
+        if outcome == 'ok':
+            choices = data.get('choices')
+            valid_choice = (isinstance(choices,list) and bool(choices) and isinstance(choices[0],dict)
+                            and isinstance(choices[0].get('message'),dict))
+            calls = choices[0]['message'].get('tool_calls') if valid_choice else None
+            if calls is not None and (not isinstance(calls,list) or any(not isinstance(call,dict) for call in calls)):
+                valid_choice = False
+            if outcome=='ok' and not valid_choice:
+                outcome,status='invalid_schema',502
     except httpx.TimeoutException:
         outcome, status = 'timeout', 504
-    except (httpx.RequestError, ValueError, AttributeError, TypeError):
-        outcome,status,data='network_or_invalid_json',502,{}
+    except httpx.RequestError:
+        outcome,status,data='network',502,{}
+    except ValueError:
+        outcome,status,data='invalid_json',502,{}
+    except (AttributeError, TypeError):
+        outcome,status,data='invalid_schema',502,{}
     usage = data.get('usage') or {}
     if not isinstance(usage,dict):
         usage={}
+    def token_count(value):
+        return value if isinstance(value,int) and not isinstance(value,bool) and value>=0 else None
     attempt = {'provider':provider,'model':config[0],'outcome':outcome,
-               'input_tokens':usage.get('prompt_tokens'),'output_tokens':usage.get('completion_tokens')}
+               'upstream_http_status':upstream_status,'response_content_type':response_type,'response_bytes':response_bytes,
+               'input_tokens':token_count(usage.get('prompt_tokens')),'output_tokens':token_count(usage.get('completion_tokens'))}
     tokens = [v for v in (attempt['input_tokens'], attempt['output_tokens']) if isinstance(v, int)]
     with db.transaction():
         db.execute("""UPDATE retail.agent_runs SET state=%s,finished_at=now(),result=%s,tokens=%s,error=%s,

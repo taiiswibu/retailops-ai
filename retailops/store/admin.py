@@ -341,7 +341,7 @@ def system(db: DB, role: Staff):
     return {"as_of":db.execute("SELECT now() AS time").fetchone()["time"],"PostgreSQL":"reachable",
       "FastAPI":"serving","n8n":"ready" if n8n else "unreachable",
       "Data Collection": "enabled" if os.getenv("RETAILOPS_CATALOG_WORKER")=="1" else "disabled",
-      "Agent Runtime":"local","Telegram":os.getenv("RETAILOPS_DELIVERY","mock"),
+      "Agent Runtime":"SQL/rules + provider gateway có giới hạn; xem attempts để biết lượt thực tế","Telegram":os.getenv("RETAILOPS_DELIVERY","mock"),
       "Reservation expiry worker":"enabled (30s)" if os.getenv('RETAILOPS_EXPIRATION_WORKER')=='1' else 'disabled; manual API available',
       "telegram_configured":bool(os.getenv("TELEGRAM_BOT_TOKEN") and os.getenv("TELEGRAM_CHAT_ID")),
-      "telegram_probe":"Chưa gửi tin để kiểm tra","incidents":"Chưa có module incident riêng"}
+      "telegram_probe":"Chưa gửi tin để kiểm tra","incidents":"Evidence QA → đề xuất có phiên bản → quản lý duyệt; không tự sửa/deploy"}

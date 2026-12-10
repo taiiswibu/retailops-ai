@@ -95,7 +95,7 @@ try {
     await page.goto(base + '/#/store/products/' + selected.id);
     await page.getByRole('button',{name:'Thêm vào giỏ',exact:true}).click();
     await page.goto(base + '/#/store/cart');
-    await page.getByRole('heading',{name:'Giỏ hàng và xác nhận đơn',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'Giỏ hàng',exact:true}).waitFor();
     assert.equal(await page.locator('.retail-cart-line').count(), 1);
     assert.match(await page.locator('.retail-cart-line').innerText(), new RegExp(String(selected.sale_vnd / 1000)));
   });
@@ -114,7 +114,7 @@ try {
     await page.locator('[name=username]').fill(username);
     await page.locator('[name=password]').fill(password);
     await page.getByRole('button',{name:'Vào quản trị',exact:true}).click();
-    await page.getByRole('heading',{name:'Kỳ báo cáo',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'Agent Center',exact:true}).waitFor();
     const response = await context.request.get(base + '/api/v1/store/staff/session');
     assert.equal(response.status(), 200); assert(['admin','manager'].includes((await response.json()).role)); staff = true;
   });
@@ -129,9 +129,9 @@ try {
   await check('agent-approval-center', ['Read Agent Center', 'Open Approval Center', 'Verify readable reports'], async () => {
     if(!staff) block('staff_login_required');
     await page.goto(base + '/#/admin/agents');
-    await page.getByRole('heading',{name:'Kỳ báo cáo',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'Agent Center',exact:true}).waitFor();
     await page.getByRole('link',{name:'Mở Approval Center',exact:true}).click();
-    await page.getByRole('heading',{name:'Báo cáo và lịch sử',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'Báo cáo cần quyết định',exact:true}).waitFor();
   });
   await check('chatbot', ['Open floating chatbot', 'Ask COD policy (deterministic local path)', 'Verify answer and sources'], async () => {
     await page.goto(base + '/#/store');
