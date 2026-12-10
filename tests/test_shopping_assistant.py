@@ -334,3 +334,46 @@ def test_agent_dialogue_is_not_a_product_search(monkeypatch):
     r=shopping.answer(None,'Email của mình example@example.invalid',None,{},None,call=forbidden)
     assert not r['attempts']
     assert shopping_agent.dialogue('Đã đặt hàng và giao miễn phí')==''
+
+
+def test_agent_clarification_preserves_goal_between_turns(monkeypatch):
+    p=shopping.prefix()
+    for k,v in {'ENABLED':'1','FREE_TIER_CONFIRMED':'1','GEMINI_MODEL':'fixture-model','GEMINI_API_KEY':'fixture'}.items():
+        monkeypatch.setenv(p+k,v)
+    monkeypatch.setenv(p+'GROQ_API_KEY','')
+    shopping._sessions.clear()
+    request=SimpleNamespace(cookies={shopping.COOKIE:'z'*43})
+    response=SimpleNamespace(set_cookie=lambda *a,**kw:None)
+    key,context=shopping.conversation(request,response,None)
+    monkeypatch.setattr(shopping,'search',lambda db,**kw:[])
+    def first(provider,model,key,prompt,declarations):
+        return [{'name':'plan_shopping','arguments':{'action':'clarify','topic':'food',
+                  'goal':'Chọn đồ ăn cho cuối tuần','dialogue':'Bạn mua cho bản thân hay cả gia đình?'}}],10,5
+    r=shopping.answer(None,'Chọn giúp mình đồ cho cuối tuần',None,context,None,call=first)
+    shopping.remember(key,r)
+    _,context=shopping.conversation(request,response,None)
+    assert context['goal']=='Chọn đồ ăn cho cuối tuần'
+    assert context['pending_question']=='Bạn mua cho bản thân hay cả gia đình?'
+    def second(provider,model,key,prompt,declarations):
+        data=json.loads(prompt['user'])
+        assert data['context']['goal']=='Chọn đồ ăn cho cuối tuần'
+        assert data['context']['pending_question']=='Bạn mua cho bản thân hay cả gia đình?'
+        return [{'name':'plan_shopping','arguments':{'action':'clarify','topic':'food',
+                  'goal':'Chọn đồ ăn cuối tuần cho gia đình','dialogue':'Gia đình thích món ngọt hay món mặn?'}}],10,5
+    r=shopping.answer(None,'Cả nhà nhé',None,context,None,call=second)
+    assert r['answer']=='Gia đình thích món ngọt hay món mặn?' and not r['items']
+    assert not shopping_agent.memory_text('Địa chỉ của tôi là nhà riêng')
+    shopping._sessions.clear()
+
+
+def test_agent_reservation_denied_skips_provider(monkeypatch):
+    p=shopping.prefix()
+    for k,v in {'ENABLED':'1','FREE_TIER_CONFIRMED':'1','GEMINI_MODEL':'fixture-model','GEMINI_API_KEY':'fixture'}.items():
+        monkeypatch.setenv(p+k,v)
+    monkeypatch.setattr(shopping_agent,'reserve',lambda:False)
+    monkeypatch.setattr(shopping,'search',lambda db,**kw:[])
+    def forbidden(*args):
+        raise AssertionError('Denied reservation must not call provider')
+    r=shopping.answer(None,'Muốn mua vài món để đi chơi',None,{},None,call=forbidden)
+    assert r['agent_status']=='limited' and not r['attempts'] and r['mode']=='local'
+    assert 'chế độ tra cứu cơ bản' in r['answer']
