@@ -57,7 +57,8 @@ câu hỏi tiếp nối, sở thích, phủ định và ngân sách. Không bi�
 chat: giao tiếp/giới thiệu khả năng (tư vấn, so sánh, giỏ, đơn); clarify: hỏi đúng
 một điều còn thiếu; off_topic: chuyển hướng lịch sự. search: tên hàng cụ thể;
 recommend: nhu cầu sử dụng, chọn nhóm hàng phù hợp; compare: các lựa chọn;
-cart: đề xuất sản phẩm và số lượng để khách bấm xác nhận; checkout: mở giỏ;
+cart: đề xuất sản phẩm và số lượng để khách bấm xác nhận; nếu nhiều món có số lượng khác nhau,
+clarify để chọn từng món, không gộp một số lượng chung; checkout: mở giỏ;
 orders: xem đơn của chính khách qua server; policy: chọn chủ đề chính sách.
 terms: từ khóa NGẮN có nghĩa (tên, thương hiệu, loại), tối đa 3. Không tìm rỗng
 trừ khi người dùng thật sự muốn xem hàng theo ngân sách. Không thay món cụ thể
@@ -155,7 +156,9 @@ def validate_plan(plan, previous, maximum):
             r > len(previous) or previous[r-1] is None for r in plan.references):
         raise ValueError('unobserved_reference')
     if plan.action in ('search', 'recommend', 'compare', 'cart'):
-        if not plan.terms and not plan.references and plan.budget_vnd is None and maximum is None:
+        if len(plan.terms) + len(plan.references) > 4:
+            raise ValueError('tool_budget')
+        if not plan.terms and not plan.references and maximum is None:
             raise ValueError('missing_search_target')
         if plan.action in ('cart', 'compare') and not (plan.terms or plan.references):
             raise ValueError('ambiguous_target')
@@ -245,5 +248,6 @@ class Agent:
             return None
         return self.ask('review', REVIEW_SYSTEM, {
             'question': message[:400], 'action': plan.action, 'terms': plan.terms,
+            'goal': memory_text(plan.goal), 'focus': plan.focus,
             'max_vnd': maximum, 'observations': public_rows(rows)
         }, 'review_shopping', Review, validate)
