@@ -212,7 +212,8 @@ def ask(body: Question, request: Request, response: Response, db: DB):
                    (result['duration_ms'],result['mode'],result['provider'],result['model'],
                     sum(token_counts) if token_counts else None,result['fallback'],','.join(errors) or None,
                     max(0,len(attempts)-1),Jsonb({'matches':len(result['items']),'evidence':'retail published + policy v1',
-                    'tool_calls':len(result['tools']),'tools':result['tools'],'attempts':attempts}),run['id']))
+                    'tool_calls':len(result['tools']),'tools':result['tools'],'attempts':attempts,
+                    'intent':result.get('intent'),'provider_requests':len(attempts)}),run['id']))
         return result
     except Exception:
         db.execute("UPDATE retail.agent_runs SET state='failed',finished_at=now(),error='support_failed',duration_ms=%s WHERE id=%s",
