@@ -448,7 +448,7 @@ def answer(db, message, maximum, context, account, call=None):
             run(selected['calls'], selected['intent'])
 
         if scoped and routed['intent'] not in ('greeting', 'social', 'help', 'orders', 'policy', 'checkout', 'cart', 'compare', 'follow_up'):
-            routed = {'intent': 'recommend', 'answer': '', 'calls': [], 'next_action': None, 'quantity': 1}
+            routed = {'intent': 'food' if scope == 'quick_food' else scope, 'answer': '', 'calls': [], 'next_action': None, 'quantity': 1}
             apply(routed)
             result['items'] = shopping_scope.candidates(search, db, scope, minimum, maximum)
             seen.update(row['id'] for row in result['items'])
@@ -520,6 +520,8 @@ def answer(db, message, maximum, context, account, call=None):
             result['citations'] = []
         if result['topic'] is None and intent in ('food', 'drink', 'soda'):
             result['topic'] = intent
+        if scope == 'quick_food' and result['topic'] is None:
+            result['topic'] = 'food'
         if result['topic'] is None and intent in ('follow_up', 'cart', 'compare'):
             result['topic'] = context.get('topic')
         if result['items']:
