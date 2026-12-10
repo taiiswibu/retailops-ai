@@ -15,7 +15,8 @@ def main():
     if os.environ.get('PGHOST', '') not in {'127.0.0.1', 'localhost'}:
         raise SystemExit('Tests require loopback PostgreSQL')
     os.environ.update(RETAILOPS_TEST_POSTGRES='1', RETAILOPS_DEMO='0',
-                      RETAILOPS_OPERATING_STORE='0', RETAILOPS_DELIVERY='mock',
+                      RETAILOPS_OPERATING_STORE='0', RETAILOPS_REQUIRE_STAFF='0',
+                      RETAILOPS_DELIVERY='mock',
                       OPENBLAS_NUM_THREADS='1')
     os.environ.setdefault('RETAILOPS_TEST_KEEP_DATABASES', '1')
     # A fresh TEST baseline also supports rollback-only operations tests.

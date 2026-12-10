@@ -8,6 +8,7 @@ from typing import Annotated
 
 import psycopg
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
+from fastapi.routing import APIRoute
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -25,7 +26,7 @@ from retailops.catalog.automation import router as collection_router
 from retailops.catalog.collect import worker as catalog_worker
 from retailops.commerce.api import router as commerce_router
 from retailops.commerce.outbox import run_worker
-from retailops.staff import router as staff_router, authorize as authorize_staff
+from retailops.staff import router as staff_router, authorize as authorize_staff, authorized
 from retailops.store import operating_store
 from retailops.store.admin import router as admin_router
 from retailops.store.catalog import router as store_catalog_router
@@ -193,6 +194,17 @@ def decision_center(connection: DB, filters: Annotated[Filters, Query()]) -> Rep
 
 
 app.include_router(api)
+# Reuse the exact historical GET handlers inside Backoffice. Their database
+# dependency selects the separate UCI database; existing operating routes stay closed.
+historical_staff = APIRouter(prefix='/api/v1/store/staff/historical',
+                             tags=['historical read only'], dependencies=[authorized('admin', 'manager')])
+for route in api.routes:
+    if isinstance(route, APIRoute) and route.path != '/api/v1/health':
+        if route.methods != {'GET'}:
+            raise RuntimeError('Historical staff adapter only accepts GET routes')
+        historical_staff.add_api_route(route.path.removeprefix('/api/v1'), route.endpoint,
+                                       methods=['GET'], response_model=route.response_model)
+app.include_router(historical_staff)
 app.include_router(automation_router)
 app.include_router(master_router)
 

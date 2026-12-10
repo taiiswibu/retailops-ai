@@ -59,5 +59,7 @@ jobs:
       - run: npm audit --prefix frontend --omit=dev --audit-level=high
       - run: npm ci --prefix qa --ignore-scripts
       - run: npm run check --prefix qa
+      - run: npm run test:formatters --prefix qa
+      - run: npm run test:contracts --prefix qa
       - run: npm audit --prefix qa --audit-level=high
       - run: git diff --check

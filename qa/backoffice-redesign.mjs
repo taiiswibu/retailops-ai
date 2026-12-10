@@ -68,9 +68,11 @@ try{
     });
     await check('historical-source-and-currency-boundary',async()=>{
       await go('history');await page.getByRole('navigation',{name:'Phân tích lịch sử'}).waitFor();
-      const result=await context.request.get(base+'/api/v1/data/snapshot');
-      if([404,503].includes(result.status()))await page.getByRole('heading',{name:'Chưa truy cập được nguồn lịch sử'}).waitFor();
-      else {assert.equal(result.status(),200);assert.equal((await result.json()).currency,'GBP')}
+      assert.equal((await context.request.get(base+'/api/v1/data/snapshot')).status(),404);
+      const result=await context.request.get(base+'/api/v1/store/staff/historical/data/snapshot');
+      assert.equal(result.status(),200);
+      assert.equal((await result.json()).currency,'GBP');
+      await page.locator('.admin-meta').filter({hasText:'GBP'}).waitFor();
       await capture('history-source');
     });
     for(const width of [320,390,414,768,1280,1440])await check(`responsive-${width}`,async()=>{

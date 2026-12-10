@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { ArrowLeft, ArrowRight, Check, ChevronRight, ClipboardList, Package, Search, ShoppingBasket, SlidersHorizontal, Store as StoreIcon, UserRound } from "lucide-react"
 import { store, useStore, vnd, json, label, type Account, type Facets, type Product, type Order, type Result, type Term } from "./storeApi"
-import { AdminPortal as RetailAdmin } from "./AdminPortal"
 import "./retail.css"
 import { ShoppingChat } from "./ShoppingChat"
 import { Button, CopyOrderId, Drawer, EmptyState, ErrorState, LoadingState, Pagination, StatusBadge } from "./ui"
@@ -10,6 +9,7 @@ import { formatBusinessId, formatDate, formatError, formatOrderLabel } from "./u
 type Cart = { key: string; lines: { item: Product; quantity: number }[] }
 const emptyCart = (): Cart => ({ key: crypto.randomUUID(), lines: [] })
 export const staffRoute = /^\/(?:admin|commerce-admin|overview|automation|forecast|rfm|sales|customers|quality)(?:[/?]|$)/
+const RetailAdmin = lazy(() => import('./AdminPortal').then(module => ({ default: module.AdminPortal })))
 
 export function Load<T>({ result, children, onRetry }: { result: { data?: T; error?: string }; children: (data: T) => ReactNode; onRetry?: () => void }) {
   if (result.error) return <ErrorState message={formatError(result.error)} onRetry={onRetry} />
@@ -301,7 +301,7 @@ export function RetailApp() {
     return () => window.clearTimeout(timeout)
   }, [notice])
   const id = route.match(/^\/store\/products\/([0-9a-f-]{36})$/i)?.[1]
-  if (staffRoute.test(path)) return <RetailAdmin />
+  if (staffRoute.test(path)) return <Suspense fallback={<LoadingState />}><RetailAdmin /></Suspense>
   function add(item: Product, quantity: number) {
     setCart(current => {
       const row = current.lines.find(l => l.item.id === item.id)

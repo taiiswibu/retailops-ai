@@ -24,7 +24,7 @@ export function HistoricalBI({ query }: { query: string }) {
     <nav className="admin-context-nav" aria-label="Phân tích lịch sử">{[['sales','Bán hàng'],['customers','RFM'],['forecast','Dự báo'],['products','Mã hàng'],['quality','Chất lượng']].map(([id,name]) => <a key={id} href={`#/admin/history?view=${id}`} aria-current={route.page===id?'page':undefined}>{name}</a>)}</nav>
     {error ? <section className="backoffice-section"><h2>Chưa truy cập được nguồn lịch sử</h2><p>Chưa xác minh được snapshot. Runtime vận hành tách tuyến lưu trữ; IT kiểm tra route, dịch vụ và database lịch sử theo runbook. Không lấy dữ liệu DEMO/LIVE VND để thay thế.</p><button className="button secondary" onClick={() => setRetry(n => n+1)}>Thử lại nguồn lịch sử</button></section>
       : !snapshot ? <p role="status">Đang kiểm tra nguồn lịch sử…</p> : <>
-        <p className="admin-meta">Kỳ nguồn {formatDate(snapshot.first_seen)} – {formatDate(snapshot.last_seen)} · GBP · Snapshot {snapshot.source_sha256.slice(0,12)}</p>
+        <p className="admin-meta">Kỳ nguồn {formatDate(snapshot.first_seen?.slice(0,10),false)} – {formatDate(snapshot.last_seen?.slice(0,10),false)} · GBP · Snapshot {snapshot.source_sha256.slice(0,12)}</p>
         {route.page === 'forecast' ? <ForecastPage /> : route.page === 'customers' ? <CustomersPage key={query} route={route}/> : route.page === 'quality' ? <QualityPage/> : route.page === 'products' || route.page === 'markets' ? <RankingPage key={query} route={route} markets={route.page === 'markets'}/> : route.page === 'decisions' ? <DecisionsPage key={query} route={route}/> : <SalesPage key={query} route={route} overview={false}/>}
       </>}
   </>

@@ -1,10 +1,9 @@
 import { BackofficeHome } from "./BackofficeHome";
-import { HistoricalBI } from './HistoricalBI';
 import { BackofficeCustomers } from './BackofficeCustomers';
 import { RecordDetails, RecordValue, isTechnicalField } from './BackofficeRecord';
 import { backofficeGroups as groups } from "./backofficeNavigation";
 import { CheckoutAdmin } from "./CheckoutAdmin";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   BarChart3,
   Menu,
@@ -26,10 +25,11 @@ import "./admin.css";
 import { SupplierPage, PurchasePage, InventoryRecords, StocktakePage, InventoryAnalytics, InventoryPolicy } from "./InventoryAdmin";
 import { StaffUsers } from "./StaffUsers";
 import { DesignSystemPage } from "./ui/DesignSystemPage";
-import { Drawer, Input, nativeDateHint, StatusBadge, TableRegion } from "./ui";
+import { Drawer, Input, LoadingState, nativeDateHint, StatusBadge, TableRegion } from "./ui";
 import { formatDate } from "./ui/formatters";
 
 type Row = Record<string, unknown>;
+const HistoricalBI = lazy(() => import('./HistoricalBI').then(module => ({ default: module.HistoricalBI })));
 type Page = { items: Row[]; has_more: boolean };
 type BI = {
   workflows: { total: number; active: number; failed: number };
@@ -719,7 +719,7 @@ export function AdminPortal() {
   )
     content = <Dashboard token={token} revision={revision} page={page} />;
   else if (page === "orders") content = <CheckoutAdmin />;
-  else if (page === "history") content = <HistoricalBI query={routeQuery}/>;
+  else if (page === "history") content = <Suspense fallback={<LoadingState />}><HistoricalBI query={routeQuery}/></Suspense>;
   else if (page === "customers") content = <BackofficeCustomers {...shared}/>;
   else if (page === "catalog")
     content = (
@@ -840,7 +840,7 @@ export function AdminPortal() {
 
               <h1>{title}</h1>
             </div>
-            <span className="data-mode">Retail · VND</span>
+            <span className="data-mode">{page === 'history' ? 'UCI · GBP' : 'Retail · VND'}</span>
             <button
               className="button secondary"
               onClick={() => refresh((v) => v + 1)}
@@ -935,8 +935,9 @@ function SystemPage({ token, revision }: { token: string; revision: number }) {
     <Load result={useStore<Row>("staff/system", token, revision)}>
       {(data) => (
         <Panel title="Trạng thái dịch vụ">
+          {typeof data.as_of === 'string' && <p className="admin-meta">Cập nhật {formatDate(data.as_of)}</p>}
           <Table
-            rows={Object.entries(data).map(([service, status]) => ({
+            rows={Object.entries(data).filter(([service])=>service!=='as_of').map(([service, status]) => ({
               service,
               status,
             }))}

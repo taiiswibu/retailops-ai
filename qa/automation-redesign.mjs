@@ -24,7 +24,7 @@ async function getReport(id){const r=await context.request.get(`${base}/api/v1/s
 async function post(path,data,headers={}){serviceWriteRequests.push(path);return context.request.post(base+path,{data,headers})}
 try{
   const mode=await(await context.request.get(base+'/api/v1/store/status')).json();
-  assert(test?mode.test_environment&&!mode.demo&&mode.database==='retailops_test_storefront_v2_automation_20261209_a':mode.demo&&mode.database==='retailops_demo');
+  assert(test?mode.test_environment&&!mode.demo&&mode.database===(process.env.QA_STOREFRONT_DATABASE||'retailops_test_storefront_v2_automation_20261209_a'):mode.demo&&mode.database==='retailops_demo');
   if(test)await context.addCookies([{name:'retailops_staff_session',value:'fixture-admin-session',domain:'127.0.0.1',path:'/'}]);
   await page.goto(base+'/#/admin',{waitUntil:'domcontentloaded'});
   if(!test){

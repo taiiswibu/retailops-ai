@@ -29,6 +29,11 @@ def configure(root):
                       RETAILOPS_DELIVERY='mock', RETAILOPS_REQUIRE_STAFF='1',
                       RETAILOPS_CATALOG_WORKER='1', RETAILOPS_EXPIRATION_WORKER='1',
                       RETAILOPS_SERVICE_TOKEN='demo-local-service-only', APP_ENV='demo')
+    # Historical UCI files remain in the main workspace; the V2 worktree has
+    # no copied raw/processed dataset. These paths are read-only API inputs.
+    processed = (Path(root) / 'data/processed').resolve()
+    os.environ['RETAILOPS_PROCESSED'] = str(processed)
+    os.environ['RETAILOPS_FORECAST_DIR'] = str(processed / 'forecasts')
     os.environ.update(RETAILOPS_REPORT_DELIVERY_WEBHOOK='http://127.0.0.1:5683/webhook/retailops-master-delivery',
                       RETAILOPS_N8N_HEALTH_URL='http://127.0.0.1:5683/healthz/readiness')
     os.environ['RETAILOPS_REVISION'] = subprocess.check_output(
