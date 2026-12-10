@@ -81,19 +81,25 @@ def normalize(value):
 
 def budget_and_query(message, maximum=None):
     q = normalize(message)
-    budget = re.search(r'(?:dưới|tối đa|ngân sách|không quá|under|(?:tui|tôi|mình|em)\s+có|tầm|khoảng)\s*([0-9][0-9.,]*)(\s*(?:k|nghìn|ngàn))?', q)
+    # Recognize explicit caps and common shorthand, without treating an SKU,
+    # product size (330ml) or quantity (2 chai) as a budget.
+    amount_pattern = r'([0-9]+(?:[.,][0-9]+)*)(?:\s*(k|nghìn|ngàn|vnd|đồng|đ|₫)(?!\w))?'
+    budget = re.search(r'(?:dưới|tối đa|ngân sách|không quá|under|(?:tui|tôi|mình|em)(?:\s+chỉ)?\s+có|tầm|khoảng)\s*' + amount_pattern + r'(?![\w.,])', q)
+    if budget is None:
+        budget = re.search(r'(?<![\w-])([0-9]+(?:[.,][0-9]+)*)\s*(k|nghìn|ngàn|vnd|đồng|đ|₫)(?!\w)', q)
     if budget:
-        digits = budget[1]
-        if budget[2] and digits.count('.') + digits.count(',') <= 1:
+        digits, unit = budget[1], budget[2]
+        thousands = unit in ('k', 'nghìn', 'ngàn')
+        if thousands and digits.count('.') + digits.count(',') <= 1:
             try:
                 amount = int(Decimal(digits.replace(',', '.')) * 1000)
             except (InvalidOperation, ValueError):
                 amount = int(re.sub(r'[.,]', '', digits)) * 1000
         else:
-            amount = int(re.sub(r'[.,]', '', digits)) * (1000 if budget[2] else 1)
+            amount = int(re.sub(r'[.,]', '', digits)) * (1000 if thousands else 1)
         amount = min(9999999999, amount)
         maximum = min(maximum, amount) if maximum is not None else amount
-        q = q[:budget.start()] + q[budget.end():]
+        q = q[:budget.start()] + ' ' + q[budget.end():]
     q = re.sub(r'\b(?:tôi muốn|tui muốn|tìm|gợi ý|sản phẩm|giá|mua|cho tôi|cho tui|bao nhiêu|còn hàng|có sẵn|tồn kho|so sánh|với|và|vnd|đồng)\b', ' ', q)
     return re.sub(r'\s+', ' ', q).strip(' ?.!:₫'), maximum
 
@@ -489,11 +495,22 @@ def answer(db, message, maximum, context, account, call=None):
                 priced = [r for r in items if r['sale_vnd'] is not None]
                 if len(items) < 2:
                     chunks.append('Mình mới tìm được một sản phẩm phù hợp. Bạn cho mình tên hoặc mã của món còn lại để so sánh chính xác nhé.')
-                elif len(priced) >= 2:
-                    best = min(priced, key=lambda r: r['sale_vnd'])
-                    chunks.append(f"Trong các lựa chọn có giá, {name(best)} có giá bán thấp nhất ({price(best['sale_vnd'])}). Hãy đối chiếu quy cách và tồn trên thẻ; giá mỗi gói/chai có thể không so sánh trực tiếp được.")
                 else:
-                    chunks.append('Có món chưa có giá bán. Hãy đối chiếu tên, quy cách và tình trạng hàng trên thẻ.')
+                    details = []
+                    for row in items[:3]:
+                        amount = price(row['sale_vnd']) if row['sale_vnd'] is not None else 'chưa có giá bán'
+                        package = row.get('package') or 'chưa rõ quy cách'
+                        stock_text = f"còn {row['available']} {row.get('stock_unit') or 'sản phẩm'}" if row['can_order'] else 'chưa thể đặt hàng'
+                        details.append(f"{name(row)}: {package}, {amount}, {stock_text}.")
+                    chunks.append('\n'.join(details))
+                    if len(priced) >= 2:
+                        best = min(priced, key=lambda r: r['sale_vnd'])
+                        chunks.append(f"Trong các lựa chọn có giá, {name(best)} có giá bán thấp nhất ({price(best['sale_vnd'])}). Giá mỗi gói/chai không nhất thiết so sánh trực tiếp được nếu khác quy cách.")
+                    if focus == 'stock':
+                        buyable = [row for row in items if row['can_order']]
+                        if buyable:
+                            stocked = max(buyable, key=lambda r: r['available'])
+                            chunks.append(f"Nếu ưu tiên số đơn vị hàng còn lại, {name(stocked)} có {stocked['available']} đơn vị khả dụng; hãy kiểm tra quy cách trước khi chọn.")
             elif intent == 'cart':
                 chunks.append(f"Mình tìm được các lựa chọn dưới đây. Bấm Thêm {routed['quantity']} vào giỏ ở đúng sản phẩm bạn muốn; giỏ sẽ kiểm lại giá và tồn. Chưa tạo đơn hoặc thu tiền.")
             elif len(items) == 1:
@@ -516,8 +533,8 @@ def answer(db, message, maximum, context, account, call=None):
                 result['pending_question'] = shopping_agent.memory_text(pending)
         if not result['items'] and intent in ('search', 'recommend', 'food', 'drink', 'soda', 'compare', 'cart', 'follow_up'):
             chunks.append('Mình chưa tìm thấy sản phẩm phù hợp với yêu cầu này. Bạn có thể nói rõ hơn về món, thương hiệu hoặc ngân sách không?')
-        if result['agent_status'] == 'limited' and not certain and not result['orders'] and not result['citations']:
-            chunks.append('Hiện mình đang dùng chế độ tra cứu cơ bản vì trợ lý AI chưa sẵn sàng hoặc đã hết lượt model.')
+        if result['agent_status'] == 'limited' and not certain:
+            chunks.append('Hiện mình đang dùng chế độ tra cứu cơ bản vì trợ lý AI chưa sẵn sàng hoặc đã hết lượt model. Với nhu cầu nhiều điều kiện, bạn hãy cho mình tên hàng hoặc nhóm hàng cụ thể để tránh gợi ý sai.')
         result['answer'] = '\n'.join(chunks) or 'Bạn muốn mình hỗ trợ tìm hàng, chọn món, so sánh hay kiểm tra đơn?'
     result['duration_ms'] = round((perf_counter() - start) * 1000)
     result['fallback'] = 'local' if result['mode'] == 'local' else (
