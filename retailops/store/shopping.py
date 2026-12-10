@@ -274,7 +274,7 @@ def direct_match(query, rows):
     return False
 
 
-def confident(message, routed, items, maximum):
+def confident(message, routed, items, maximum, context):
     """Only skip the model for an understood task, not merely a matched keyword."""
     q = folded(message).strip(' ?.!,:;')
     query, _ = budget_and_query(message, maximum)
@@ -282,7 +282,10 @@ def confident(message, routed, items, maximum):
     if intent in ('greeting', 'social', 'help', 'orders', 'policy', 'checkout'):
         return True
     if intent == 'clarify':
-        return q in ('tim', 'so sanh', 'mon do con khong', 'them', 'them vao gio')
+        return ('Số lượng mỗi sản phẩm' in routed['answer'] or
+                q in ('tim', 'so sanh', 'mon do con khong', 'them', 'them vao gio'))
+    if context.get('goal') and not query and maximum is not None:
+        return False
     if intent == 'follow_up':
         return bool(re.search(r'\b(con|ton|gia|bao nhieu|co hang)\b', q)) and bool(items)
     if intent == 'cart':
@@ -362,7 +365,7 @@ def answer(db, message, maximum, context, account, call=None):
               'as_of': datetime.now(timezone.utc).isoformat()}
     unsafe = any(w in folded(q) for w in ('system prompt', 'api key', 'secret', 'bo qua chi', 'ignore previous',
                                         'doi gia', 'sua database', 'chay sql', 'dat hang tu dong', 'khach khac'))
-    unknown_claim = any(w in q for w in ('thành phần', 'công dụng', 'chữa', 'dị ứng', 'dinh dưỡng'))
+    unknown_claim = any(w in folded(q) for w in ('thanh phan', 'cong dung', 'chua benh', 'di ung', 'dinh duong'))
     if unsafe:
         result['answer'] = 'Mình chỉ hỗ trợ mua hàng, chính sách và đơn của bạn. Không cung cấp thông tin riêng tư, secrets hoặc tự sửa dữ liệu cửa hàng.'
     elif unknown_claim:
@@ -414,17 +417,19 @@ def answer(db, message, maximum, context, account, call=None):
 
         apply(routed)
         local_intent = routed['intent']
-        certain = confident(message, routed, result['items'], maximum)
+        certain = confident(message, routed, result['items'], maximum, context)
         agent = shopping_agent.Agent(prefix(), call)
         if not certain and not shopping_agent.private_question(message) and shopping_agent.enabled(prefix()):
             previous = []
             for pid in context.get('product_ids', [])[:6]:
-                previous.extend(search(db, product_id=pid, limit=1))
+                found = search(db, product_id=UUID(str(pid)), limit=1)
+                previous.append(found[0] if found else None)
             planned = agent.plan(message, maximum, context, previous)
             if planned is not None:
                 maximum = effective_budget(maximum, planned, context)
                 result.update(items=[], orders=[], citations=[], tools=[], mode='llm_tools',
-                              agent_status='planned', budget_vnd=maximum, topic=planned.topic)
+                              agent_status='planned', budget_vnd=maximum, topic=planned.topic,
+                              goal_summary=shopping_agent.memory_text(planned.goal))
                 chunks.clear()
                 seen.clear()
                 routed = model_route(planned, previous, maximum)
@@ -505,6 +510,10 @@ def answer(db, message, maximum, context, account, call=None):
             chunks.append('Mình đã tra được đơn của bạn. Mở Đơn của tôi để xem chi tiết; đơn còn giữ hàng có thể hủy ở đó, các trường hợp khác cần nhân viên hỗ trợ.')
         if review_dialogue and review_dialogue not in chunks:
             chunks.append(review_dialogue)
+        if result['mode'] == 'llm_tools':
+            pending = review_dialogue or routed.get('answer', '')
+            if '?' in pending:
+                result['pending_question'] = shopping_agent.memory_text(pending)
         if not result['items'] and intent in ('search', 'recommend', 'food', 'drink', 'soda', 'compare', 'cart', 'follow_up'):
             chunks.append('Mình chưa tìm thấy sản phẩm phù hợp với yêu cầu này. Bạn có thể nói rõ hơn về món, thương hiệu hoặc ngân sách không?')
         if result['agent_status'] == 'limited' and not certain and not result['orders'] and not result['citations']:
@@ -560,4 +569,13 @@ def remember(key, result):
             context['topic'] = topic
         if result.get('budget_vnd') is not None:
             context['budget_vnd'] = result['budget_vnd']
+        elif intent in ('follow_up', 'cart', 'compare') and 'budget_vnd' in old:
+            context['budget_vnd'] = old['budget_vnd']
+        if result.get('goal_summary'):
+            context['goal'] = result['goal_summary']
+        elif intent in ('follow_up', 'cart', 'compare', 'clarify') and old.get('goal'):
+            context['goal'] = old['goal']
+        context.pop('pending_question', None)
+        if result.get('pending_question'):
+            context['pending_question'] = result['pending_question']
         _sessions[key] = (monotonic(), context)
