@@ -377,3 +377,23 @@ def test_agent_reservation_denied_skips_provider(monkeypatch):
     r=shopping.answer(None,'Muốn mua vài món để đi chơi',None,{},None,call=forbidden)
     assert r['agent_status']=='limited' and not r['attempts'] and r['mode']=='local'
     assert 'chế độ tra cứu cơ bản' in r['answer']
+
+
+@pytest.mark.parametrize('message,expected', [
+    ('Tui chỉ có 30k thôi', 30000),
+    ('Dưới 20,5k.', 20500),
+    ('Tầm 30.000 đồng', 30000),
+    ('15k ăn gì', 15000),
+    ('Tìm Pepsi 330ml', None),
+    ('Thêm 2 chai Pepsi', None),
+    ('Tui có 2 chai Pepsi', None),
+    ('Giá OFF-8934588022111', None),
+])
+def test_budget_parser_distinguishes_money_from_product_quantity(message,expected):
+    assert shopping.budget_and_query(message)[1] == expected
+
+
+def test_latest_explicit_budget_replaces_old_preference():
+    plan=shopping_agent.Plan(action='recommend',terms=['trà'],use_previous_budget=True)
+    assert shopping.effective_budget(50000,plan,{'budget_vnd':30000})==50000
+    assert shopping.effective_budget(None,plan,{'budget_vnd':30000})==30000
