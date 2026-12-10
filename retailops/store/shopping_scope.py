@@ -60,17 +60,26 @@ def explicit_scope(message, previous=None):
     return None
 
 
+def budget_refinement(residual, maximum):
+    """A stated price plus conversational filler is not a fresh product query."""
+    if maximum is None:
+        return False
+    q = fold(residual).strip(' ?.!,;:')
+    return bool(re.fullmatch(r'(?:(?:thoi|nhe|nha|a|ha|do|vay|ngan sach|khoang|tam|tui|toi|minh|em|chi|co)\s*)*', q))
+
+
 def scope_only(message, residual, scope, maximum, previous):
     """Broad category/refinement, not a particular named item or complex task."""
     q = fold(residual).strip(' ?.!,;:')
     original = fold(message)
     if not scope:
         return False
-    if not q and maximum is not None:
+    if budget_refinement(residual, maximum):
         return True
     if has(original, ('so sanh', 'them vao gio', 'dat hang', 'huy don',
                       'khong duong', 'an chay', 'di ung', 'khong thich', 'khong an')):
         return False
+    q = re.sub(r'^(?:doi sang|chuyen sang|muon doi sang|thay bang|gio tim|cho tui|cho minh)\s+', '', q)
     if re.fullmatch(r'(?:do an|mon an)(?: nhanh| lien| nhe)?(?:\s+(?:thoi|nhe|nha))?', q):
         return True
     if re.fullmatch(r'(?:do an|mon an|thuc pham)\s+chu khong phai\s+(?:nuoc uong|do uong)', q):
