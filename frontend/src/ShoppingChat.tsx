@@ -10,10 +10,16 @@ type Reply = {
   as_of: string; fallback: string | null
   intent?: string; next_action?: "cart" | "orders" | "account" | null; suggested_quantity?: number
   agent_status?: "local" | "planned" | "reviewed" | "limited"
+  skills?: string[]
   citations: { title: string; version: number; source: string; href: string }[]
   orders: { id: string; total_vnd: number; order_state: string; payment_state: string; shipping_state: string }[]
 }
 type Turn = { question: string; reply: Reply }
+const skillLabels: Record<string, string> = {
+  conversation: "Hội thoại", product_advisor: "Tư vấn sản phẩm", product_search: "Tìm sản phẩm",
+  comparison: "So sánh", budget_planner: "Ngân sách", cart_assistant: "Giỏ hàng",
+  order_support: "Đơn hàng", store_policy: "Chính sách cửa hàng",
+}
 
 export function ShoppingChat({ onAdd }: { onAdd: (item: Product, quantity: number) => Promise<void> }) {
   const [open, setOpen] = useState(false)
@@ -73,7 +79,9 @@ export function ShoppingChat({ onAdd }: { onAdd: (item: Product, quantity: numbe
           <p className="shopping-question">{question}</p>
           <p className="shopping-answer">{reply.answer}</p>
           {(reply.items.length > 0 || reply.orders.length > 0 || reply.citations.length > 0 || reply.mode === "llm_tools" || reply.agent_status === "limited") && <details className="shopping-mode"><summary>Thông tin tra cứu · {formatDate(reply.as_of)}</summary>{reply.mode === "llm_tools" ? `${reply.provider} · ${reply.model} · ${reply.agent_status === "reviewed" ? "Lập kế hoạch và đánh giá kết quả" : "Lập kế hoạch theo ngữ cảnh"}` : reply.agent_status === "limited" ? "AI chưa sẵn sàng; tra cứu cơ bản" : "Xử lý local từ dữ liệu"}
-            {reply.fallback === "groq" && " · Dự phòng Groq"}</details>}
+            {reply.fallback === "groq" && " · Dự phòng Groq"}
+            {!!reply.skills?.length && <p>Kỹ năng: {reply.skills.map(skill => skillLabels[skill] || skill).join(" · ")}</p>}
+          </details>}
           <div className="shopping-products">{reply.items.map(item => {
             const quantity = reply.suggested_quantity ?? 1
             return <div className="shopping-product-card" key={item.id}>
