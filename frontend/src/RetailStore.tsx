@@ -305,11 +305,21 @@ export function RetailApp() {
   function add(item: Product, quantity: number) {
     setCart(current => {
       const row = current.lines.find(l => l.item.id === item.id)
-      const lines = row ? current.lines.map(l => l === row ? { ...l, quantity: Math.min(l.quantity + quantity, item.available, 99) } : l) :
+      const lines = row ? current.lines.map(l => l === row ? { ...l, item, quantity: Math.min(l.quantity + quantity, item.available, 99) } : l) :
         [...current.lines, { item, quantity: Math.min(quantity, item.available, 99) }]
       return { key: crypto.randomUUID(), lines }
     })
     setNotice(`Đã thêm ${label(item)} vào giỏ`)
+  }
+  async function addFromChat(item: Product, quantity: number) {
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 99) throw new Error("Số lượng cần từ 1 đến 99.")
+    const fresh = await store<Product>(`products/${encodeURIComponent(item.id)}`)
+    const existing = cart.lines.find(line => line.item.id === fresh.id)
+    if (!fresh.can_order || (existing?.quantity || 0) + quantity > Math.min(99, fresh.available)) {
+      throw new Error("Sản phẩm không đủ hàng cho số lượng này. Vui lòng kiểm tra lại giỏ.")
+    }
+    if (!existing && cart.lines.length >= 30) throw new Error("Giỏ đã có tối đa 30 sản phẩm khác nhau.")
+    add(fresh, quantity)
   }
   const count = cart.lines.reduce((n,l) => n+l.quantity, 0)
   return <div className="retail-shell storefront">
@@ -330,7 +340,7 @@ export function RetailApp() {
         route === "/store/addresses" ? account ? <AddressBook/> : <section className="retail-panel retail-narrow"><h1>Sổ địa chỉ</h1><p>Đăng nhập để quản lý địa chỉ nhận hàng.</p><a className="button primary" href="#/store/account">Đăng nhập</a></section> : route === "/store/account" ? <SignIn account={account} refresh={() => setVersion(v => v + 1)} /> : <Listings key={path} add={add} />}
     </main>
     <footer className="retail-footer store-footer"><div><a className="store-footer-brand" href="#/store"><ShoppingBasket size={24} aria-hidden />RetailOps Siêu thị</a><p>Chọn hàng, kiểm tra giỏ và theo dõi đơn tại một nơi.</p><small>Việt Nam · Giá bán bằng VND</small></div><nav aria-label="Thông tin cửa hàng"><strong>Mua sắm</strong><a href="#/store">Tất cả sản phẩm</a><a href="#/store/orders">Đơn của tôi</a><a href="#/store/addresses">Sổ địa chỉ</a></nav><nav aria-label="Hỗ trợ và dữ liệu"><strong>Thông tin & hỗ trợ</strong><a href="#/store/support">Hỗ trợ mua hàng</a><a href="/api/v1/store/open-data">Dữ liệu mở ODbL</a><a href="#/admin">Dành cho nhân viên</a></nav></footer>
-    <nav className="store-mobile-nav" aria-label="Điều hướng nhanh"><a href="#/store" aria-current={!id && !["/store/cart","/store/orders","/store/account","/store/addresses","/store/support"].includes(route) ? "page" : undefined}><StoreIcon size={22} aria-hidden />Sản phẩm</a><a href="#/store/orders" aria-current={route === "/store/orders" ? "page" : undefined}><ClipboardList size={22} aria-hidden />Đơn của tôi</a><a href="#/store/cart" aria-current={route === "/store/cart" ? "page" : undefined}><span><ShoppingBasket size={22} aria-hidden /><b>{count}</b></span>Giỏ hàng</a><ShoppingChat key={account?.id || "guest"} /></nav>
+    <nav className="store-mobile-nav" aria-label="Điều hướng nhanh"><a href="#/store" aria-current={!id && !["/store/cart","/store/orders","/store/account","/store/addresses","/store/support"].includes(route) ? "page" : undefined}><StoreIcon size={22} aria-hidden />Sản phẩm</a><a href="#/store/orders" aria-current={route === "/store/orders" ? "page" : undefined}><ClipboardList size={22} aria-hidden />Đơn của tôi</a><a href="#/store/cart" aria-current={route === "/store/cart" ? "page" : undefined}><span><ShoppingBasket size={22} aria-hidden /><b>{count}</b></span>Giỏ hàng</a><ShoppingChat key={account?.id || "guest"} onAdd={addFromChat} /></nav>
   </div>
 }
 
