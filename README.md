@@ -2,9 +2,9 @@
 
 Nền tảng bán lẻ local-first cho siêu thị mini Việt Nam: khách tìm hàng và đặt COD; nhân viên xử lý đơn/kho; quản lý đọc báo cáo có nguồn, duyệt trước khi gửi. Đây là **portfolio MVP/DEMO**, chưa chứng nhận production hoặc xác thực nhu cầu với cửa hàng thật.
 
-[Release audit/checklist](docs/RELEASE_AUDIT.md) · [Handoff](docs/PROGRESS.md) · [BRD](docs/BUSINESS_REQUIREMENTS.md) · [Roadmap](docs/ROADMAP.md)
+[Release V2 audit/checklist](docs/RELEASE_AUDIT_V2.md) · [Handoff](docs/PROGRESS.md) · [BRD](docs/BUSINESS_REQUIREMENTS.md) · [Roadmap](docs/ROADMAP.md) · [Release V1](docs/RELEASE_AUDIT.md)
 
-![Storefront DEMO chụp bằng Edge](docs/release/storefront.png)
+![Storefront DEMO chụp bằng Edge trên Release V2](docs/release-v2/storefront.png)
 
 ## Người dùng và nghiệp vụ
 
@@ -41,9 +41,9 @@ Python **3.12**, FastAPI/Pydantic, psycopg, PostgreSQL **16.16**; React **19.3.1
 ## Tính năng
 
 - **Storefront:** tìm tên/SKU/barcode, danh mục/thương hiệu, chi tiết và nguồn ảnh, giỏ, tài khoản/địa chỉ, COD, lịch sử đơn theo chủ sở hữu.
-- **Admin:** Dashboard/BI, catalog/giá có phiên bản, nhà cung cấp, PO/nhận hàng, lô/hạn/FEFO, giữ hàng có TTL, kiểm kê có duyệt và stock ledger.
+- **Backoffice:** tám nhóm menu theo quyền thực tế. Dashboard tách giá trị đơn với tiền đã/chưa thu và việc cần xử lý; đơn có trạng thái, payment, delivery và audit; catalog hiển thị tên/ảnh/nguồn/revision; kho có supplier, PO, lô/hạn/FEFO, kiểm kê và ledger; khách hàng và báo cáo vận hành nằm trong cùng app.
 - **Đơn/thanh toán:** state machine, báo/chấp nhận phí giao, giữ/nhả/xuất tồn và idempotency. Hoàn thành đơn chưa tự paid; COD cần chứng từ thu. VNPAY có adapter Sandbox/signature/reconciliation và mock tests, **chưa có merchant thật**.
-- **Quản trị:** tài khoản nhân viên, phân quyền, audit, approval gắn actor/version/digest/đích, outbox/checkpoint và đối soát kết quả gửi chưa rõ.
+- **AI Automation trong Backoffice:** Agent Center theo mục tiêu, Approval Center có nháp/sửa/nộp/duyệt/từ chối/giao, Workflow Center hiển thị Master thật và Monitoring/QA/Incident theo quyền. Tài khoản nhân viên, phân quyền, audit, approval gắn actor/version/digest/đích, outbox/checkpoint và đối soát kết quả gửi chưa rõ.
 
 [Kho](docs/INVENTORY_MANAGEMENT.md) · [Checkout](docs/CHECKOUT.md) · [Payment](docs/PAYMENT.md) · [Staff](docs/STAFF_AUTHENTICATION.md)
 
@@ -64,7 +64,7 @@ Ba Reporting Agent chỉ chọn finding IDs hợp lệ; SQL/Python dựng số l
 
 ## n8n Master và OpenClaw
 
-Một Master **84 node** điều phối reporting, delivery, collection, inventory, QA và error monitoring. Ba schedule **đều disabled**. Nhánh chạy tay/webhook có xác thực; Telegram DEMO chỉ mock. Native Agent/Model/Tool/Parser đi qua gateway chung giới hạn 12 request/giờ; OpenClaw thêm giới hạn 4/giờ, tính cả retry/loop.
+Một Master **86 node** điều phối reporting, delivery, collection, inventory, QA và error monitoring. Bốn schedule **đều disabled**. Nhánh chạy tay/webhook có xác thực; Telegram DEMO chỉ mock. Native Agent/Model/Tool/Parser đi qua gateway chung giới hạn 12 request/giờ; OpenClaw thêm giới hạn 4/giờ, tính cả retry/loop. Webhook read-only đã chạy và replay idempotent; owner UI n8n vẫn cần quyền đăng nhập riêng.
 
 OpenClaw thật chạy loopback **18789**, plugin ở `openclaw/retailops`. Chỉ sáu tool: health, n8n, report metadata, QA results, đề xuất incident, yêu cầu QA. Không cấp shell, SQL tùy ý, file/messaging/deploy cho model. n8n giữ vai trò điều phối. Groq/tool path có bằng chứng handoff; Gemini OpenClaw multi-turn còn **BLOCKED** sau retest deadline, độc lập với Reporting Gemini đã chạy được.
 
@@ -101,10 +101,10 @@ Tại checkout nhánh release, `$root` chứa `.venv` và `.env`; với worktree
 
 ```powershell
 $root = (Get-Location).Path
-./scripts/demo.ps1 -Action init -Root $root -Revision release/portfolio-v1
-./scripts/demo.ps1 -Action bootstrap -Root $root -Revision release/portfolio-v1
-./scripts/demo.ps1 -Action start -Root $root -Revision release/portfolio-v1 -NoBrowser
-./scripts/demo.ps1 -Action status -Root $root -Revision release/portfolio-v1
+./scripts/demo.ps1 -Action init -Root $root -Revision release/portfolio-v2
+./scripts/demo.ps1 -Action bootstrap -Root $root -Revision release/portfolio-v2
+./scripts/demo.ps1 -Action start -Root $root -Revision release/portfolio-v2 -NoBrowser
+./scripts/demo.ps1 -Action status -Root $root -Revision release/portfolio-v2
 ```
 
 Bootstrap hỏi mật khẩu ẩn cho `demo-admin`, không password mặc định. Máy mới có catalog trống; repo không chứa dataset/dump. Nhập và duyệt nguồn theo [catalog runbook](docs/OPERATING_CATALOG.md), rồi seed theo [DEMO runbook](docs/DEMO_ENVIRONMENT.md). Không tự tái tạo snapshot 118 SKU nếu nguồn chưa được nhập. [TEST fixture](docs/OPENCLAW_OPERATIONS.md#runbook) cho phép thử checkout riêng.
@@ -121,9 +121,9 @@ Launcher không tự cài n8n/LLM. Môi trường mới theo [Master](docs/WORKF
 
 ## Kết quả kiểm thử
 
-**Local: 94 passed / 184,42 giây, 0 skipped**, PostgreSQL TEST riêng; provider/network/Telegram mock trong suite. Edge thật: **37 PASS / 2 BLOCKED** trên Storefront + 32 trang Admin + QA panel; TEST regression **9/9 PASS**, thêm checkout → staff hoàn thành → chứng từ COD → guest denial đạt. Mobile390px, không pageerror/HTTP5xx trong lượt quét. Đây là số đo kỹ thuật trên kịch bản cố định.
+**Local Release V2: 122/122 backend PASS trong 215,15 giây** trên PostgreSQL TEST mới. Frontend typecheck/build và QA syntax/contract đạt. Edge thật: Storefront DEMO **26/26** không ghi dữ liệu; Backoffice **34/34**; AI Automation DEMO **10/10**, TEST **11/11**; lịch sử UCI Sales/RFM/forecast/quality **6/6** desktop/mobile; TEST kho browser **7/7** từ supplier tới receipt/ledger; QA runner TEST **9/9** sau fault và retest. Checkout, COD và nhân viên ghi chứng từ chỉ chạy TEST. Đây là phép đo kỹ thuật theo fixture, không phải kết quả vận hành cửa hàng.
 
-Master execution52 tạo ba nháp: Sales Gemini, Admin/AI Ops fallback local. Browser sửa/duyệt/gửi mock cả ba, kiểm replay/sai version/digest; OpenClaw6tool200/11deny404; SQL đối soát khớp. TypeScript/build/QA syntax/pip check đạt; npm audit frontend/QA không báo vulnerability ở lượt audit. Bundle571,79kB còn warning >500kB.
+Master webhook read-only execution68/69 replay,70 sau publish và71 trên code Release V2 đạt 8 PASS/COD BLOCKED, 8 bảng DEMO bất biến. OpenClaw Gateway 4 tool đọc200/11 tool ngoài allowlist404; Groq tool loop thật thành công, Gemini multi-turn vẫn BLOCKED. Frontend main chunk giảm 625,46→61,83 kB bằng lazy route; npm audit frontend/QA tại lượt kiểm tra không báo vulnerability. [Bảng bằng chứng, giới hạn và lỗi đã sửa](docs/RELEASE_AUDIT_V2.md).
 
 ```powershell
 # Cấu hình PGHOST=127.0.0.1, PGPORT, PGUSER, PGPASSWORD trong môi trường local.
@@ -136,21 +136,21 @@ npm.cmd run check --prefix qa
 .venv/Scripts/python.exe -m pip check
 ```
 
-Runner giữ TEST DB để đối chiếu. [CI](.github/workflows/release.yml) dùng PostgreSQL độc lập, Python3.12 và npm lockfiles, không API key/dữ liệu khách hàng. Trạng thái remote và lệnh/bằng chứng ở [release audit](docs/RELEASE_AUDIT.md); kết quả local không thay thế CI.
+Runner giữ TEST DB để đối chiếu. [CI](.github/workflows/release.yml) dùng PostgreSQL độc lập, Python3.12 và npm lockfiles, không API key/dữ liệu khách hàng. Kết quả local không thay thế CI; trạng thái remote ở [release audit V2](docs/RELEASE_AUDIT_V2.md).
 
 ## Ảnh thật đã che dữ liệu riêng
 
 | Luồng | Bằng chứng Edge |
 |---|---|
-| Sản phẩm/checkout | [Sản phẩm](docs/release/product.png) · [Giỏ DEMO](docs/release/checkout.png) · [Checkout TEST](docs/release/checkout-test.png) |
-| Quản lý | [Dashboard](docs/release/dashboard.png) · [Đơn hàng](docs/release/orders.png) |
-| AI/phê duyệt | [Chatbot](docs/release/chatbot.png) · [Agent Center](docs/release/agents.png) · [Approval](docs/release/approvals.png) |
-| Automation | [Workflow Center](docs/release/workflows.png) · [QA/Incident + OpenClaw health](docs/release/qa-incident.png) · [n8n Sign in BLOCKED](docs/release/n8n-signin.png) |
+| Storefront | [Danh mục](docs/release-v2/storefront.png) · [Giỏ](docs/release-v2/cart.png) · [Mobile](docs/release-v2/storefront-mobile.png) |
+| Backoffice | [Dashboard](docs/release-v2/dashboard.png) · [Kho](docs/release-v2/inventory.png) · [Nhập hàng TEST](docs/release-v2/purchase-test.png) |
+| Báo cáo có nguồn | [Sales UCI](docs/release-v2/history-sales.png) · [RFM](docs/release-v2/history-rfm.png) · [Forecast](docs/release-v2/history-forecast.png) |
+| AI Automation | [Agent Center](docs/release-v2/agents.png) · [Approval](docs/release-v2/approval.png) · [Master](docs/release-v2/workflow.png) · [Monitoring](docs/release-v2/monitoring.png) |
 
 Không dựng ảnh/canvas giả. Canvas n8n và Control UI OpenClaw chưa nghiệm thu có quyền; Gateway health/tool được kiểm độc lập.
 
 ## Giới hạn và hướng phát triển
 
-Blocker: owner n8n, Gemini OpenClaw multi-turn, merchant VNPAY Sandbox/HTTPS. Chưa Telegram thật hoặc schedule được phép. [Khôi phục n8n chính thức](docs/RELEASE_AUDIT.md#khôi-phục-quyền-n8n) cần chủ máy xử lý, chưa reset.
+Catalog Standardization còn BLOCKED: nhãn Milo chưa chứng minh tên đề xuất “bột”, nên review 40 SKU/23 giá DEMO vẫn draft, chưa có completeness sau công bố. Owner UI n8n và Gemini OpenClaw multi-turn còn BLOCKED; merchant VNPAY Sandbox/HTTPS, Telegram thật và lịch cần quyền/cấu hình riêng. [Bằng chứng catalog](docs/PORTFOLIO_V2.md) · [Portfolio pitch và câu hỏi phỏng vấn](docs/PORTFOLIO_PITCH_V2.md).
 
 Trước pilot: feed có quyền, chứng từ nhập/giá bán thực, phỏng vấn/đo tác vụ tại cửa hàng; xác nhận kế toán/thuế/giao/hoàn, backup/restore và vận hành. Không suy diễn số mô phỏng thành doanh thu/lợi nhuận/hiệu quả khách hàng. Chưa audit bảo mật, tải lớn hoặc accessibility toàn diện; không triển khai production trong milestone này.

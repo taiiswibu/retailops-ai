@@ -7,10 +7,10 @@ Tiếp tục từ Storefront Redesign `548d1e5`, không sửa main/release V1. C
 | Milestone | Trạng thái | Bằng chứng / phần còn lại |
 |---|---|---|
 | Catalog publication | BLOCKED | Lô gốc còn draft; bằng chứng Milo không đủ cho tên bột. Không sửa digest hoặc tự mang approval |
-| Backoffice | PASS giao diện; giới hạn tích hợp | 34 browser checks và formatter6/6; reviewer chấm hai sửa đổi resolved. Tuyến UCI cố ý tách khỏi runtime vận hành, chưa kiểm analytics tại đây |
+| Backoffice | PASS DEMO/TEST | 34 browser checks và formatter6/6; reviewer chấm hai sửa đổi resolved. UCI được nối qua staff GET-only và DB lịch sử read-only, 6/6 browser checks desktop/mobile |
 | AI Automation | PASS giao diện/contract TEST | Backend 24 passed; browser DEMO 10/10, TEST 11/11. Reviewer yêu cầu nhãn phạm vi Admin, đã resolved. Native n8n/OpenClaw dành M4 |
 | Reliability | PASS có giới hạn provider | [Decision card và bằng chứng](AUTOMATION_RELIABILITY_V2.md): Master thực thi 68/69/70, TEST fault→retest, OpenClaw allowlist; Gemini tool loop chưa hoàn tất, 4 lịch vẫn tắt |
-| UAT / Release | TODO | Full backend, build/browser, ảnh lọc, draft PR và review ZIP |
+| UAT / Release | PASS local; CI/PR đang chốt | Full backend 122/122, frontend/QA check/build, Storefront26/26 DEMO, Backoffice34/34, Automation10/10 DEMO +11/11 TEST, kho7/7 TEST, QA9/9 TEST. [Audit Release V2](RELEASE_AUDIT_V2.md); catalog publication vẫn BLOCKED |
 
 ## Catalog · kiểm lại ngày 09/12/2026
 
