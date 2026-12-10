@@ -233,6 +233,31 @@ try {
       const answer = await response.json(); assert.equal(answer.mode, 'local'); assert(answer.citations.length > 0); await page.locator('.shopping-answer').waitFor();
       assert.equal(await page.locator('.shopping-answer').innerText(), answer.answer); await page.keyboard.press('Escape');
     });
+    await check('test-shopping-conversation-and-confirmed-cart', async () => {
+      await page.evaluate(() => localStorage.removeItem('retailops-cart-v1')); await page.reload();
+      await go('store'); await ready(); await page.locator('.shopping-launcher').click();
+      async function askChat(question) {
+        await page.locator('[name=question]').fill(question);
+        const pending = page.waitForResponse(r => r.url().endsWith('/api/v1/store/support') && r.request().method() === 'POST');
+        await page.getByRole('button', {name:'Gửi', exact:true}).click();
+        const response = await pending; assert.equal(response.status(), 200);
+        const reply = await response.json();
+        await page.waitForFunction(q => [...document.querySelectorAll('.shopping-turn .shopping-question')].some(p => p.textContent === q), question);
+        return reply;
+      }
+      const hi = await askChat('hi');
+      assert.equal(hi.intent, 'greeting'); assert.equal(hi.items.length, 0); assert.equal(hi.attempts.length, 0);
+      const reply = await askChat('Thêm 1 ' + selected.sku + ' vào giỏ');
+      assert.equal(reply.intent, 'cart'); assert.equal(reply.items[0].id, selected.id); assert.equal(reply.attempts.length, 0);
+      const card = page.locator('.shopping-turn').last().locator('.shopping-product-card').first();
+      await card.getByRole('button', {name:/Thêm 1 vào giỏ/}).click();
+      await page.getByText(/Đã thêm 1 × .* vào giỏ/).waitFor();
+      await page.keyboard.press('Escape'); await go('store/cart');
+      await page.locator('.retail-cart-line').waitFor();
+      assert.equal(await page.getByRole('spinbutton').inputValue(), '1');
+      await page.getByRole('button', { name: /^Bỏ .* khỏi giỏ$/ }).click();
+      await page.getByRole('heading', { name:'Giỏ chưa có sản phẩm', exact:true }).waitFor();
+    });
   }
   await check('no-uncaught-errors-or-unapproved-demo-writes', async () => { assert.deepEqual(errors, []); if (!fixture) assert.deepEqual(writes, []); });
 } catch (e) {

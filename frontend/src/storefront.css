@@ -218,3 +218,11 @@ body:has(.storefront) .retail-test-banner { padding: 8px 16px; background: #fff0
   .storefront .retail-purchase { grid-template-columns: minmax(0, 1fr); }
   .storefront .retail-detail { padding: 16px; }
 }
+
+/* Compact, explicit customer-controlled actions inside the shopping chat. */
+.storefront .shopping-suggestions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 16px; }
+.storefront .shopping-suggestions .button { font-size: 13px; min-height: 44px; max-width: 100%; white-space: normal; text-align: left; }
+.storefront .shopping-product-card { border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); overflow: hidden; }
+.storefront .shopping-product-card .shopping-product { border: 0; border-radius: 0; }
+.storefront .shopping-product-card .shopping-add { display: flex; gap: 6px; align-items: center; justify-content: center; width: calc(100% - 24px); min-height: 44px; margin: 0 12px 12px; white-space: normal; }
+.storefront .shopping-turn p { overflow-wrap: anywhere; }

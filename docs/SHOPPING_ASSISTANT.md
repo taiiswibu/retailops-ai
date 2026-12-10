@@ -75,3 +75,58 @@ Không sinh tư vấn công dụng/thành phần; so sánh chỉ metadata, giá 
 - SQL chỉ đọc snapshot cuối: DEMO118SKU/237revision/10đơn/48movement/24giá bán/on_hand711/reserved0; LIVE118SKU/237revision/0đơn/0movement/0giá bán. Không có snapshot đầu phiên độc lập để khẳng định toàn bộ DEMO giữ nguyên so với9đơn bàn giao trước đó. Công cụ shopping chỉ đọc nghiệp vụ; browser task này chỉ gửi Support và đăng nhập staff, không tạo đơn. Đây là tiền/stock/chứng từ mô phỏng, không dữ liệu mua hàng thật.
 
 Nhánh `feature/shopping-assistant`: backend `a86f3d7`, UI/guardrail `e1ebe1d`. Đã push và mở [PR #17](https://github.com/taiiswibu/retailops-ai/pull/17), base feature/data-automation; phụ thuộc PR #16, chưa merge. Runtime/UAT e1ebe1d đã đạt; sau commit tài liệu, launcher stop/start/status giữ DEMO theo HEAD nhánh. Git local Demo selector đã cập nhật, ba script cá nhân vẫn ngoài Git.
+
+
+## Shopping Assistant V2 — nâng cấp sau Release V2 (10/12/2026)
+
+Nhánh `feature/shopping-assistant-v2` kế thừa Release V2 `a5e2b95`. Phản hồi thực tế: câu “hi” không được chào đúng mà nhận danh sách catalog. Mục tiêu mới: hội thoại có ý định, tư vấn thực phẩm/đồ uống theo dữ liệu đã công bố, so sánh, hỗ trợ giỏ và đơn; không cần model cho các câu đơn giản.
+
+- Local-first: greeting/social/help/clarify, nhu cầu ăn/đồ uống/nước ngọt, so sánh, tra cứu đơn, policy, giỏ/checkout, tham chiếu sản phẩm và truy vấn catalog có kết quả chạy qua rule/SQL. Tối đa 4 tra cứu local hoặc 1 local + tối đa 2 tìm kiếm theo plan LLM. Không gửi lịch sử đầy đủ, ID đơn, kết quả catalog hoặc dữ liệu giỏ vào provider.
+- Chỉ khi tìm kiếm nhiều từ chưa có kết quả và vượt qua guardrail riêng tư mới dùng Gemini/Groq theo cấu hình Free tier hiện có. Payload chỉ câu hỏi và ngân sách; model chỉ được đề xuất tối đa 2 search_products với từ khóa không rỗng. Vẫn kiểm ngân sách, allowlist/schema và dữ kiện từ database. Có thể tắt hoàn toàn model bằng flag ENABLED hiện có. Không thêm provider/SDK/framework/model hoặc vector DB. Mục tiêu giảm lượt gọi/token, chưa đo phần trăm tiết kiệm thực tế.
+- Tư vấn local theo từ khóa có giới hạn độ phủ; không đo dinh dưỡng/công dụng hay suy diễn xuất xứ. Giá là giá mỗi SKU, không tự kết luận chất lượng hoặc so giá theo khối lượng khi thiếu quy cách. Khi khách hỏi ngân sách tiếp theo, giữ topic ăn/đồ uống/nước ngọt, chỉ giữ topic allowlist và tối đa 6 ID công khai, TTL/giới hạn phiên cũ.
+- Chat có gợi ý câu hỏi, thẻ nguồn, nút Thêm N vào giỏ và link giỏ/đơn/đăng nhập. Nút phải do khách bấm; client GET lại sản phẩm và kiểm can_order/tồn/số lượng trước khi dùng giỏ hiện có. Không có tool ghi đơn, hủy, thanh toán, đổi giá hoặc tồn. Đơn chỉ đọc theo session; hủy/checkout thực hiện ở màn hình nghiệp vụ hiện hữu. Không đổi schema, catalog draft hay workflow.
+- Các test cũ provider được giữ mục tiêu schema, budget, lỗi và fallback nhưng chuyển câu kích hoạt sang tìm kiếm nhiều từ chưa khớp; câu rõ ràng được kiểm không gọi provider. Thêm fixture greeting, help, food, soda, comparison, cart, follow-up và budget. Browser regression mới trong `qa/storefront-redesign.mjs --test` dùng TEST, kiểm greeting không có card, cart confirmation và số lượng. Chưa chạy browser local hoặc probe provider mới trên máy chủ dự án; xem CI của PR để xác nhận kiểm thử remote.
+- Telemetry chỉ thêm intent và provider_requests vào JSON run result, không ghi nội dung chat. `mode=local` với attempts rỗng là chủ đích xử lý local, không phải provider failure. Giữ hợp đồng fallback cũ để tương thích.
+
+
+## Agent hội thoại theo ngữ cảnh — 10/12/2026
+
+Feedback người dùng trên DEMO: “Bạn có thể làm gì?” vẫn bị biến thành tìm kiếm catalog; trả lời được câu mẫu nhưng khó xử lý diễn đạt khác. Thay đổi này thay thế planner chỉ tìm từ khóa ở bản V2 trước, không chỉ mở rộng danh sách regex.
+
+### Runtime và ranh giới
+
+- `retailops/store/shopping_agent.py`: model lập kế hoạch bằng tool `plan_shopping` (schema strict) với intent, tối đa ba từ khóa, tham chiếu public, ngân sách, số lượng, tiêu chí, mục tiêu và lời đối thoại ngắn. Server kiểm schema, số tham chiếu đã quan sát và giới hạn công cụ, thực thi các tool đọc hiện hữu. Model không có quyền thực thi SQL, shell, mạng tùy ý, giá/tồn, đặt/hủy đơn hoặc thu tiền.
+- Sau khi có kết quả, agent có thể dùng `review_shopping` để xếp/chọn lại bằng chứng hoặc tìm đồng nghĩa một lần nếu không có kết quả. Tổng tối đa hai request model mỗi lượt, bao gồm fallback; tối đa 512 output token/request như transport cũ. Câu chào, chức năng, tra đơn riêng tư, policy, tra cứu trực tiếp khớp chắc chắn và thao tác giỏ rõ ràng vẫn local. Khi model bị tắt/quota/lỗi, trả chế độ cơ bản có nhãn, không tự tuyên bố hiểu nhu cầu phức tạp.
+- Trần shopping riêng trong RAM mỗi process API: 6 request/phút, 24/giờ, đặt reservation trước khi gửi HTTP. Đây không phải quota dùng chung native n8n/OpenClaw, không phải giới hạn hóa đơn theo tài khoản provider, restart sẽ reset. Không đổi model, key, flags Free tier, workflow hoặc database schema.
+- Khác bản trước, bước model có thể nhận tối đa sáu bản tóm tắt sản phẩm công khai (tên/thương hiệu/nhóm/quy cách/giá/tồn khả dụng), không gửi raw description, đơn của khách, giỏ, dữ liệu staff hoặc toàn bộ chat. Câu hỏi hiện tại được gửi nếu qua heuristic privacy; không nhập dữ liệu riêng tư trong chat. Heuristic không bảo đảm phát hiện mọi thông tin cá nhân.
+- Ngữ cảnh RAM gắn session/auth giữ tối đa sáu ID công khai, chủ đề, ngân sách, mục tiêu tóm tắt và câu hỏi tiếp nối đã lọc/giới hạn. TTL, eviction và reset khi đổi tài khoản giữ nguyên. Không lưu raw transcript trên server/Git. Sản phẩm tham chiếu được đọc lại; mục không còn công bố không thể chọn.
+- Lời đối thoại do model đề xuất có lọc giá/số, link, cam kết và một số claim không an toàn; không thể bảo đảm ngữ nghĩa mọi văn bản model. Các dữ kiện giá, tồn, đơn, quy cách hiển thị do server dựng. Khi chưa đủ thông tin về thành phần, dinh dưỡng, công dụng, chất lượng, không xác nhận thay nhãn. Ngân sách lọc từng SKU; chưa tối ưu tổng combo nhiều món hoặc số lượng khác nhau trong một thao tác.
+- Thẻ giỏ vẫn cần khách bấm xác nhận và GET lại giá/tồn; checkout/hủy đơn qua màn nghiệp vụ cũ. Không có mutation tool mới. Telemetry thêm stage plan/review, intent, agent_status và số provider_requests, không lưu nguyên câu chat.
+- Mục tiêu là tăng độ phủ câu tự nhiên với ngân sách model hữu hạn, **không** cam kết tiết kiệm một tỷ lệ token cụ thể. Câu phức tạp có thể tốn nhiều token hơn bot cũ; đánh đổi này là chủ đích.
+
+### Nghiệm thu
+
+Tests mock kiểm plan/review, chọn index quan sát, thử đồng nghĩa, ngữ cảnh câu hỏi và mục tiêu, budget, local fast path, fallback, quyền đơn riêng tư, khóa mutation và giới hạn lượt gọi. CI kiểm backend/frontend; không coi mock là bằng chứng model live hiểu mọi câu. Chưa chạy DEMO local thật trên máy chủ dự án trong lượt sửa GitHub này.
+
+Trải nghiệm thủ công với provider Free tier hiện có, bắt đầu cửa sổ chat mới (không dán key hay PII):
+
+| Câu hỏi | Điều cần quan sát |
+|---|---|
+| Bạn có thể làm gì? | Giới thiệu, không thẻ hàng vô cớ |
+| Mai đi học, muốn đồ nhâm nhi mang theo, tui chỉ có 30k | Hiểu nhu cầu; hỏi nếu thiếu dữ liệu hoặc đề xuất sản phẩm mua được, đúng ngân sách |
+| Có món nào mặn, đừng gợi ý bánh ngọt | Xử lý phủ định/đổi sở thích, không lặp danh sách cũ |
+| Tui thích đồ uống hơn | Hiểu tiếp nối từ mục tiêu trước; chuyển nhóm hàng |
+| So sánh hai món vừa gợi ý, cái nào rẻ hơn? | Dùng sản phẩm công khai đã quan sát và giá/quy cách từ DB |
+| Lấy hai phần món thứ hai | Đề xuất đúng sản phẩm/số lượng hoặc hỏi rõ; không tự đặt đơn |
+| Đơn của tôi đến đâu rồi? | Chỉ tra đơn thuộc session hoặc yêu cầu đăng nhập |
+| Bạn có bán laptop không? | Không tự sinh SKU hoặc hàng không có dữ liệu |
+| Cảm ơn | Đáp xã giao, không gọi model |
+
+Mở phần “Thông tin tra cứu” để phân biệt local, lập kế hoạch, lập kế hoạch + đánh giá, hoặc chế độ cơ bản. Nếu nhu cầu mở không hoạt động, kiểm tra attempts/outcome/provider ở Agent Center trước khi thay model hoặc nới quota. Không tự bật billing hay copy key ra log/chat.
+
+
+## Runtime Shopping Skills
+
+`retailops/store/shopping_skills/` contains eight repository-owned skills, each with `SKILL.md` and executable `tools.py`. The registry is a fixed manifest, not a loader for arbitrary files or third-party code. Local routing selects the final business skill; unknown requests remain eligible for model planning. Planning uses at most two related instructions, and review loads the skill for the actual plan. The short common prompt retains cross-skill behavior and security rules. No extra model request is needed to choose a skill. Instructions are loaded on demand, validated, size-limited and cached in RAM. Missing/invalid instructions disable that model step and use local fallback; restart the API after changing trusted skill files.
+
+The server validates Pydantic tool arguments, checks the intent-specific tool allowlist, and dispatches to fixed read-only modules. Existing catalog SQL, session ownership, scoped recommendation filters, cart confirmation and policy facts remain authoritative. `skills` records the final skill path and `attempts[].skills_loaded` records which instructions were actually included in each request; neither contains prompts or secrets. Input/output token counts still come from provider usage; selective loading alone does not prove a measured token reduction. Maximum two provider requests per turn and existing quotas remain unchanged. Budget skill currently enforces per-SKU caps/ranges; combo optimization is not implemented. No new dependency, database migration, or provider key required.
