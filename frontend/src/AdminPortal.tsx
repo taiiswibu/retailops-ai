@@ -27,6 +27,7 @@ import { StaffUsers } from "./StaffUsers";
 import { DesignSystemPage } from "./ui/DesignSystemPage";
 import { Drawer, Input, LoadingState, nativeDateHint, StatusBadge, TableRegion } from "./ui";
 import { formatDate } from "./ui/formatters";
+import { EnvironmentNote, type EnvironmentStatus } from "./EnvironmentNote";
 
 type Row = Record<string, unknown>;
 const HistoricalBI = lazy(() => import('./HistoricalBI').then(module => ({ default: module.HistoricalBI })));
@@ -634,7 +635,7 @@ function Workflows({
   );
 }
 
-export function AdminPortal() {
+export function AdminPortal({ environment }: { environment?: EnvironmentStatus }) {
   const [token, setToken] = useState("");
   const [checking, setChecking] = useState(true);
   const [page, setPage] = useState(currentPage);
@@ -865,6 +866,7 @@ export function AdminPortal() {
             {content}
           </fieldset>
         </main>
+        <footer className="admin-footer"><EnvironmentNote environment={environment} /></footer>
       </div>
     </div>
   );

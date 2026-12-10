@@ -1,6 +1,5 @@
 /* Storefront inherits the approved Design System; staff surfaces keep their layout. */
 .storefront { --store-width: 1248px; padding-bottom: 0; }
-body:has(.storefront) .retail-test-banner { padding: 8px 16px; background: #fff0bc; color: #543d11; font-size: 12px; font-weight: 600; line-height: 1.5; }
 .storefront ::selection { background: #cae9d8; color: var(--ds-text); }
 .storefront input { caret-color: var(--ds-primary); }
 .storefront a { text-underline-offset: 4px; }
@@ -121,6 +120,7 @@ body:has(.storefront) .retail-test-banner { padding: 8px 16px; background: #fff0
 .storefront .store-footer { display: grid; grid-template-columns: 2fr 1fr 1fr; align-items: start; gap: 48px; padding: 40px max(24px, calc((100% - var(--store-width)) / 2)); border-top: 1px solid var(--ds-border); border-bottom: 0; }
 .store-footer-brand { display: inline-flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 600; text-decoration: none; }
 .store-footer p, .store-footer small { font-size: 13px; color: var(--ds-muted); }
+.store-footer .environment-note { display: block; margin-top: 8px; font-size: 12px; }
 .store-footer nav { display: grid; gap: 12px; font-size: 14px; }
 .store-footer nav strong { margin-bottom: 4px; font-weight: 600; }
 .store-footer nav a { color: var(--ds-muted); text-decoration: none; }

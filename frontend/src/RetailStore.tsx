@@ -5,6 +5,7 @@ import "./retail.css"
 import { ShoppingChat } from "./ShoppingChat"
 import { Button, CopyOrderId, Drawer, EmptyState, ErrorState, LoadingState, Pagination, StatusBadge } from "./ui"
 import { formatBusinessId, formatDate, formatError, formatOrderLabel } from "./ui/formatters"
+import { EnvironmentNote, type EnvironmentStatus } from "./EnvironmentNote"
 
 type Cart = { key: string; lines: { item: Product; quantity: number }[] }
 const emptyCart = (): Cart => ({ key: crypto.randomUUID(), lines: [] })
@@ -278,7 +279,7 @@ function Support() {
   </section>
 }
 
-export function RetailApp() {
+export function RetailApp({ environment }: { environment?: EnvironmentStatus }) {
   const [path, setPath] = useState(() => location.hash.slice(1))
   const [version, setVersion] = useState(0)
   const [notice, setNotice] = useState("")
@@ -301,7 +302,7 @@ export function RetailApp() {
     return () => window.clearTimeout(timeout)
   }, [notice])
   const id = route.match(/^\/store\/products\/([0-9a-f-]{36})$/i)?.[1]
-  if (staffRoute.test(path)) return <Suspense fallback={<LoadingState />}><RetailAdmin /></Suspense>
+  if (staffRoute.test(path)) return <Suspense fallback={<LoadingState />}><RetailAdmin environment={environment} /></Suspense>
   function add(item: Product, quantity: number) {
     setCart(current => {
       const row = current.lines.find(l => l.item.id === item.id)
@@ -339,7 +340,7 @@ export function RetailApp() {
         route.startsWith("/store/policies/") ? <StorePolicy topic={route.split("/").pop() || ""} /> :
         route === "/store/addresses" ? account ? <AddressBook/> : <section className="retail-panel retail-narrow"><h1>Sổ địa chỉ</h1><p>Đăng nhập để quản lý địa chỉ nhận hàng.</p><a className="button primary" href="#/store/account">Đăng nhập</a></section> : route === "/store/account" ? <SignIn account={account} refresh={() => setVersion(v => v + 1)} /> : <Listings key={path} add={add} />}
     </main>
-    <footer className="retail-footer store-footer"><div><a className="store-footer-brand" href="#/store"><ShoppingBasket size={24} aria-hidden />RetailOps Siêu thị</a><p>Chọn hàng, kiểm tra giỏ và theo dõi đơn tại một nơi.</p><small>Việt Nam · Giá bán bằng VND</small></div><nav aria-label="Thông tin cửa hàng"><strong>Mua sắm</strong><a href="#/store">Tất cả sản phẩm</a><a href="#/store/orders">Đơn của tôi</a><a href="#/store/addresses">Sổ địa chỉ</a></nav><nav aria-label="Hỗ trợ và dữ liệu"><strong>Thông tin & hỗ trợ</strong><a href="#/store/support">Hỗ trợ mua hàng</a><a href="/api/v1/store/open-data">Dữ liệu mở ODbL</a><a href="#/admin">Dành cho nhân viên</a></nav></footer>
+    <footer className="retail-footer store-footer"><div><a className="store-footer-brand" href="#/store"><ShoppingBasket size={24} aria-hidden />RetailOps Siêu thị</a><p>Chọn hàng, kiểm tra giỏ và theo dõi đơn tại một nơi.</p><small>Việt Nam · Giá bán bằng VND</small><EnvironmentNote environment={environment} /></div><nav aria-label="Thông tin cửa hàng"><strong>Mua sắm</strong><a href="#/store">Tất cả sản phẩm</a><a href="#/store/orders">Đơn của tôi</a><a href="#/store/addresses">Sổ địa chỉ</a></nav><nav aria-label="Hỗ trợ và dữ liệu"><strong>Thông tin & hỗ trợ</strong><a href="#/store/support">Hỗ trợ mua hàng</a><a href="/api/v1/store/open-data">Dữ liệu mở ODbL</a><a href="#/admin">Dành cho nhân viên</a></nav></footer>
     <nav className="store-mobile-nav" aria-label="Điều hướng nhanh"><a href="#/store" aria-current={!id && !["/store/cart","/store/orders","/store/account","/store/addresses","/store/support"].includes(route) ? "page" : undefined}><StoreIcon size={22} aria-hidden />Sản phẩm</a><a href="#/store/orders" aria-current={route === "/store/orders" ? "page" : undefined}><ClipboardList size={22} aria-hidden />Đơn của tôi</a><a href="#/store/cart" aria-current={route === "/store/cart" ? "page" : undefined}><span><ShoppingBasket size={22} aria-hidden /><b>{count}</b></span>Giỏ hàng</a><ShoppingChat key={account?.id || "guest"} onAdd={addFromChat} /></nav>
   </div>
 }

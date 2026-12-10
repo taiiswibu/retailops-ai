@@ -389,3 +389,9 @@
 - **Runtime xác minh.** `start.ps1 -NoBrowser -MockTelegram -StartAutomation`, `stop.ps1`, rồi `start.ps1` lại đều chạy; `status.ps1` báo PostgreSQL/automation-api/n8n/frontend healthy, API code hash khớp, snapshot active và operating store bật. Health endpoints FastAPI, frontend proxy và n8n đều HTTP 200. Registry kiểm tra đủ 8 skill; OpenClaw 2026.12.5 `Running=True/Ready=True` tại loopback `18789` sau khi tái tạo state root, không chạy model/tool.
 - **Launcher repair.** Guard container được cho phép thiếu container ở bước bootstrap đầu tiên nhưng vẫn kiểm tra cấu hình các container tồn tại; OpenClaw state được `prepare` lại để loại đường dẫn worktree cũ. Không có old-worktree path trong active runtime/config scan. Đây là thay đổi launcher/config local bị ignore, không đưa secret vào commit.
 
+## UI · tinh gọn thông báo môi trường demo · 2026-12-11
+
+- **Thay đổi.** Bỏ banner `retail-test-banner` khỏi `App.tsx` và CSS liên quan. Trạng thái DEMO/TEST được truyền xuống footer Storefront/Admin dưới dạng dòng chữ nhỏ; cảnh báo checkout `DEMO · Không thu tiền thật` giữ nguyên. Không đổi cơ chế môi trường, dữ liệu, auth hay nghiệp vụ.
+- **Kiểm thử.** `npm.cmd run check --prefix frontend` và `npm.cmd run build --prefix frontend` đạt. Launcher đã restart frontend từ root bằng `stop.ps1` → `start.ps1 -NoBrowser -MockTelegram -StartAutomation`; `status.ps1` báo API/frontend/PostgreSQL/n8n healthy. Playwright/Impeccable chụp Storefront 1440×900 và 390×844, Admin 1440×900; không còn `.retail-test-banner`, không còn copy banner cũ và layout không có khoảng trắng đầu trang. Admin login 401 khi chưa có staff session là guard dự kiến.
+- **Bằng chứng/giới hạn.** Ảnh local nằm dưới `output/playwright/`; runtime hiện LIVE nên dòng footer DEMO không hiển thị trong smoke thật, còn nhánh render DEMO/TEST được giữ nguyên trong code. Chưa thực hiện thao tác checkout/ghi dữ liệu.
+
