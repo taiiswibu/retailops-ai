@@ -397,3 +397,76 @@ def test_latest_explicit_budget_replaces_old_preference():
     plan=shopping_agent.Plan(action='recommend',terms=['trà'],use_previous_budget=True)
     assert shopping.effective_budget(50000,plan,{'budget_vnd':30000})==50000
     assert shopping.effective_budget(None,plan,{'budget_vnd':30000})==30000
+
+
+def test_reported_fast_food_conversation_preserves_scope_without_model(monkeypatch):
+    from retailops.store import shopping_scope
+    p=shopping.prefix()
+    for k,v in {'ENABLED':'1','FREE_TIER_CONFIRMED':'1','GROQ_MODEL':'fixture-model','GROQ_API_KEY':'fixture'}.items():
+        monkeypatch.setenv(p+k,v)
+    monkeypatch.setenv(p+'GEMINI_API_KEY','')
+    def product(name, category, amount, available=8):
+        return {'id':uuid4(),'sku':'TEST-'+str(uuid4()),'name':name,'category':category,
+                'sale_vnd':amount,'available':available,'can_order':available>0,
+                'source':'TEST','version':1,'stock_unit':'gói'}
+    noodle=product('Mì ăn liền','Mì ăn liền',18000)
+    cookie=product('Bánh quy','Bánh kẹo',25000)
+    cheap=product('Bánh snack','Đồ ăn nhẹ',10000)
+    tea=product('Trà ô long','Đồ uống',15000)
+    milk=product('Sữa nguyên kem','Sữa',16000)
+    sauce=product('Xốt cà chua','Gia vị',19000)
+    pricey=product('Mì ly','Mì ăn liền',35000)
+    sold_out=product('Mì gói','Mì ăn liền',20000,0)
+    rows=[tea,milk,sauce,cheap,noodle,cookie,pricey,sold_out]
+    def lookup(db, *, q='', budget=None, product_id=None, limit=100, offset=0, **kwargs):
+        matches=[r for r in rows if (str(r['id'])==str(product_id) if product_id else q.casefold() in r['name'].casefold())
+                 and (budget is None or r['sale_vnd']<=budget)]
+        return matches[offset:offset+limit]
+    monkeypatch.setattr(shopping,'search',lookup)
+    shopping._sessions.clear()
+    request=SimpleNamespace(cookies={shopping.COOKIE:'y'*43})
+    response=SimpleNamespace(set_cookie=lambda *a,**kw:None)
+    key,context=shopping.conversation(request,response,None)
+    def clarify_without_context(*args):
+        # A valid but unhelpful model omits topic and goal: server retains scope.
+        return [{'name':'plan_shopping','arguments':{'action':'clarify',
+                    'dialogue':'Bạn thích loại món ăn nào?'}}],10,5
+    first=shopping.answer(None,'tìm tui món nào ăn ngon nhất',None,context,None,call=clarify_without_context)
+    shopping.remember(key,first)
+    _,context=shopping.conversation(request,response,None)
+    assert context['scope']=='food'
+    def forbidden(*args):
+        raise AssertionError('Structured refinement does not need a provider call')
+    def turn(message):
+        _,context=shopping.conversation(request,response,None)
+        result=shopping.answer(None,message,None,context,None,call=forbidden)
+        shopping.remember(key,result)
+        return result
+    fast=turn('đồ ăn nhanh')
+    assert fast['scope']=='quick_food' and {r['id'] for r in fast['items']}=={cheap['id'],noodle['id'],cookie['id'],pricey['id']}
+    budget=turn('dưới 30k')
+    assert budget['budget_vnd']==30000 and budget['scope']=='quick_food'
+    assert {r['id'] for r in budget['items']}=={cheap['id'],noodle['id'],cookie['id']}
+    correction=turn('đồ ăn chứ không phải nước uống')
+    assert {r['id'] for r in correction['items']}=={cheap['id'],noodle['id'],cookie['id']}
+    ranged=turn('đồ ăn nhanh ngân sách khoảng 15k-30k')
+    assert ranged['budget_vnd']==30000 and ranged['min_vnd']==15000
+    assert {r['id'] for r in ranged['items']}=={noodle['id'],cookie['id']}
+    assert all(not r['attempts'] for r in (fast,budget,correction,ranged))
+    empty=turn('dưới 5k')
+    assert not empty['items'] and 'đồ ăn nhanh' in empty['answer']
+    assert empty['scope']=='quick_food'
+    assert shopping_scope.price_range('15k-30k')[:2]==(15000,30000)
+    shopping._sessions.clear()
+
+
+def test_scoped_search_checks_later_catalog_pages(monkeypatch):
+    from retailops.store import shopping_scope
+    first=[{'id':uuid4(),'name':'Nước uống','sale_vnd':15000,'can_order':True} for _ in range(100)]
+    food={'id':uuid4(),'name':'Mì ăn liền','sale_vnd':22000,'can_order':True}
+    calls=[]
+    def lookup(db, *, offset=0, **kw):
+        calls.append(offset)
+        return first if offset==0 else [food]
+    assert shopping_scope.candidates(lookup,None,'quick_food',15000,30000)==[food]
+    assert calls==[0,100]
