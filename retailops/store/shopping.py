@@ -381,7 +381,7 @@ def answer(db, message, maximum, context, account, call=None):
         query = ' '.join(query.split())
     previous_scope = context.get('scope') or (context.get('topic') if context.get('topic') in shopping_scope.SCOPES else None)
     explicit_scope = shopping_scope.explicit_scope(message, previous_scope)
-    scope = explicit_scope or (previous_scope if not query and maximum is not None else None)
+    scope = explicit_scope or (previous_scope if shopping_scope.budget_refinement(query, maximum) else None)
     scoped = shopping_scope.scope_only(message, query, scope, maximum, previous_scope)
     if scoped and maximum is None and previous_scope == scope:
         maximum = context.get('budget_vnd')
