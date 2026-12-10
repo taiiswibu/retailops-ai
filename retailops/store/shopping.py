@@ -18,6 +18,13 @@ from pydantic import ConfigDict, Field, StringConstraints, ValidationError
 from retailops.automation import providers
 from retailops.commerce.auth import Input, STORE_AUTH, digest, session_account
 from retailops.store.catalog import search
+from retailops.store.shopping_skills import registry
+from retailops.store.shopping_skills.product_search import tools as product_search
+from retailops.store.shopping_skills.budget_planner import tools as budget_planner
+from retailops.store.shopping_skills.product_advisor import tools as product_advisor
+from retailops.store.shopping_skills.comparison import tools as comparison_skill
+from retailops.store.shopping_skills.cart_assistant import tools as cart_skill
+from retailops.store.shopping_skills.store_policy.tools import POLICIES
 
 MAX_CALLS = 4
 COOKIE = 'retailops_shopping' + ('_demo' if os.getenv('RETAILOPS_DEMO') == '1' else '')
@@ -61,13 +68,7 @@ TOOLS = {
 
 # Conservative facts already implemented; commercial refund/delivery promises
 # remain unconfirmed. A code-reviewed version replaces stale archive sandbox KB.
-POLICIES = {
-    'shipping': ('Giao nhận', 'Nhận tại cửa hàng có phí 0 VND. Giao hàng cần nhân viên báo phí và khách chấp nhận trước khi xác nhận. Chưa có cam kết thời gian giao.', 'docs/CHECKOUT.md'),
-    'returns': ('Hủy và đổi trả', 'Khách có thể hủy đơn còn giữ hàng. Đơn đã xác nhận xuất kho cần nhân viên hỗ trợ. Chưa có chính sách đổi trả hoặc thời hạn hoàn tiền được cửa hàng xác nhận.', 'docs/CHECKOUT.md'),
-    'payments': ('Thanh toán', 'Có phương thức COD; hoàn tất giao hàng không tự xác nhận đã thu tiền. Nhân viên ghi nhận tiền bằng chứng từ. VNPAY chỉ dùng Sandbox khi được cấu hình trên DEMO, không phải thanh toán thật.', 'docs/PAYMENT.md'),
-    'privacy': ('Quyền riêng tư', 'Đăng nhập để xem đơn của chính bạn. Trợ lý tra cứu dữ liệu và chỉ hỗ trợ thêm giỏ khi bạn bấm xác nhận; không tự đặt hàng, sửa giá, đổi tồn hoặc gửi thông báo. Nội dung đơn không gửi cho provider LLM.', 'docs/SHOPPING_ASSISTANT.md'),
-    'sources': ('Nguồn và giới hạn', 'Giá bán lấy từ bảng giá đã duyệt; tồn khả dụng lấy từ inventory ledger tại thời điểm tra. Giá quan sát không phải giá bán. DEMO dùng giá, tồn và chứng từ mô phỏng; không suy diễn thành phần hoặc công dụng từ tên sản phẩm.', 'docs/DEMO_SOURCES.md'),
-}
+
 
 
 def declarations():
@@ -119,38 +120,15 @@ def policy_topic(message):
 
 
 def retrieve_products(db, query, maximum, in_stock=True):
-    # Existing parameterized full-text AND retrieval; no new DB/index for 118 SKU.
-    rows = search(db, q=query, budget=maximum, limit=100)
-    return [r for r in rows if not in_stock or r['can_order']][:5]
+    return product_search.retrieve(search, db, query, maximum, in_stock)
 
 
 def execute_tool(db, name, args, account, maximum=None):
-    """The only dispatcher. No arbitrary SQL, URLs, shell or mutation tools."""
+    """Validate strict tool arguments before invoking a registered read handler."""
     if name not in TOOLS:
         raise ValueError('tool_not_allowed')
     values = TOOLS[name][0].model_validate(args)
-    if name == 'search_products':
-        cap = values.max_vnd
-        if maximum is not None:
-            cap = min(cap, maximum) if cap is not None else maximum
-        return {'items': retrieve_products(db, values.query, cap, values.in_stock)}
-    if name in ('get_product', 'check_stock', 'compare_products'):
-        ids = values.product_ids if name == 'compare_products' else [values.product_id]
-        rows = [r for pid in dict.fromkeys(ids) for r in search(db, product_id=pid, limit=1)]
-        if maximum is not None:
-            rows = [r for r in rows if r['sale_vnd'] is not None and r['sale_vnd'] <= maximum]
-        return {'items': rows}
-    if name == 'get_my_orders':
-        if account is None:
-            return {'sign_in': True, 'orders': []}
-        rows = db.execute('''SELECT id,total_vnd,order_state,payment_state,shipping_state,created_at,
-                shipping_fee_vnd FROM retail.orders WHERE customer_id=%s
-                AND (%s::uuid IS NULL OR id=%s) ORDER BY created_at DESC,id LIMIT 5''',
-                (account['id'], values.order_id, values.order_id)).fetchall()
-        return {'orders': rows}
-    topic = values.topic
-    title, content, source = POLICIES[topic]
-    return {'policy': {'id': topic, 'title': title, 'content': content, 'version': 1, 'source': source}}
+    return registry.dispatch(db, name, values, account, maximum, search)
 
 
 def baseline_plan(message, maximum, context):
@@ -318,10 +296,7 @@ def confident(message, routed, items, maximum, context):
 
 
 def effective_budget(maximum, planned, context):
-    # A newly stated budget replaces the earlier session preference.
-    values = [v for v in (maximum, planned.budget_vnd,
-              context.get('budget_vnd') if maximum is None and planned.use_previous_budget else None) if v is not None]
-    return min(values) if values else None
+    return budget_planner.effective(maximum, planned, context)
 
 
 def model_route(planned, previous, maximum):
@@ -410,6 +385,8 @@ def answer(db, message, maximum, context, account, call=None):
         def run(calls, intent):
             group = intent in ('food', 'drink', 'soda', 'recommend')
             for c in calls:
+                if not registry.permits(intent, c['name']):
+                    raise ValueError('skill_tool_not_allowed')
                 data = execute_tool(db, c['name'], c['arguments'], account, maximum)
                 rows = data.get('items', [])
                 if intent == 'compare' and c['name'] == 'search_products':
@@ -418,11 +395,13 @@ def answer(db, message, maximum, context, account, call=None):
                     rows = rows[:3]
                 result['tools'].append(c['name'])
                 for row in rows:
-                    if minimum is not None and (row['sale_vnd'] is None or row['sale_vnd'] < minimum):
+                    if not budget_planner.within(row, minimum=minimum):
                         continue
                     if scope and intent in ('recommend', 'search', 'food', 'drink', 'soda') and not shopping_scope.matches(row, scope):
                         continue
-                    if intent in ('cart', 'recommend', 'food', 'drink', 'soda') and not row['can_order']:
+                    if intent == 'cart' and not cart_skill.eligible(row):
+                        continue
+                    if group and not product_advisor.eligible(row, scope, minimum, maximum):
                         continue
                     if row['id'] not in seen and len(result['items']) < 6:
                         result['items'].append(row)
@@ -450,7 +429,7 @@ def answer(db, message, maximum, context, account, call=None):
         if scoped and routed['intent'] not in ('greeting', 'social', 'help', 'orders', 'policy', 'checkout', 'cart', 'compare', 'follow_up'):
             routed = {'intent': 'food' if scope == 'quick_food' else scope, 'answer': '', 'calls': [], 'next_action': None, 'quantity': 1}
             apply(routed)
-            result['items'] = shopping_scope.candidates(search, db, scope, minimum, maximum)
+            result['items'] = product_advisor.candidates(search, db, scope, minimum, maximum)
             seen.update(row['id'] for row in result['items'])
             result['tools'].append('scoped_catalog_search')
             certain = True
@@ -467,7 +446,7 @@ def answer(db, message, maximum, context, account, call=None):
             for pid in context.get('product_ids', [])[:6]:
                 found = search(db, product_id=UUID(str(pid)), limit=1)
                 previous.append(found[0] if found else None)
-            planned = agent.plan(message, maximum, context, previous)
+            planned = agent.plan(message, maximum, context, previous, hint=local_intent, scope=scope)
             if planned is not None:
                 maximum = effective_budget(maximum, planned, context)
                 if scope is None and planned.topic in shopping_scope.SCOPES:
@@ -483,7 +462,7 @@ def answer(db, message, maximum, context, account, call=None):
                 # A generic/empty model query must not silently discard a customer category.
                 if scope and planned.action in ('search', 'recommend') and not result['items'] and not planned.references:
                     if not planned.terms or all(shopping_scope.explicit_scope(t) == scope for t in planned.terms):
-                        result['items'] = shopping_scope.candidates(search, db, scope, minimum, maximum)
+                        result['items'] = product_advisor.candidates(search, db, scope, minimum, maximum)
                         seen.update(row['id'] for row in result['items'])
                         result['tools'].append('scoped_catalog_search')
                 # A second, bounded model round observes real public evidence.
@@ -559,7 +538,7 @@ def answer(db, message, maximum, context, account, call=None):
                         details.append(f"{name(row)}: {package}, {amount}, {stock_text}.")
                     chunks.append('\n'.join(details))
                     if len(priced) >= 2:
-                        best = min(priced, key=lambda r: r['sale_vnd'])
+                        best = comparison_skill.cheapest(priced)
                         chunks.append(f"Trong các lựa chọn có giá, {name(best)} có giá bán thấp nhất ({price(best['sale_vnd'])}). Giá mỗi gói/chai không nhất thiết so sánh trực tiếp được nếu khác quy cách.")
                     if focus == 'stock':
                         buyable = [row for row in items if row['can_order']]
@@ -567,7 +546,7 @@ def answer(db, message, maximum, context, account, call=None):
                             stocked = max(buyable, key=lambda r: r['available'])
                             chunks.append(f"Nếu ưu tiên số đơn vị hàng còn lại, {name(stocked)} có {stocked['available']} đơn vị khả dụng; hãy kiểm tra quy cách trước khi chọn.")
             elif intent == 'cart':
-                chunks.append(f"Mình tìm được các lựa chọn dưới đây. Bấm Thêm {routed['quantity']} vào giỏ ở đúng sản phẩm bạn muốn; giỏ sẽ kiểm lại giá và tồn. Chưa tạo đơn hoặc thu tiền.")
+                chunks.append(cart_skill.confirmation(routed['quantity']))
             elif len(items) == 1:
                 row = items[0]
                 details = price(row['sale_vnd']) if row['sale_vnd'] is not None else 'chưa có giá bán'
@@ -596,6 +575,7 @@ def answer(db, message, maximum, context, account, call=None):
         if result['agent_status'] == 'limited' and not certain:
             chunks.append('Hiện mình đang dùng chế độ tra cứu cơ bản vì trợ lý AI chưa sẵn sàng hoặc đã hết lượt model. Với nhu cầu nhiều điều kiện, bạn hãy cho mình tên hàng hoặc nhóm hàng cụ thể để tránh gợi ý sai.')
         result['answer'] = '\n'.join(chunks) or 'Bạn muốn mình hỗ trợ tìm hàng, chọn món, so sánh hay kiểm tra đơn?'
+    result['skills'] = list(registry.select(result['intent'], result.get('scope'), result.get('budget_vnd')))
     result['duration_ms'] = round((perf_counter() - start) * 1000)
     result['fallback'] = 'local' if result['mode'] == 'local' else (
         'groq' if result['provider'] == 'groq' and any(a['provider'] == 'gemini' and a['outcome'] != 'ok'

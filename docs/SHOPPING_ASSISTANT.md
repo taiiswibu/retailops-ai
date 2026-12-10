@@ -123,3 +123,10 @@ Trải nghiệm thủ công với provider Free tier hiện có, bắt đầu c�
 | Cảm ơn | Đáp xã giao, không gọi model |
 
 Mở phần “Thông tin tra cứu” để phân biệt local, lập kế hoạch, lập kế hoạch + đánh giá, hoặc chế độ cơ bản. Nếu nhu cầu mở không hoạt động, kiểm tra attempts/outcome/provider ở Agent Center trước khi thay model hoặc nới quota. Không tự bật billing hay copy key ra log/chat.
+
+
+## Runtime Shopping Skills
+
+`retailops/store/shopping_skills/` contains eight repository-owned skills, each with `SKILL.md` and executable `tools.py`. The registry is a fixed manifest, not a loader for arbitrary files or third-party code. Local routing selects the final business skill; unknown requests remain eligible for model planning. Planning uses at most two related instructions, and review loads the skill for the actual plan. The short common prompt retains cross-skill behavior and security rules. No extra model request is needed to choose a skill. Instructions are loaded on demand, validated, size-limited and cached in RAM. Missing/invalid instructions disable that model step and use local fallback; restart the API after changing trusted skill files.
+
+The server validates Pydantic tool arguments, checks the intent-specific tool allowlist, and dispatches to fixed read-only modules. Existing catalog SQL, session ownership, scoped recommendation filters, cart confirmation and policy facts remain authoritative. `skills` records the final skill path and `attempts[].skills_loaded` records which instructions were actually included in each request; neither contains prompts or secrets. Input/output token counts still come from provider usage; selective loading alone does not prove a measured token reduction. Maximum two provider requests per turn and existing quotas remain unchanged. Budget skill currently enforces per-SKU caps/ranges; combo optimization is not implemented. No new dependency, database migration, or provider key required.
