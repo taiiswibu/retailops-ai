@@ -21,7 +21,7 @@ DoD release: full pytest trên TEST mới, TypeScript/build/QA checks, Edge th�
 | OpenClaw | PASS Gateway/tools, Gemini BLOCKED | Ready, 4 read200/2 invalid write structured reject/11 deny404. Groq tool loop thành công; Gemini chưa hoàn tất và chưa có kết luận nguyên nhân |
 | n8n owner UI / OpenClaw Control UI | BLOCKED quyền giao diện | Webhook/export/health/API kiểm riêng; không đăng nhập owner hoặc nhập Gateway token vào browser để tạo ảnh giả |
 | VNPAY merchant/Telegram thật/schedule | BLOCKED/NOT TESTED | Mock contract đạt; thiếu merchant HTTPS và quyền riêng cho gửi/bật lịch |
-| Full backend / frontend / CI | PASS local; CI chờ push PR | Full suite lần đầu120 PASS/1 FAIL do cờ staff DEMO kế thừa; lần hai120 PASS/2 FAIL do `database()` direct caller; targeted4 PASS sau sửa, full cuối **122/122 PASS/215,15 giây**. Build code split PASS, CI chờ push PR |
+| Full backend / frontend / CI | PASS local và PR #22 | Full suite lần đầu120 PASS/1 FAIL do cờ staff DEMO kế thừa; lần hai120 PASS/2 FAIL do `database()` direct caller; targeted4 PASS sau sửa, full cuối **122/122 PASS/215,15 giây**. Build code split PASS. GitHub Actions PR run48566927976: backend/frontend PASS trên `c68b742`; commit tài liệu cuối cần check riêng |
 
 ## Bằng chứng và số đo
 
@@ -35,6 +35,8 @@ DoD release: full pytest trên TEST mới, TypeScript/build/QA checks, Edge th�
 Catalog không công bố do bằng chứng Milo; giữ nguyên draft. Backoffice sửa loader ảnh phủ menu và tên dài lấn cột; AI Automation sửa phạm vi nhãn Admin và UI capture khi còn loading. TEST fixture bỏ webhook/token DEMO kế thừa. Browser QA runner cập nhật selector theo UI. OpenClaw thêm kiểm schema cho native và HTTP bridge, readiness/PID guard. Provider adapter tách timeout/network/invalid response và giữ HTTP429. Master timeout95→240 giây, thêm lịch QA disabled. Release nối UCI qua staff GET-only/read-only, giữ route legacy đóng; test runner cô lập staff flag, DB dependency giữ direct caller; frontend tách bundle. Screenshot review phát hiện header UCI còn nhãn Retail VND và ngày nguồn không hợp lệ; sửa và chụp lại, browser 6/6 PASS. Monitoring chuyển timestamp ISO khỏi bảng chính sang nhãn thời gian dễ đọc.
 
 ## Chạy và giới hạn
+
+[Draft PR #22](https://github.com/taiiswibu/retailops-ai/pull/22) mở vào `main`, mergeable tại lượt đọc; không merge. PR có 98 commit/277 file vì `main` chưa nhận các nhánh tiền nhiệm. Release V2 kế thừa Release V1 và nhánh Storefront/Backoffice/Automation/Reliability; [Draft PR V1 #21](https://github.com/taiiswibu/retailops-ai/pull/21) và chuỗi PR #5–#20 vẫn mở. Cần review/thống nhất thứ tự merge trước khi thay đổi main; không tự bỏ commit hoặc viết lại lịch sử. Bản review đã lọc tạo tại `D:/RetailOps_Portfolio_V2_Review.zip` (20 mục, SHA-256 `ed3c8a2ba12657f4eafd92f172c1bc10e6d9510daf693da3bbe3f704d7b9cdbb` ở lượt tạo đầu; ZIP cuối có thể đổi hash khi cập nhật audit).
 
 Tại worktree release, đặt `-Root` tới workspace chính có `.venv` và `.env` local:
 
