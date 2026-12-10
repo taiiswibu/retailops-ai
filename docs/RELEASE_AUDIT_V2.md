@@ -21,7 +21,7 @@ DoD release: full pytest trên TEST mới, TypeScript/build/QA checks, Edge th�
 | OpenClaw | PASS Gateway/tools, Gemini BLOCKED | Ready, 4 read200/2 invalid write structured reject/11 deny404. Groq tool loop thành công; Gemini chưa hoàn tất và chưa có kết luận nguyên nhân |
 | n8n owner UI / OpenClaw Control UI | BLOCKED quyền giao diện | Webhook/export/health/API kiểm riêng; không đăng nhập owner hoặc nhập Gateway token vào browser để tạo ảnh giả |
 | VNPAY merchant/Telegram thật/schedule | BLOCKED/NOT TESTED | Mock contract đạt; thiếu merchant HTTPS và quyền riêng cho gửi/bật lịch |
-| Full backend / frontend / CI | PASS local và PR #22 | Full suite lần đầu120 PASS/1 FAIL do cờ staff DEMO kế thừa; lần hai120 PASS/2 FAIL do `database()` direct caller; targeted4 PASS sau sửa, full cuối **122/122 PASS/215,15 giây**. Build code split PASS. GitHub Actions PR run48566927976: backend/frontend PASS trên `c68b742`; commit tài liệu cuối cần check riêng |
+| Full backend / frontend / CI | PASS local và PR #22 | Full suite lần đầu120 PASS/1 FAIL do cờ staff DEMO kế thừa; lần hai120 PASS/2 FAIL do `database()` direct caller; targeted4 PASS sau sửa, full cuối **122/122 PASS/215,15 giây**. Build code split PASS. GitHub Actions PR run48567593503: backend/frontend PASS trên `d2fc383` |
 
 ## Bằng chứng và số đo
 
