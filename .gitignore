@@ -45,4 +45,5 @@ test-results/
 output/playwright/
 output/catalog-standardization/
 output/storefront-redesign/
+output/consolidated/
 .playwright-cli/

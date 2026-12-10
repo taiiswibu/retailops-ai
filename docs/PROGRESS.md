@@ -378,3 +378,11 @@
 - `compose.yaml`, `.env.example`, `requirements.txt`, `sql/001_historical.sql`, `sql/002_historical_snapshots.sql` thiết lập DB local và view snapshot. `retailops/load.py`, `retailops/profile.py`, `tests/test_load.py` triển khai nhập, đối soát và kiểm thử. [README](https://github.com/taiiswibu/retailops-ai/blob/814e39a1c3d74953942ad9fdbe058caf57af7b44/README.md#day-1-trên-windows) có lệnh tái lập.
 - Đầu phiên, GitHub `main` và local cùng ở `f86bd38`. Dataset, mật khẩu local và môi trường Python thuộc phần bị Git ignore.
 - Handoff Day 1 lấy FastAPI KPI/trends và dashboard theo kỳ làm mốc tiếp theo. Kết quả Day 2 nằm ở đầu trang.
+## Consolidation · 2026-12-10
+
+- **Phạm vi và quyết định.** Portfolio V2 và Shopping Skills đã có trong `origin/main` tại `b1a23f0`; local `main` được fast-forward từ `f042ad3` và hiện khớp `origin/main` (0 ahead/behind). Không cherry-pick hoặc xây dựng lại PR #22. Người dùng vận hành toàn bộ hệ thống từ `D:/Code/project_AI/RetailOps_AI`; nguồn dữ liệu lịch sử và volume PostgreSQL giữ tại workspace chính.
+- **Hợp nhất.** Mã nguồn, workflows n8n, OpenClaw, Storefront, Backoffice, Shopping Assistant/Skills, QA và tài liệu được lấy từ `origin/main`. Evidence chọn lọc từ các worktree phụ được gom vào `output/consolidated/` theo nhóm; không đưa `node_modules`, `.venv`, `.env`, database dump hoặc raw dataset vào Git.
+- **Bảo toàn/dọn dẹp.** Các `.env`/credential local, `data/`, `.venv`, `frontend/node_modules`, output gốc và thay đổi `PROGRESS.md` đã được sao lưu ngoài repo tại thư mục consolidation có dấu thời gian. Git đã unregister và prune worktree phụ; còn hai thư mục vật lý cũ đang bị Windows giữ khóa bởi terminal/editor nên cần xóa sau khi đóng khóa đó. Không xóa nhánh remote hoặc volume Docker.
+- **Launcher.** `start.ps1`, `stop.ps1`, `status.ps1` local bị ignore đã chuyển mặc định sang root hiện tại và `main`; tham số `-Demo/-Live` chặn để không trỏ nhầm worktree cũ. Đây là file local, không commit/push.
+- **Decision card/evidence.** Quyết định là duy trì một workspace vận hành duy nhất để giảm nhầm source/runtime và giữ traceability theo commit `b1a23f0`; bằng chứng hiện có là Git equality, worktree list/prune, manifest backup và regression/build/runtime checks bên dưới. Đây là phép đo kỹ thuật local, không phải bằng chứng ROI hay validation khách hàng.
+
