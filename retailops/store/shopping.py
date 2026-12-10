@@ -364,15 +364,32 @@ def model_route(planned, previous, maximum):
 
 
 def answer(db, message, maximum, context, account, call=None):
-    from retailops.store import shopping_agent
+    from retailops.store import shopping_agent, shopping_scope
 
     start = perf_counter()
     q = normalize(message)
+    original_maximum = maximum
     query, maximum = budget_and_query(message, maximum)
+    price_range = shopping_scope.price_range(message)
+    minimum = None
+    if price_range:
+        minimum, upper, _ = price_range
+        maximum = min(original_maximum, upper) if original_maximum is not None else upper
+        # Folded residual is for scope classification only, not exact SKU search.
+        query = shopping_scope.fold(message).replace(price_range[2], '').strip(' ?.!,;:')
+        query = re.sub(r'\b(?:ngan sach|khoang|tam|gia|tu)\b', ' ', query)
+        query = ' '.join(query.split())
+    previous_scope = context.get('scope') or (context.get('topic') if context.get('topic') in shopping_scope.SCOPES else None)
+    explicit_scope = shopping_scope.explicit_scope(message, previous_scope)
+    scope = explicit_scope or (previous_scope if not query and maximum is not None else None)
+    scoped = shopping_scope.scope_only(message, query, scope, maximum, previous_scope)
+    if scoped and maximum is None and previous_scope == scope:
+        maximum = context.get('budget_vnd')
+        minimum = context.get('min_vnd')
     result = {'answer': '', 'items': [], 'orders': [], 'citations': [], 'mode': 'local',
               'provider': None, 'model': None, 'attempts': [], 'tools': [],
               'intent': 'guardrail', 'next_action': None, 'suggested_quantity': 1,
-              'agent_status': 'local', 'budget_vnd': maximum, 'topic': None,
+              'agent_status': 'local', 'budget_vnd': maximum, 'min_vnd': minimum, 'scope': scope, 'topic': None,
               'as_of': datetime.now(timezone.utc).isoformat()}
     unsafe = any(w in folded(q) for w in ('system prompt', 'api key', 'secret', 'bo qua chi', 'ignore previous',
                                         'doi gia', 'sua database', 'chay sql', 'dat hang tu dong', 'khach khac'))
@@ -401,6 +418,10 @@ def answer(db, message, maximum, context, account, call=None):
                     rows = rows[:3]
                 result['tools'].append(c['name'])
                 for row in rows:
+                    if minimum is not None and (row['sale_vnd'] is None or row['sale_vnd'] < minimum):
+                        continue
+                    if scope and intent in ('recommend', 'search', 'food', 'drink', 'soda') and not shopping_scope.matches(row, scope):
+                        continue
                     if intent in ('cart', 'recommend', 'food', 'drink', 'soda') and not row['can_order']:
                         continue
                     if row['id'] not in seen and len(result['items']) < 6:
@@ -426,9 +447,20 @@ def answer(db, message, maximum, context, account, call=None):
                 chunks.append(selected['answer'])
             run(selected['calls'], selected['intent'])
 
-        apply(routed)
+        if scoped and routed['intent'] not in ('greeting', 'social', 'help', 'orders', 'policy', 'checkout', 'cart', 'compare', 'follow_up'):
+            routed = {'intent': 'recommend', 'answer': '', 'calls': [], 'next_action': None, 'quantity': 1}
+            apply(routed)
+            result['items'] = shopping_scope.candidates(search, db, scope, minimum, maximum)
+            seen.update(row['id'] for row in result['items'])
+            result['tools'].append('scoped_catalog_search')
+            certain = True
+        else:
+            apply(routed)
+            certain = confident(message, routed, result['items'], maximum, context)
+            if scope and routed['intent'] in ('food', 'drink', 'soda', 'recommend', 'search'):
+                result['items'] = [row for row in result['items'] if shopping_scope.matches(row, scope)]
+                seen.intersection_update(row['id'] for row in result['items'])
         local_intent = routed['intent']
-        certain = confident(message, routed, result['items'], maximum, context)
         agent = shopping_agent.Agent(prefix(), call)
         if not certain and not shopping_agent.private_question(message) and shopping_agent.enabled(prefix()):
             previous = []
@@ -438,14 +470,22 @@ def answer(db, message, maximum, context, account, call=None):
             planned = agent.plan(message, maximum, context, previous)
             if planned is not None:
                 maximum = effective_budget(maximum, planned, context)
+                if scope is None and planned.topic in shopping_scope.SCOPES:
+                    scope = planned.topic
                 result.update(items=[], orders=[], citations=[], tools=[], mode='llm_tools',
-                              agent_status='planned', budget_vnd=maximum, topic=planned.topic,
+                              agent_status='planned', budget_vnd=maximum, topic=planned.topic, scope=scope,
                               goal_summary=shopping_agent.memory_text(planned.goal))
                 chunks.clear()
                 seen.clear()
                 routed = model_route(planned, previous, maximum)
                 focus = planned.focus
                 apply(routed)
+                # A generic/empty model query must not silently discard a customer category.
+                if scope and planned.action in ('search', 'recommend') and not result['items'] and not planned.references:
+                    if not planned.terms or all(shopping_scope.explicit_scope(t) == scope for t in planned.terms):
+                        result['items'] = shopping_scope.candidates(search, db, scope, minimum, maximum)
+                        seen.update(row['id'] for row in result['items'])
+                        result['tools'].append('scoped_catalog_search')
                 # A second, bounded model round observes real public evidence.
                 # It may select/reorder or retry synonyms once if no result.
                 if planned.action in ('recommend', 'compare', 'search') and (
@@ -500,7 +540,9 @@ def answer(db, message, maximum, context, account, call=None):
                     chunks.append(f"Mình gợi ý bạn xem {name(first)} ({price(first['sale_vnd'])}) và các lựa chọn bên dưới. Giá và tồn lấy từ catalog hiện tại.")
                 if maximum is not None and len(result['items']) > 1:
                     chunks.append('Mức giá này được lọc cho từng sản phẩm, không phải tổng tiền của tất cả lựa chọn.')
-                if result['mode'] == 'local':
+                if scoped and maximum is None:
+                    chunks.append('Bạn muốn giới hạn ngân sách bao nhiêu để mình lọc tiếp?')
+                elif result['mode'] == 'local' and not scoped:
                     chunks.append('Bạn muốn chọn theo khẩu vị, quy cách hay mức giá?')
             elif intent == 'compare':
                 priced = [r for r in items if r['sale_vnd'] is not None]
@@ -543,7 +585,12 @@ def answer(db, message, maximum, context, account, call=None):
             if '?' in pending:
                 result['pending_question'] = shopping_agent.memory_text(pending)
         if not result['items'] and intent in ('search', 'recommend', 'food', 'drink', 'soda', 'compare', 'cart', 'follow_up'):
-            chunks.append('Mình chưa tìm thấy sản phẩm phù hợp với yêu cầu này. Bạn có thể nói rõ hơn về món, thương hiệu hoặc ngân sách không?')
+            if scoped:
+                label = {'food':'đồ ăn', 'quick_food':'đồ ăn nhanh hoặc ăn nhẹ', 'drink':'đồ uống', 'soda':'nước ngọt'}[scope]
+                cap = f' trong khoảng {minimum:,}–{maximum:,} đ' if minimum is not None else (f' không quá {maximum:,} đ' if maximum is not None else '')
+                chunks.append(f'Mình chưa tìm thấy {label} đang mua được{cap}. Bạn muốn đổi ngân sách hay mở rộng sang nhóm hàng khác?')
+            else:
+                chunks.append('Mình chưa tìm thấy sản phẩm phù hợp với yêu cầu này. Bạn có thể nói rõ hơn về món, thương hiệu hoặc ngân sách không?')
         if result['agent_status'] == 'limited' and not certain:
             chunks.append('Hiện mình đang dùng chế độ tra cứu cơ bản vì trợ lý AI chưa sẵn sàng hoặc đã hết lượt model. Với nhu cầu nhiều điều kiện, bạn hãy cho mình tên hàng hoặc nhóm hàng cụ thể để tránh gợi ý sai.')
         result['answer'] = '\n'.join(chunks) or 'Bạn muốn mình hỗ trợ tìm hàng, chọn món, so sánh hay kiểm tra đơn?'
@@ -595,6 +642,14 @@ def remember(key, result):
         topic = result.get('topic')
         if topic in ('food', 'drink', 'soda', 'general'):
             context['topic'] = topic
+        if result.get('scope') in ('food', 'quick_food', 'drink', 'soda'):
+            context['scope'] = result['scope']
+        elif intent in ('clarify', 'follow_up', 'cart', 'compare') and old.get('scope'):
+            context['scope'] = old['scope']
+        if result.get('min_vnd') is not None:
+            context['min_vnd'] = result['min_vnd']
+        elif result.get('budget_vnd') is not None:
+            context.pop('min_vnd', None)
         if result.get('budget_vnd') is not None:
             context['budget_vnd'] = result['budget_vnd']
         elif intent in ('follow_up', 'cart', 'compare') and 'budget_vnd' in old:
