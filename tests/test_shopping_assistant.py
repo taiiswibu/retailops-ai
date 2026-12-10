@@ -111,7 +111,7 @@ async def test_native_plan_schema_budget_and_fallback(operating, monkeypatch):
                     [{'name':'get_my_orders','arguments':{'customer_id':str(uuid4())}}],
                     [{'name':'get_my_orders','arguments':{}}],
                     [{'name':'search_products','arguments':{'query':'Basilico'}}]*5,
-                    [{'name':'search_products','arguments':{'query':''}}]]:
+                    [{'name':'search_products','arguments':{'query':''}}]:
             monkeypatch.setattr(providers,'shopping_call',lambda *args:(bad,3,2))
             r=(await c.post(ROOT+'support',json={'message':'Tìm xốt dùng với mì Ý'})).json()
             assert r['mode']=='local' and not r['items']
