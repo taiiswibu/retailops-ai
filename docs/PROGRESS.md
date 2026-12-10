@@ -1,3 +1,9 @@
+## Khách hàng · tài khoản và khôi phục · 11/12/2026
+
+- **Quyết định/DoD:** khách đăng ký cần nhập lại mật khẩu và được chặn ngay khi hai giá trị lệch; khách quên mật khẩu cần biết cách tiếp tục mà không nhận thông báo giả. Backend hiện chưa cấu hình email/token reset, nên UI dẫn tới Hỗ trợ mua hàng và ghi rõ nhân viên cần xác minh, không tự đặt lại mật khẩu.
+- **Kiểm thử:** `npm.cmd run check` và `npm.cmd run build` trong `frontend`: PASS. Browser Edge/Playwright desktop 1440px và mobile 390px: hiển thị đúng form đăng ký, lỗi lệch mật khẩu không gọi API, luồng quên mật khẩu và link hỗ trợ không tràn/không lỗi console. `pytest tests/test_commerce.py -q --tb=short`: 5 skipped vì môi trường TEST chưa sẵn sàng; không dùng lượt này để claim backend regression PASS.
+- **Phạm vi:** `frontend/src/RetailStore.tsx`, `frontend/src/storefront.css`; giữ nguyên API đăng nhập/đăng ký, dữ liệu và staff auth. Frontend preview đã khởi động lại trên `127.0.0.1:4173`; ảnh kiểm tra giữ ngoài Git trong `output/playwright/`.
+
 ## Release V2 · checkpoint PR và bằng chứng
 
 - **Quyết định/DoD:** MVP portfolio đã qua UAT local và CI trên PR. Dùng SQL/Python/rules cho dữ liệu/quyết định, LLM giải thích có evidence và approval; persona chưa xác thực tại cửa hàng. Catalog review40 SKU/23 giá DEMO vẫn **BLOCKED/draft** vì Milo chưa đủ nguồn, không công bố/ghi LIVE hoặc tính completeness sau công bố. Owner UI n8n, Gemini multi-turn, merchant/HTTPS và Telegram thật/lịch vẫn BLOCKED/NOT TESTED. [Audit](RELEASE_AUDIT_V2.md) ghi nguồn, owner, hành động tiếp theo, metric/guardrail.

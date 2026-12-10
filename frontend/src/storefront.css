@@ -106,6 +106,9 @@
 .storefront .retail-form small { font-size: 13px; color: var(--ds-muted); }
 .store-account .retail-form { margin: 24px 0 16px; }
 .store-account > .button { width: 100%; }
+.store-account-link { display: inline-block; margin-top: 12px; color: var(--ds-primary); font-size: 14px; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.store-account button.store-account-link { width: auto; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.store-account-help { display: block; margin-top: 12px; color: var(--ds-muted); font-size: 13px; line-height: 1.6; }
 .store-account-links { display: grid; margin-block: 24px; }
 .store-account-links a { display: flex; gap: 12px; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--ds-border); text-decoration: none; }
 .store-account-links a > svg:last-child { margin-left: auto; }

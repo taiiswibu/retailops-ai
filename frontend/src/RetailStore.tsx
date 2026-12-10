@@ -148,29 +148,43 @@ function Detail({ id, add }: { id: string; add: (product: Product, quantity: num
 }
 
 function SignIn({ refresh, account }: { refresh: () => void; account: Account | null }) {
-  const [register, setRegister] = useState(false)
+  const [mode, setMode] = useState<"login" | "register" | "forgot">("login")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
+  const [recoveryRequested, setRecoveryRequested] = useState(false)
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError("")
     const data = Object.fromEntries(new FormData(event.currentTarget))
-    try { await store(register ? "register" : "login", json(data)); refresh(); location.hash = "#/store/orders" }
+    if (mode === "forgot") { setRecoveryRequested(true); setBusy(false); return }
+    if (mode === "register" && data.password !== data.password_confirm) {
+      setError("Mật khẩu nhập lại không khớp")
+      setBusy(false)
+      return
+    }
+    delete data.password_confirm
+    try { await store(mode === "register" ? "register" : "login", json(data)); refresh(); location.hash = "#/store/orders" }
     catch (failure) { setError((failure as Error).message) }
     finally { setBusy(false) }
   }
   if (account) return <section className="retail-panel retail-narrow store-account"><UserRound size={28} aria-hidden /><h1>Tài khoản của bạn</h1><p>{account.email}</p><div className="store-account-links"><a href="#/store/orders"><ClipboardList size={20} aria-hidden />Đơn của tôi<ChevronRight size={18} aria-hidden /></a><a href="#/store/addresses"><Package size={20} aria-hidden />Sổ địa chỉ<ChevronRight size={18} aria-hidden /></a></div>
     <button className="button secondary" onClick={() => store("logout", { method: "POST" }).then(refresh, failure => setError(failure.message))}>Đăng xuất</button>
     {error && <p role="alert">{error}</p>}</section>
-  return <section className="retail-panel retail-narrow store-account"><UserRound size={28} aria-hidden /><h1>{register ? "Tạo tài khoản" : "Đăng nhập"}</h1><p>{register ? "Lưu thông tin nhận hàng và theo dõi đơn của bạn." : "Đăng nhập để đặt hàng và xem đơn của bạn."}</p>
+  const register = mode === "register"
+  const forgot = mode === "forgot"
+  return <section className="retail-panel retail-narrow store-account"><UserRound size={28} aria-hidden /><h1>{forgot ? "Quên mật khẩu" : register ? "Tạo tài khoản" : "Đăng nhập"}</h1><p>{forgot ? "Nhập email để xem hướng dẫn khôi phục quyền truy cập." : register ? "Lưu thông tin nhận hàng và theo dõi đơn của bạn." : "Đăng nhập để đặt hàng và xem đơn của bạn."}</p>
     <form className="retail-form" onSubmit={submit}>
       <label>Email<input name="email" type="email" required autoComplete="email" /></label>
-      <label>Mật khẩu<input name="password" type="password" required minLength={12} maxLength={128}
-        autoComplete={register ? "new-password" : "current-password"} /></label>
-      {register && <small>Mật khẩu từ 12 đến 128 ký tự</small>}
-      <button className="button primary" disabled={busy} aria-busy={busy}>{busy ? "Đang xử lý…" : register ? "Tạo tài khoản" : "Đăng nhập"}</button>
+      {!forgot && <label>Mật khẩu<input name="password" type="password" required minLength={12} maxLength={128}
+        autoComplete={register ? "new-password" : "current-password"} /></label>}
+      {register && <><label>Nhập lại mật khẩu<input name="password_confirm" type="password" required minLength={12} maxLength={128} autoComplete="new-password" /></label><small>Mật khẩu từ 12 đến 128 ký tự</small></>}
+      {forgot && <small className="store-account-help">Hệ thống hiện chưa bật email reset tự động. Hãy mở Hỗ trợ mua hàng để nhân viên xác minh và hướng dẫn đặt lại thủ công.</small>}
+      <button className="button primary" disabled={busy} aria-busy={busy}>{busy ? "Đang xử lý…" : forgot ? "Xem hướng dẫn khôi phục" : register ? "Tạo tài khoản" : "Đăng nhập"}</button>
     </form>
-    <button className="button secondary" onClick={() => { setError(""); setRegister(!register) }}>
-      {register ? "Quay lại đăng nhập" : "Tạo tài khoản mới"}</button>
+    {forgot && recoveryRequested && <p className="store-account-help" role="status">Không gửi email tự động vì tính năng này chưa được cấu hình. <a href="#/store/support">Mở Hỗ trợ mua hàng</a> để gửi yêu cầu cho nhân viên sau khi xác minh tài khoản.</p>}
+    {forgot && !recoveryRequested && <a className="store-account-link" href="#/store/support">Cần hỗ trợ đăng nhập?</a>}
+    <button className="button secondary" onClick={() => { setError(""); setRecoveryRequested(false); setMode(mode === "login" ? "register" : "login") }}>
+      {forgot ? "Quay lại đăng nhập" : register ? "Quay lại đăng nhập" : "Tạo tài khoản mới"}</button>
+    {!forgot && <button className="store-account-link" onClick={() => { setError(""); setRecoveryRequested(false); setMode("forgot") }}>Quên mật khẩu?</button>}
     {error && <p role="alert">{error}</p>}
   </section>
 }
