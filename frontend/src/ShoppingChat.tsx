@@ -9,6 +9,7 @@ type Reply = {
   answer: string; items: Product[]; mode: "local" | "llm_tools"; provider: string | null; model: string | null
   as_of: string; fallback: string | null
   intent?: string; next_action?: "cart" | "orders" | "account" | null; suggested_quantity?: number
+  agent_status?: "local" | "planned" | "reviewed" | "limited"
   citations: { title: string; version: number; source: string; href: string }[]
   orders: { id: string; total_vnd: number; order_state: string; payment_state: string; shipping_state: string }[]
 }
@@ -71,7 +72,7 @@ export function ShoppingChat({ onAdd }: { onAdd: (item: Product, quantity: numbe
         {turns.map(({ question, reply }, index) => <div className="shopping-turn" key={index}>
           <p className="shopping-question">{question}</p>
           <p className="shopping-answer">{reply.answer}</p>
-          {(reply.items.length > 0 || reply.orders.length > 0 || reply.citations.length > 0 || reply.mode === "llm_tools") && <details className="shopping-mode"><summary>Thông tin tra cứu · {formatDate(reply.as_of)}</summary>{reply.mode === "llm_tools" ? `${reply.provider} · ${reply.model} chọn công cụ; trả lời từ dữ liệu` : "Tra cứu quy tắc từ catalog"}
+          {(reply.items.length > 0 || reply.orders.length > 0 || reply.citations.length > 0 || reply.mode === "llm_tools" || reply.agent_status === "limited") && <details className="shopping-mode"><summary>Thông tin tra cứu · {formatDate(reply.as_of)}</summary>{reply.mode === "llm_tools" ? `${reply.provider} · ${reply.model} · ${reply.agent_status === "reviewed" ? "Lập kế hoạch và đánh giá kết quả" : "Lập kế hoạch theo ngữ cảnh"}` : reply.agent_status === "limited" ? "AI chưa sẵn sàng; tra cứu cơ bản" : "Xử lý local từ dữ liệu"}
             {reply.fallback === "groq" && " · Dự phòng Groq"}</details>}
           <div className="shopping-products">{reply.items.map(item => {
             const quantity = reply.suggested_quantity ?? 1
