@@ -395,3 +395,8 @@
 - **Kiểm thử.** `npm.cmd run check --prefix frontend` và `npm.cmd run build --prefix frontend` đạt. Launcher đã restart frontend từ root bằng `stop.ps1` → `start.ps1 -NoBrowser -MockTelegram -StartAutomation`; `status.ps1` báo API/frontend/PostgreSQL/n8n healthy. Playwright/Impeccable chụp Storefront 1440×900 và 390×844, Admin 1440×900; không còn `.retail-test-banner`, không còn copy banner cũ và layout không có khoảng trắng đầu trang. Admin login 401 khi chưa có staff session là guard dự kiến.
 - **Bằng chứng/giới hạn.** Ảnh local nằm dưới `output/playwright/`; runtime hiện LIVE nên dòng footer DEMO không hiển thị trong smoke thật, còn nhánh render DEMO/TEST được giữ nguyên trong code. Chưa thực hiện thao tác checkout/ghi dữ liệu.
 
+## Staff account · reset admin LIVE · 2026-12-11
+
+- **Thao tác được yêu cầu.** Tài khoản `admin` đã tồn tại trong database LIVE với role `admin`; không tạo trùng tài khoản. Reset password theo mật khẩu người dùng cung cấp, bật lại `active`, xóa session cũ và ghi audit `password_reset` cho `local-operator`. Không ghi password vào repo/log.
+- **Xác minh.** POST `/api/v1/store/staff/login` trả HTTP **200** với username `admin`, role `admin`; logout trả **204**. Runtime vẫn LIVE tại API 8000/frontend 4173. Đây là thao tác local trên PostgreSQL volume hiện có.
+
