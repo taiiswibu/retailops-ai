@@ -34,12 +34,16 @@ def main():
     found = {p['barcode']: p for p in retailer['products']}
     research = ROOT / 'readiness-research/off-missing-package-observations.json'
     recent = {p['barcode']: p for p in json.loads(research.read_text(encoding='utf-8'))} if research.exists() else {}
+    proposal_file = ROOT / 'priced-package-review-proposals.json'
+    prepared = {p['evidence']['standardization']['gtin']: p for p in
+                json.loads(proposal_file.read_text(encoding='utf-8'))} if proposal_file.exists() else {}
     rows = []
     for item in audit['products']:
         reasons = [reason.replace('nguồn mở đã thu', 'Open Prices staging')
                    for reason in item['blockers']]
         source = found.get(item['barcode'])
         recheck = recent.get(item['barcode'])
+        proposal = prepared.get(item['barcode'])
         other_url, other_reason = OTHER_RETAIL_CANDIDATES.get(item['barcode'], ('', ''))
         if item['reference_vnd'] is None:
             if item['barcode'] == '6940188813181':
@@ -64,6 +68,10 @@ def main():
         if missing:
             owners.append('Admin catalog')
             actions.append('Đối chiếu exact GTIN/nhãn, quyền nguồn; staging → review → publication')
+        if proposal:
+            reasons.append('Có nháp quy cách exact GTIN; giá bán đang ràng buộc revision cũ. Chưa được công bố metadata làm mất hiệu lực giá đã duyệt')
+            owners.append('Admin giá')
+            actions.append('Review một lô 11 metadata và quyết định giá theo revision mới; hiện chỉ validation/staging rollback trên TEST, không ghi LIVE')
         if item.get('sale_vnd') is None:
             missing.append('approved_sale_price')
             reasons.append('Chờ Admin quyết định giá' if item['reference_vnd'] else 'Chưa có căn cứ đề xuất giá; không tự đặt giá bán')
@@ -78,6 +86,10 @@ def main():
                      'name': item['name_vi'] or item['name'],
                      'environment': 'LIVE', 'audited_at': audit['audited_at'],
                      'published_version': item['published_version'],
+                     'draft_package': proposal['changes']['package'] if proposal else '',
+                     'draft_status': 'prepared_only_awaiting_admin_revision_price_decision' if proposal else '',
+                     'draft_source_url': proposal['evidence']['vn_retail_label']['url'] if proposal else '',
+                     'draft_source_sha256': proposal['evidence']['vn_retail_label']['page_sha256'] if proposal else '',
                      'missing': ', '.join(missing),
                      'owner': '; '.join(owners), 'next_action': '; '.join(actions),
                      'sources_checked': 'OFF/Open Prices staging; Genshai prior evidence'

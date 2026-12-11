@@ -24,10 +24,11 @@ Gate: SQL/API cùng SKU/revision/giá/tồn; import preview không ghi nghiệp 
 | Danh mục | 113 | 113 |
 | Thiếu ít nhất một trường metadata/giá tham chiếu | 84 | 84 |
 | Có giá tham chiếu, chờ Admin quyết định giá bán | 0 | 0 |
+| Nháp quy cách có nguồn, chờ quyết định giá/revision | 0 | 11 |
 | Chưa có giá bán, đồng thời thiếu giá tham chiếu | 70 | 70 |
 | Chờ chứng từ để có tồn đủ bán | 118 | 118 |
 
-348 revision, 48 sale-price rows, 826 catalog audit, 0 movement và 0 đơn là baseline bảo toàn. “Có ảnh” chỉ đếm URL đã công bố; không claim đã tải/giải mã lại 102 ảnh trong phiên này. Số 84 là hợp của các trường thiếu, không cộng các số thiếu riêng.
+348 revision, 48 sale-price rows, 826 catalog audit, 0 movement và 0 đơn là baseline bảo toàn. “Có ảnh” chỉ đếm URL đã công bố; không claim đã tải/giải mã lại 102 ảnh trong phiên này. Số 84 là hợp của các trường thiếu trên bản công bố, không cộng các số thiếu riêng và không đồng nghĩa 84 SKU hoàn toàn không có ứng viên bằng chứng. 11 nháp có nguồn chưa được tính vào độ phủ công bố.
 
 ## Thay đổi chức năng
 
@@ -60,6 +61,10 @@ Collector HTTPX khảo sát robots/đường dẫn điều khoản của Genshai
 OFF đã thử 17 GTIN thiếu quy cách, 16 HTTP 200 chưa có quantity/unit phù hợp, GTIN thứ 17 trả 429 và dừng ngay. Không coi các GTIN chưa gọi là đã kiểm mới; không gọi lại bằng client khác. Evidence trước đó của Genshai/Open Prices được giữ nguyên. Tìm kiếm thấy ứng viên [nhãn tự công bố La Vie 1,5 L](https://www.laviewater.com/media/product-self-declaration/01_2026.%20B%E1%BA%A2N%20T%E1%BB%B0%20C%C3%94NG%20B%E1%BB%90%20S%E1%BA%A2N%20PH%E1%BA%A8M_N%C6%B0%E1%BB%9Bc%20kho%C3%A1ng%20thi%C3%AAn%20nhi%C3%AAn%20La%20Vie%20kh%C3%B4ng%20ga%20%28them%20CV%20thong%20bao%20nhan%20Tet%202027%29.pdf), chưa tải và gắn SHA/review nên chưa công bố. Không lấy search snippet làm bằng chứng phát hành.
 
 Còn thiếu 42 quy cách, 70 giá tham chiếu, 16 ảnh, 3 tên Việt, 3 thương hiệu, 5 danh mục. Cần nguồn/ảnh nhãn exact GTIN có quyền sử dụng. Owner Admin catalog; chủ dự án/nhà cung cấp bổ sung feed hoặc chứng thực nguồn. Kho/Mua hàng bổ sung chứng từ cho 118 SKU. Không có lô giá mới đủ điều kiện để yêu cầu Admin xác nhận lúc này.
+
+Rà soát cuối tận dụng evidence Genshai cùng ngày cho **11 nháp quy cách** có exact handle/variant SKU, barcode, thương hiệu, đơn vị, URL/time/SHA. Lưu `priced-package-review-proposals.json`, digest `c6b794e9deb124caf43c440b4c2200e64dcc92aa64d70517d95197cc6ab43b36`. Tất cả11SKU đang có giá bán duyệt ràng buộc revision cũ. Validation và staging trên bản restore TEST thành công, sau đó rollback; sale-price rows vẫn48. Cổng `catalog_quality.stage` hiện **chặn chuẩn bị metadata có giá trên LIVE**, và `approve` không cho chuyển phê duyệt giá DEMO sang LIVE. Không sửa yếu guard hoặc gọi publish trực tiếp để vượt cổng này. Vì vậy nháp chỉ lưu local, chưa stage/publish LIVE; cần Admin catalog/giá review một lô và quyết định phê duyệt giá theo revision mới qua workflow phù hợp trước khi công bố. Có11SKU chờ quyết định này, bên cạnh0SKU có giá tham chiếu mới chờ duyệt lần đầu. Hai ứng viên thiếu ảnh vẫn thiếu ảnh sau khi bổ sung quy cách; không coi nháp là hoàn thiện toàn bộ SKU.
+
+`admin-metadata-price-review.json` trình bày cả11package, revision cũ và giá đã duyệt để đối chiếu; CSV blocker bổ sung draft_package, nguồn/SHA và lý do khóa revision. Owner là Admin catalog/Admin giá. Không lấy quyết định giữ nguyên48giá cũ làm phê duyệt tự động cho11revision mới.
 
 ## Bằng chứng kiểm thử và phục hồi
 
