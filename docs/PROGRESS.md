@@ -1,3 +1,11 @@
+## Giá bán lẻ Việt Nam · 46 SKU có hồ sơ, chờ runtime · 11/12/2026
+
+- **Phạm vi/DoD:** tạm dừng mở rộng chức năng khác, ưu tiên70SKU thiếu giá. Đã truy vấn LIVE118SKU,48giá tham chiếu/48giá bán/76quy cách; giữ48giá đã duyệt. [Báo cáo nguồn, before/after, blocker và cổng nghiệm thu](VIETNAM_PRICE_COVERAGE_2026-12-11.md).
+- **Kết quả:**46SKU có hồ sơ/65observation độc lập/23quy cách bổ sung; nháp giá bán46dòng chưa được Admin xác nhận. Có thể đạt94giá tham chiếu/99quy cách sau publication được kiểm chứng, chưa phải số LIVE.24SKU còn thiếu evidence có lý do riêng, query theo mã/tên và owner; CSV118dòng cập nhật trong output/live-catalog-audit/blockers-by-sku.csv. Không chia giá lốc/thùng hoặc dùng sản phẩm gần giống.
+- **Triển khai:** HTTPX adapter/CLI có robots, allowlist,2MB, dừng401/403/429; đối chiếu LOTTE SSR/JSON-LD và mã nội bộ/GTIN. Staging/review/publication dùng schema và automation.review hiện có, plan digest, audit và atomic rollback; bảo vệ mọi SKU đã có giá bán/tham chiếu. Nguồn mới chỉ thu thập hữu hạn; quyền thu thập định kỳ chưa được suy từ robots. Không thêm Master/lịch hay gửi thông báo.
+- **Kiểm chứng thật:** backup/restore cô lập đạt; TEST lô44 publication44→92reference/97package, mọi revision cũ/48sale_prices/tồn/đơn giữ SHA. Targeted PostgreSQL7PASS tại checkpoint, adapter cuối6PASS; frontendcheck/build, QAcheck/contracts5/5,pipcheck,compile/diff đạt. Full PostgreSQL bị gián đoạn khi ổ C gần hết và Docker treo; chưa PASS toàn suite, chưa nghiệm thu API/browser dữ liệu mới. Chưa tác động LIVE.
+- **Blocker hạ tầng:** đã bảo toàn và chuyển cache npm sang output/local-cache-relocation/npm-cache trên D nhưng C vẫn chỉ vài trămMB. Docker restart45s timeout, trạng thái stopping. Chờ chủ máy giải phóng5–10GB rồi phục hồi runtime, xác minh lại LIVE, kiểm chứng TEST lô46, công bố tham chiếu và Admin duyệt một lô46. Nhánh feature/vietnam-price-coverage từ3379293; không push/merge.
+
 ## Catalog và bán hàng · import chứng từ, preview giá · 11/12/2026
 
 - **Người dùng/DoD:** Admin kiểm toàn bộ lô giá trước khi xác nhận; Kho nhập CSV nhiều dòng qua PO đã duyệt, validator chung và ledger. Baseline PostgreSQL/Python, không tạo giá/tồn/chứng từ LIVE. Persona chưa xác thực tại cửa hàng; metric là độ phủ dữ liệu, không suy hiệu quả. [Quyết định, quy tắc cột, evidence, owner và blocker](CATALOG_SALES_READINESS.md).

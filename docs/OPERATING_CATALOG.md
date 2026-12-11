@@ -1,5 +1,7 @@
 # Catalog vận hành và chuyển đổi dữ liệu
 
+Ưu tiên giá11/12/2026: [hồ sơ46SKU,24SKU thiếu bằng chứng và cổng publication/duyệt giá](VIETNAM_PRICE_COVERAGE_2026-12-11.md). LIVE vẫn48giá tham chiếu/48giá bán; các observation và nháp mới chưa là giá bán. Chờ phục hồi Docker/dung lượng để kiểm chứng lô cuối và công bố tham chiếu trước một đợt Admin xác nhận giá bán.
+
 Cập nhật 11/12/2026: [baseline LIVE hiện tại và nghiệm thu preview lô giá](CATALOG_SALES_READINESS.md). Đã có48giá bán được Admin duyệt ở phiên trước; đợt này giữ nguyên. Mọi lô mới cần bằng chứng/lý do, xem trước toàn bộ và Admin xác nhận riêng.
 
 Cập nhật 07/12/2026: [kiểm tra toàn bộ 118 SKU, nguồn khảo sát, số đo trước/sau và giới hạn](CATALOG_QUALITY.md). Các số pilot bên dưới giữ làm bằng chứng lịch sử.

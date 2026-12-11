@@ -4,6 +4,8 @@ Nền tảng bán lẻ local-first cho siêu thị mini Việt Nam: khách tìm 
 
 [Release V2 audit/checklist](docs/RELEASE_AUDIT_V2.md) · [Handoff](docs/PROGRESS.md) · [BRD](docs/BUSINESS_REQUIREMENTS.md) · [Roadmap](docs/ROADMAP.md) · [Release V1](docs/RELEASE_AUDIT.md)
 
+Giá ngày11/12/2026: [46SKU có hồ sơ nguồn, nháp giá bán và24blocker](docs/VIETNAM_PRICE_COVERAGE_2026-12-11.md). LIVE vẫn48giá tham chiếu/48giá bán tại lần đo gần nhất; TEST đã kiểm chứng lô44. Publication lô cuối và nghiệm thu runtime đang chờ xử lý dung lượng ổ C/Docker. Không coi giá nháp là giá bán đã duyệt.
+
 ![Storefront DEMO chụp bằng Edge trên Release V2](docs/release-v2/storefront.png)
 
 ## Người dùng và nghiệp vụ
