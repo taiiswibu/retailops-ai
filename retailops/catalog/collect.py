@@ -264,6 +264,7 @@ class Collector:
             raise CollectionError('vn_robots_transport') from error
         self.db.execute('UPDATE open_catalog.crawl_runs SET requests=requests+1 WHERE id=%s', (self.run_id,))
         rows = []
+        unqualified = 0
         for code in codes:
             source = self.db.execute('''SELECT * FROM open_catalog.product_sources
                 WHERE barcode=%s ORDER BY collected_at DESC LIMIT 1''', (code,)).fetchone()
@@ -289,12 +290,16 @@ class Collector:
                     raise CollectionError('vn_product_transport') from error
                 observation['robots_sha256'] = robots_hash
                 self.save_raw('genshai', code, observation)
-            if observation['status'] != 'candidate' or not source:
+            if observation['status'] != 'candidate':
+                continue
+            if not source:
+                unqualified += 1
                 continue
             live = self.db.execute('''SELECT r.package,b.name AS brand FROM retail.products p
                 JOIN retail.revisions r ON r.product_id=p.id AND r.version=p.published_version
                 LEFT JOIN retail.brands b ON b.id=r.brand_id WHERE p.barcode=%s AND p.active''', (code,)).fetchone()
             if not live or code == '6940188813181':
+                unqualified += 1
                 continue
             unit = vn_retail.quantity(live['package'])
             source_unit = observation['package_in_title']
@@ -302,11 +307,14 @@ class Collector:
             identity = re.sub(r'[^a-z0-9]', '', unicodedata.normalize('NFKD',
                               observation['title'] + ' ' + observation['brand']).lower())
             if not source_unit or (unit and tuple(source_unit) != unit) or not brand or brand not in identity:
+                unqualified += 1
                 continue
             price_id = int.from_bytes(hashlib.sha256(code.encode()).digest()[:8], 'big') & ((1 << 63) - 1)
             observed_on = date.fromisoformat(observation['fetched_at'][:10])
             rows.append((price_id,code,Decimal(observation['reference_vnd']),None,observed_on,observation['url']))
         self.finish(rows)
+        self.db.execute('UPDATE open_catalog.data_quality_results SET unqualified_prices=%s WHERE run_id=%s',
+                        (unqualified, self.run_id))
 
     def collect_price_pages(self):
         rows = []

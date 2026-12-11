@@ -67,6 +67,7 @@ def test_master_vn_mode_stages_price_without_sale_price(database):
         publish(product_id, Review(version=1, evidence='TEST release'), db, 'test')
         run = queue(db, 'test', CollectionRequest(source='vn', barcodes=[CODE]))['id']
         db.execute("UPDATE open_catalog.crawl_runs SET state='running' WHERE id=%s", (run,))
+        db.execute('INSERT INTO open_catalog.data_quality_results(run_id) VALUES (%s)', (run,))
         db.execute("""INSERT INTO open_catalog.product_sources
             (run_id,barcode,source_id,name,brand,package,source_url,content_hash)
             VALUES (%s,%s,'off','Cholimex','Cholimex','270 g',%s,%s)""",
@@ -79,3 +80,12 @@ def test_master_vn_mode_stages_price_without_sale_price(database):
         assert db.execute('SELECT count(*) AS n FROM retail.sale_prices').fetchone()['n'] == 0
         assert db.execute('SELECT count(*) AS n FROM open_catalog.catalog_proposals WHERE run_id=%s',
                           (run,)).fetchone()['n'] == 1
+        db.execute("UPDATE retail.revisions SET package='500 g' WHERE product_id=%s AND version=1", (product_id,))
+        second = queue(db, 'test', CollectionRequest(source='vn', barcodes=[CODE]))['id']
+        db.execute("UPDATE open_catalog.crawl_runs SET state='running' WHERE id=%s", (second,))
+        db.execute('INSERT INTO open_catalog.data_quality_results(run_id) VALUES (%s)', (second,))
+        Collector(db, second, client, 'vn', True).collect_vn_targets([CODE])
+        assert db.execute('SELECT count(*) AS n FROM open_catalog.price_observations WHERE run_id=%s',
+                          (second,)).fetchone()['n'] == 0
+        assert db.execute('SELECT unqualified_prices FROM open_catalog.data_quality_results WHERE run_id=%s',
+                          (second,)).fetchone()['unqualified_prices'] == 1
