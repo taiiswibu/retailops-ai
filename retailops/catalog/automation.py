@@ -27,7 +27,7 @@ def event(db, run_id, stage, detail):
 
 
 class CollectionRequest(Input):
-    source: Literal['both', 'off', 'prices'] = 'both'
+    source: Literal['both', 'off', 'prices', 'vn'] = 'both'
     barcodes: list[str] | None = Field(default=None, min_length=1, max_length=500)
     key: UUID | None = None
 
@@ -46,16 +46,27 @@ class CollectionRequest(Input):
 
 
 def queue(db, actor, body):
-    # This feature is accepted on DEMO first; the older LIVE paths remain unchanged.
+    # Collection writes only open_catalog staging/provenance. Publishing remains an
+    # explicit Admin review, so LIVE may enqueue a source-bound staging run too.
     from retailops.store.catalog_standardization import review_database
     demo = os.getenv('RETAILOPS_DEMO') == '1' and db.info.dbname == 'retailops_demo'
+    live_staging = os.getenv('RETAILOPS_OPERATING_STORE') == '1' and db.info.dbname == 'retailops'
     targeted_test = body.barcodes is not None and db.info.dbname.startswith('retailops_test_') and review_database(db)
-    if not (demo or targeted_test):
-        raise HTTPException(409, 'Pipeline mới chỉ chạy trên DEMO retailops_demo')
+    if not (demo or live_staging or targeted_test):
+        raise HTTPException(409, 'Pipeline chỉ chạy trên DEMO, LIVE staging hoặc TEST có kiểm soát')
+    # LIVE Master/UI defaults to the current catalog scope. This prevents a broad
+    # country search from silently missing the 118 published GTINs.
+    if live_staging and body.barcodes is None and body.source in ('off', 'both', 'vn'):
+        codes = [row['barcode'] for row in db.execute(
+            "SELECT barcode FROM retail.products WHERE active AND barcode IS NOT NULL ORDER BY barcode"
+        ).fetchall()]
+        if not codes:
+            raise HTTPException(409, 'LIVE chưa có barcode hoạt động để đối chiếu')
+        body = body.model_copy(update={'barcodes': codes})
     with db.transaction():
         if body.barcodes is not None:
-            if body.source != 'off':
-                raise HTTPException(422, 'Đối chiếu GTIN chỉ dùng nguồn OFF đã được cấu hình')
+            if body.source not in ('off', 'both', 'vn'):
+                raise HTTPException(422, 'Đối chiếu GTIN chỉ dùng OFF, Open Prices hoặc nguồn giá VN')
             db.execute('SELECT pg_advisory_xact_lock(410142)')
             selection = {'purpose': 'catalog_standardization', 'barcodes': body.barcodes,
                          'request_key': str(body.key) if body.key else None}
@@ -98,6 +109,18 @@ def resume(run_id: UUID, db: DB, role: Admin):
             raise HTTPException(404, 'Không tìm thấy job')
         result = enqueue(db, role, run_id)
         event(db, run_id, 'resume', 'Tiếp tục checkpoint; không tải lại trang đã lưu')
+        return result
+
+
+@router.post('/service/collection/runs/{run_id}/resume', status_code=202)
+def service_resume(run_id: UUID, db: DB, role: Service):
+    """Allow Master to retry a failed staging checkpoint without publish rights."""
+    with db.transaction():
+        run = db.execute('SELECT automation FROM open_catalog.crawl_runs WHERE id=%s FOR UPDATE', (run_id,)).fetchone()
+        if not run or not run['automation']:
+            raise HTTPException(404, 'Không tìm thấy job staging của Master')
+        result = enqueue(db, 'n8n-master', run_id)
+        event(db, run_id, 'resume', 'Master tiếp tục checkpoint; không tải lại trang đã lưu')
         return result
 
 

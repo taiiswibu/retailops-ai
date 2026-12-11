@@ -26,12 +26,14 @@ export function DataCollection({token, admin}:{token:string;admin:boolean}) {
     catch(e) {setError((e as Error).message)} finally {setBusy(false)}
   }
   return <section className="retail-panel"><h2>Thu thập dữ liệu</h2>
-    <p>API nguồn mở → kiểm tra GTIN, trùng và ảnh → staging → quản lý duyệt → catalog DEMO.
-      Giá tham chiếu không phải giá bán. Lịch tự động đang tắt.</p>
+    <p>API nguồn mở → kiểm tra GTIN, trùng và ảnh → staging → Admin đối chiếu digest → catalog.
+      Giá tham chiếu không phải giá bán; LIVE không tự công bố. Lịch tự động đang tắt.</p>
+    <p>Trên LIVE, Open Food Facts được giới hạn exact barcode của catalog hiện hành; chọn “Open Food Facts + Open Prices” để thử thêm giá VND/VN đúng GTIN.</p>
     <label>Chọn nguồn<select value={source} onChange={e=>setSource(e.target.value)}>
       <option value="prices">Open Prices · giá VND/VN và sản phẩm đúng barcode</option>
       <option value="off">Open Food Facts · catalog Việt Nam</option>
       <option value="both">Open Food Facts + Open Prices</option>
+      <option value="vn">Genshai · giá tham chiếu Việt Nam đúng barcode</option>
     </select></label>
     <p><a href="https://openfoodfacts.github.io/openfoodfacts-server/api/" target="_blank" rel="noreferrer">Open Food Facts</a> ·
       <a href="https://openfoodfacts.github.io/open-prices/guides/data/" target="_blank" rel="noreferrer">Open Prices</a> · ODbL, ảnh CC BY-SA. Tên Việt/quy cách/giá có thể thiếu.</p>

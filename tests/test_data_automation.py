@@ -87,6 +87,18 @@ async def test_source_proposals_review_idempotency_and_guards(operating, monkeyp
         assert rejected.json()['state']=='rejected'
 
 
+@pytest.mark.anyio
+async def test_service_can_resume_only_failed_master_staging(operating):
+    with operating() as db:
+        run = db.execute("INSERT INTO open_catalog.crawl_runs(actor,automation,state) VALUES ('n8n-master',true,'failed') RETURNING id").fetchone()[0]
+    async with client() as api:
+        result = await api.post(f'service/collection/runs/{run}/resume', headers=SERVICE)
+        assert result.status_code == 202
+        assert result.json()['id'] == str(run)
+    with operating() as db:
+        assert db.execute('SELECT state FROM open_catalog.crawl_runs WHERE id=%s', (run,)).fetchone()[0] == 'queued'
+
+
 def test_image_access_block_preserves_product_checkpoint(operating,monkeypatch):
     with operating() as db:
         db.row_factory=dict_row
@@ -96,6 +108,33 @@ def test_image_access_block_preserves_product_checkpoint(operating,monkeypatch):
         assert not db.execute('SELECT 1 FROM open_catalog.catalog_proposals').fetchone()
         assert not db.execute('SELECT 1 FROM retail.products').fetchone()
         assert db.execute('SELECT next_page FROM open_catalog.crawl_runs WHERE id=%s',(run,)).fetchone()['next_page']==7
+
+
+def test_exact_gtin_both_scope_keeps_price_capture(operating, monkeypatch):
+    with operating() as db:
+        db.row_factory = dict_row
+        monkeypatch.setattr(collect.time, 'sleep', lambda _: None)
+        run = db.execute("INSERT INTO open_catalog.crawl_runs(actor,automation,state,source_selection) VALUES ('fixture',false,'running','both') RETURNING id").fetchone()['id']
+        db.execute('INSERT INTO open_catalog.data_quality_results(run_id) VALUES (%s)', (run,))
+        body = BytesIO()
+        Image.new('RGB', (4, 4)).save(body, format='JPEG')
+        crawler = collect.Collector(db, run, httpx.Client(transport=httpx.MockTransport(
+            lambda _: httpx.Response(200, content=body.getvalue(), headers={'Content-Type': 'image/jpeg'}))),
+            selection='both', automation=False)
+
+        def fake_fetch(source, endpoint, params):
+            if source == 'off':
+                return {'products': [product()]}
+            price = observation()
+            price['location'] = {'osm_address_country_code': 'VN'}
+            return {'pages': 1, 'items': [price]}
+
+        monkeypatch.setattr(crawler, 'fetch', fake_fetch)
+        crawler.collect_targets([CODE])
+        assert db.execute('SELECT count(*) AS n FROM open_catalog.product_sources WHERE run_id=%s', (run,)).fetchone()['n'] == 1
+        assert db.execute('SELECT count(*) AS n FROM open_catalog.price_observations WHERE run_id=%s', (run,)).fetchone()['n'] == 1
+        assert db.execute('SELECT state FROM open_catalog.crawl_runs WHERE id=%s', (run,)).fetchone()['state'] == 'ready'
+        crawler.client.close()
 
 
 @pytest.mark.anyio

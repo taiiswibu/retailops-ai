@@ -8,10 +8,10 @@ from uuid import UUID
 import httpx
 from fastapi import APIRouter, HTTPException, Query
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
-from pydantic import Field, StringConstraints, field_validator
+from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from retailops.automation.api import authorized
-from retailops.catalog.collect import OFF, PRICES, barcode
+from retailops.catalog.collect import OFF, PRICES, barcode, stable_hash
 from retailops.commerce.auth import DB, Input
 
 router = APIRouter(prefix="/api/v1/store", tags=["retail catalog"])
@@ -106,6 +106,23 @@ class SalePrice(Review):
     amount_vnd: Money
 
 
+class BulkSalePriceItem(Input):
+    product_id: UUID
+    version: int = Field(ge=1)
+    amount_vnd: Money
+
+
+class BulkSalePriceApproval(Input):
+    items: list[BulkSalePriceItem] = Field(min_length=1, max_length=500)
+    evidence: Text
+
+    @model_validator(mode="after")
+    def unique_products(self):
+        if len({item.product_id for item in self.items}) != len(self.items):
+            raise ValueError("Không được lặp sản phẩm trong lô duyệt giá")
+        return self
+
+
 class Receipt(Input):
     quantity: int = Field(strict=True, ge=1, le=1000000)
     evidence: Text
@@ -161,7 +178,7 @@ _JOINS = """
 
 
 def search(db, *, public=True, q="", category=None, brand=None, product_id=None, limit=30, offset=0, state=None,
-           budget=None, priced_only=False):
+           budget=None, priced_only=False, reference_pending=False):
     version = "p.published_version" if public else "p.current_version"
     evidence = "" if public else ", s.evidence AS source_evidence"
     return db.execute(f"""
@@ -183,12 +200,14 @@ def search(db, *, public=True, q="", category=None, brand=None, product_id=None,
                 WHEN p.published_version=p.current_version THEN 'published' ELSE 'draft' END=%(state)s)
           AND (%(budget)s::bigint IS NULL OR price.amount_vnd <= %(budget)s)
           AND (NOT %(priced)s OR price.amount_vnd IS NOT NULL)
+          AND (NOT %(reference_pending)s OR (r.reference_vnd IS NOT NULL AND price.amount_vnd IS NULL))
         ORDER BY CASE WHEN p.sku=upper(%(q)s) OR p.barcode=%(q)s THEN 0 ELSE 1 END,
           CASE WHEN %(public)s THEN (p.active AND p.published_version=r.version
             AND price.amount_vnd IS NOT NULL AND coalesce(stock.quantity,0)>0) ELSE false END DESC,p.sku
         LIMIT %(limit)s OFFSET %(offset)s
     """, {"public": public, "q": q.strip(), "category": category, "brand": brand, "product": product_id,
-          "limit": limit, "offset": offset, "state": state, "budget": budget, "priced": priced_only}).fetchall()
+          "limit": limit, "offset": offset, "state": state, "budget": budget, "priced": priced_only,
+          "reference_pending": reference_pending}).fetchall()
 
 
 def record_audit(db, actor, action, product_id=None, version=None, detail=None):
@@ -295,8 +314,10 @@ def open_data(db: DB, offset: Offset = 0):
 @router.get("/staff/products")
 def admin_products(db: DB, role: Staff, q: Annotated[str, Query(max_length=120)] = "",
                    category: UUID | None = None, brand: UUID | None = None, limit: Limit = 20, offset: Offset = 0,
-                   state: Annotated[str | None, Query(pattern="^(draft|published|retired)$")] = None):
-    rows = search(db, public=False, q=q, category=category, brand=brand, state=state, limit=limit + 1, offset=offset)
+                   state: Annotated[str | None, Query(pattern="^(draft|published|retired)$")] = None,
+                   reference_pending: bool = False):
+    rows = search(db, public=reference_pending, q=q, category=category, brand=brand, state=state,
+                  limit=limit + 1, offset=offset, reference_pending=reference_pending)
     return {"items": rows[:limit], "has_more": len(rows) > limit}
 
 
@@ -455,6 +476,53 @@ def approve_price(product_id: UUID, body: SalePrice, db: DB, role: Staff):
         """, (product_id, body.version, body.amount_vnd, body.evidence, role))
         record_audit(db, role, "price_approved", product_id, body.version)
     return {"sale_vnd": body.amount_vnd}
+
+
+@router.post("/staff/prices/bulk", status_code=201)
+def approve_prices_bulk(body: BulkSalePriceApproval, db: DB, role: Admin):
+    """Duyệt các giá bán explicit theo revision công bố, nguyên tử và có replay."""
+    ordered = sorted(body.items, key=lambda item: str(item.product_id))
+    digest = stable_hash({
+        "items": [{"product_id": str(item.product_id), "version": item.version,
+                   "amount_vnd": item.amount_vnd} for item in ordered],
+        "evidence": body.evidence,
+    })
+    approved = replayed = 0
+    with db.transaction():
+        locked = {item.product_id: locked_product(db, item.product_id) for item in ordered}
+        # Product locks serialize exact retries, including after a newer approval.
+        prior = db.execute("""
+            SELECT 1 FROM retail.catalog_audit
+            WHERE product_id=ANY(%s) AND action='price_bulk_approved' AND detail=%s LIMIT 1
+        """, ([item.product_id for item in ordered], f"digest={digest}; evidence={body.evidence}")).fetchone()
+        if prior:
+            return {"approved": 0, "replayed": len(ordered), "digest": digest}
+        for item in ordered:
+            current = locked[item.product_id]
+            if not current or not current["active"] or current["published_version"] != item.version:
+                raise HTTPException(
+                    409,
+                    f"SKU {item.product_id} không còn ở phiên bản công bố; thu thập lại trước khi duyệt",
+                )
+
+        for item in ordered:
+            latest = db.execute("""
+                SELECT amount_vnd, evidence FROM retail.sale_prices
+                WHERE product_id=%s AND version=%s
+                ORDER BY approved_at DESC, id DESC LIMIT 1
+            """, (item.product_id, item.version)).fetchone()
+            if latest and latest["amount_vnd"] == item.amount_vnd and latest["evidence"] == body.evidence:
+                replayed += 1
+                continue
+            db.execute("""
+                INSERT INTO retail.sale_prices(product_id,version,amount_vnd,evidence,actor)
+                VALUES (%s,%s,%s,%s,%s)
+            """, (item.product_id, item.version, item.amount_vnd, body.evidence, role))
+            approved += 1
+        for item in ordered:
+            record_audit(db, role, "price_bulk_approved", item.product_id, item.version,
+                         f"digest={digest}; evidence={body.evidence}")
+    return {"approved": approved, "replayed": replayed, "digest": digest}
 
 
 @router.post("/staff/products/{product_id}/receipt", status_code=201)
