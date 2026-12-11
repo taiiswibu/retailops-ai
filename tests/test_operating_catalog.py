@@ -17,6 +17,9 @@ ACCOUNT = {"email": "store-customer@example.invalid", "password": "operating-cat
 ITEM = {"sku": "TEST-001", "barcode": "8076809513739", "name": "Fixture food",
         "name_vi": "Thực phẩm kiểm thử", "brand": "Fixture", "category": ["Thực phẩm", "Đóng gói"],
         "reference_vnd": 10000, "price_observed_on": "2026-12-01"}
+ITEM_2 = {"sku": "TEST-002", "barcode": "8853301742504", "name": "Fixture drink",
+          "name_vi": "Đồ uống kiểm thử", "brand": "Fixture", "category": ["Đồ uống"],
+          "reference_vnd": 11000, "price_observed_on": "2026-12-01"}
 
 
 @pytest.fixture
@@ -117,6 +120,40 @@ async def test_isolation_import_release_checkout_and_rollback(operating, monkeyp
         with operating() as db:
             assert db.execute("SELECT count(*) FROM sandbox.customers").fetchone()[0] == 1
             assert db.execute("SELECT count(*) FROM retail.customers").fetchone()[0] == 2
+
+
+@pytest.mark.anyio
+async def test_admin_bulk_sale_price_approval_is_atomic_and_replay_safe(operating):
+    root = "/api/v1/store/"
+    async with client() as api:
+        imported = await api.post(root + "staff/import", headers=MANAGER,
+                                  json={"source": SOURCE, "items": [ITEM, ITEM_2]})
+        assert imported.status_code == 201 and imported.json()["imported"] == 2
+        rows = (await api.get(root + "staff/products?state=draft", headers=MANAGER)).json()["items"]
+        by_sku = {row["sku"]: row for row in rows}
+        release = {"items": [{"id": row["id"], "version": 1} for row in rows],
+                   "evidence": "Đối chiếu catalog fixture"}
+        assert (await api.post(root + "staff/release", headers=MANAGER, json=release)).status_code == 200
+        items = [{"product_id": by_sku[ITEM["sku"]]["id"], "version": 1, "amount_vnd": 15000},
+                 {"product_id": by_sku[ITEM_2["sku"]]["id"], "version": 2, "amount_vnd": 16000}]
+        denied = await api.post(root + "staff/prices/bulk", headers=MANAGER,
+                                json={"items": items, "evidence": "Bảng giá fixture"})
+        assert denied.status_code == 403
+        stale = await api.post(root + "staff/prices/bulk", headers=ADMIN,
+                               json={"items": items, "evidence": "Bảng giá fixture"})
+        assert stale.status_code == 409
+        with operating() as db:
+            assert db.execute("SELECT count(*) FROM retail.sale_prices").fetchone()[0] == 0
+        items[1]["version"] = 1
+        approved = await api.post(root + "staff/prices/bulk", headers=ADMIN,
+                                  json={"items": items, "evidence": "Bảng giá fixture"})
+        assert approved.status_code == 201 and approved.json()["approved"] == 2
+        replay = await api.post(root + "staff/prices/bulk", headers=ADMIN,
+                                json={"items": items, "evidence": "Bảng giá fixture"})
+        assert replay.status_code == 201 and replay.json()["approved"] == 0 and replay.json()["replayed"] == 2
+        for sku, amount in ((ITEM["sku"], 15000), (ITEM_2["sku"], 16000)):
+            visible = (await api.get(root + "products", params={"q": sku})).json()["items"]
+            assert visible[0]["sale_vnd"] == amount and not visible[0]["can_order"]
 
 
 @pytest.mark.anyio

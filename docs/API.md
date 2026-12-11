@@ -95,6 +95,7 @@ Các tuyến dưới đây có tiền tố `/api/v1/store`. Chế độ vận h�
 | `POST /support` | Tìm catalog công bố theo câu hỏi và ngân sách VND. Giá tham chiếu trả riêng. |
 | `/staff/products`, `/staff/products/{id}/history`, `/staff/facets`, `/staff/categories`, `/staff/brands` | Cookie session của Admin hoặc Manager. Tạo nháp và cập nhật theo version. |
 | `POST /staff/products/{id}/{publish,retire,price,receipt,verify-image}`, `POST /staff/release` | Duyệt revision, giá bán, nhận chứng từ, kiểm ảnh allowlist và công bố lô. Số lượng nhận không lấy từ nguồn crawl. |
+| `POST /staff/prices/bulk` | Chỉ Admin duyệt 1–500 giá bán VND explicit theo `product_id`, `version`, `amount_vnd` và bằng chứng chung. Tất cả phải là revision đang công bố; transaction nguyên tử, replay cùng số tiền/bằng chứng không tạo dòng lịch sử mới. Không dùng tự động `reference_vnd`. |
 | `/staff/sources`, `POST /staff/import`, `GET /staff/quality`, `/staff/source-runs` | Khai báo nguồn bằng Admin, nhập feed có bằng chứng, kiểm chất lượng và chuyển kết quả crawl sang nháp. |
 | `/staff/summary`, `/staff/reports`, `POST /staff/report`, `POST /staff/reports/{id}/{approve,send}` | Chỉ tổng quan cửa hàng, giữ tách giá trị giữ hàng và doanh thu. Gửi Telegram cần approval. |
 | `POST /service/catalog/runs`, `POST /service/report` | Service token dành cho Master, xếp job hoặc tạo nháp. Không có quyền công bố hoặc gửi Telegram. |

@@ -204,10 +204,12 @@ export function SourcePanel({ token, revision, action, sources, admin = true }: 
   </div>
 }
 
-export function CatalogPanel({ token, revision, action, facets, sources }: { token: string; revision: number; action: Action; facets?: Facets; sources?: Source[] }) {
+export function CatalogPanel({ token, revision, action, facets, sources, admin }: { token: string; revision: number; action: Action; facets?: Facets; sources?: Source[]; admin: boolean }) {
   const [query, setQuery] = useState({ params: "", offset: 0 })
   const [expanded, setExpanded] = useState("")
   const [selected, select] = useState<Record<string, number>>({})
+  const [selectedPrices, setSelectedPrices] = useState<Record<string, { sku: string; label: string; version: number; amount: string }>>({})
+  const [priceEvidence, setPriceEvidence] = useState("")
   const rows = useStore<Result<Product>>(`staff/products?${query.params}&offset=${query.offset}`, token, revision)
   function filter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -220,6 +222,18 @@ export function CatalogPanel({ token, revision, action, facets, sources }: { tok
     const explanation = text(new FormData(event.currentTarget), "evidence")
     if (await action("staff/release", json({ evidence: explanation,
       items: Object.entries(selected).map(([id, version]) => ({ id, version })) }))) select({})
+  }
+  async function approvePrices(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const evidence = priceEvidence.trim()
+    const items = Object.entries(selectedPrices).map(([product_id, item]) => ({
+      product_id, version: item.version, amount_vnd: Number(item.amount),
+    }))
+    if (!evidence || items.some(item => !Number.isInteger(item.amount_vnd) || item.amount_vnd <= 0)) return
+    if (await action("prices/bulk", json({ items, evidence }))) {
+      setSelectedPrices({})
+      setPriceEvidence("")
+    }
   }
   return <div className="retail-admin">
 
@@ -238,12 +252,27 @@ export function CatalogPanel({ token, revision, action, facets, sources }: { tok
         <label>Bằng chứng duyệt lô<input name="evidence" required maxLength={240} /></label>
         <button className="button primary">Công bố {Object.keys(selected).length} mục đã chọn</button>
       </form>}
+      {admin && Object.keys(selectedPrices).length > 0 && <form className="retail-form" onSubmit={approvePrices}>
+        <h3>Duyệt giá bán hàng loạt</h3>
+        <p>Admin nhập giá VND theo từng SKU. Giá tham chiếu chỉ là bằng chứng, không được tự chuyển thành giá bán.</p>
+        {Object.entries(selectedPrices).map(([id, item]) => <label key={id}>{item.label} · {item.sku} · phiên bản {item.version}
+          <input type="number" min={1} max={9999999999} required value={item.amount}
+            onChange={event => setSelectedPrices(current => ({ ...current, [id]: { ...current[id], amount: event.target.value } }))} />
+        </label>)}
+        <label>Bằng chứng duyệt chung<input required maxLength={240} value={priceEvidence} onChange={event => setPriceEvidence(event.target.value)} placeholder="Mã bảng giá / chứng từ / URL đã đối chiếu" /></label>
+        <button className="button primary">Duyệt {Object.keys(selectedPrices).length} giá bán</button>
+      </form>}
       <Load result={rows}>{page => <>
         {!page.items.length && <EmptyState>Thử tìm tên, SKU hoặc barcode khác; chọn Tất cả để mở rộng bộ lọc.</EmptyState>}
         <ul className="retail-rows">{page.items.map(item => <li key={item.id}>
           <div className="backoffice-product"><Photo item={item}/><span><strong>{label(item)}</strong><br />{formatProductIdentity(item)} · <StatusBadge domain="catalog" value={item.active ? item.published_version === item.current_version ? "published" : "draft" : "retired"} />
             {" · "}{item.sale_vnd === null ? "Chưa có giá bán" : vnd(item.sale_vnd)} · Khả dụng {formatQuantity(item.available, item.stock_unit)}</span></div>
           <div className="retail-controls">
+            {admin && item.active && item.published_version && item.sale_vnd === null && <button type="button" className="button secondary"
+              aria-pressed={selectedPrices[item.id] !== undefined} onClick={() => setSelectedPrices(current => {
+                if (current[item.id]) { const rest = { ...current }; delete rest[item.id]; return rest }
+                return { ...current, [item.id]: { sku: item.sku, label: label(item), version: item.published_version!, amount: "" } }
+              })}>{selectedPrices[item.id] ? "Bỏ chọn giá" : "Chọn duyệt giá"}</button>}
             {item.active && item.current_version !== item.published_version && <button type="button" className="button secondary"
               aria-pressed={selected[item.id] !== undefined} onClick={() => select(current => {
                 if (current[item.id] === undefined) return { ...current, [item.id]: item.current_version }

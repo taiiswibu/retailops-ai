@@ -724,7 +724,7 @@ export function AdminPortal({ environment }: { environment?: EnvironmentStatus }
   else if (page === "customers") content = <BackofficeCustomers {...shared}/>;
   else if (page === "catalog")
     content = (
-      <CatalogPanel {...shared} facets={facets.data} sources={sources.data} />
+      <CatalogPanel {...shared} facets={facets.data} sources={sources.data} admin={identity.data?.role === "admin"} />
     );
   else if (page === "suppliers") content = <SupplierPage {...shared} />;
   else if (page === "stocktakes") content = <StocktakePage {...shared} />;
