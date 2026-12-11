@@ -76,7 +76,7 @@ OpenClaw thật chạy loopback **18789**, plugin ở `openclaw/retailops`. Ch�
 |---|---|
 | Historical/replay | UCI Online Retail II, GBP; SHA workbook + sheet + row, active snapshot, giữ lặp hợp lệ; loại China/Hong Kong/Macau theo cấu hình |
 | Reference | 118 SKU Open Food Facts/Open Prices; license/attribution, barcode, ngày quan sát/provenance; giá tham chiếu không phải giá bán |
-| LIVE retail | Snapshot 11/12/2026 có 118 SKU, 48 giá tham chiếu, 102 ảnh và 76 quy cách. Giá bán duyệt, biến động kho và đơn hàng đều bằng 0 |
+| LIVE retail | Snapshot 11/12/2026 có 118 SKU, 48 giá tham chiếu, 48 giá bán đã duyệt, 102 ảnh và 76 quy cách. Tồn khả dụng, biến động kho và đơn hàng đều bằng 0 |
 | DEMO | `retailops_demo`: metadata nguồn thật; **giá/tồn/PO/lô/đơn/COD mô phỏng**, banner rõ; không thu tiền thật |
 | TEST/sandbox | Fixture tổng hợp riêng cho concurrency, lỗi và checkout; không customer export vào Git |
 
