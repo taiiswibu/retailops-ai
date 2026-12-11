@@ -210,7 +210,12 @@ export function CatalogPanel({ token, revision, action, facets, sources, admin }
   const [selected, select] = useState<Record<string, number>>({})
   const [selectedPrices, setSelectedPrices] = useState<Record<string, { sku: string; label: string; version: number; amount: string; reference_vnd: number | null }>>({})
   const [priceEvidence, setPriceEvidence] = useState("")
-  const rows = useStore<Result<Product>>(`staff/products?${query.params}&offset=${query.offset}`, token, revision)
+  const referencePending = new URLSearchParams(query.params).get("reference_pending") === "true"
+  const pageSize = referencePending ? 100 : 20
+  const rows = useStore<Result<Product>>(`staff/products?${query.params}&limit=${pageSize}&offset=${query.offset}`, token, revision)
+  function priceDraft(item: Product) {
+    return { sku: item.sku, label: label(item), version: item.published_version!, amount: "", reference_vnd: item.reference_vnd }
+  }
   function filter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const params = new URLSearchParams()
@@ -231,7 +236,7 @@ export function CatalogPanel({ token, revision, action, facets, sources, admin }
     }))
     if (!evidence || items.some(item => !Number.isInteger(item.amount_vnd) || item.amount_vnd <= 0)) return
     if (!window.confirm(`Xác nhận duyệt ${items.length} giá bán VND đã kiểm tra? Giá tham chiếu chỉ là nguồn đối chiếu.`)) return
-    if (await action("prices/bulk", json({ items, evidence }))) {
+    if (await action("staff/prices/bulk", json({ items, evidence }))) {
       setSelectedPrices({})
       setPriceEvidence("")
     }
@@ -247,6 +252,7 @@ export function CatalogPanel({ token, revision, action, facets, sources, admin }
         <Select label="Thương hiệu" name="brand"><option value="">Tất cả</option><Terms items={facets?.brands} /></Select>
         <Select label="Trạng thái" name="state"><option value="">Tất cả</option><option value="draft">Nháp</option>
           <option value="published">Đã công bố</option><option value="retired">Ngừng bán</option></Select>
+        {admin && <label><input type="checkbox" name="reference_pending" value="true" /> Có giá tham chiếu, chờ duyệt giá bán</label>}
         <button className="button primary">Lọc</button>
       </FilterBar>
       {Object.keys(selected).length > 0 && <form className="retail-form" onSubmit={release}>
@@ -255,6 +261,7 @@ export function CatalogPanel({ token, revision, action, facets, sources, admin }
       </form>}
       {admin && Object.keys(selectedPrices).length > 0 && <form className="retail-form" onSubmit={approvePrices}>
         <h3>Duyệt giá bán hàng loạt</h3>
+        <button type="button" className="button secondary" onClick={() => setSelectedPrices({})}>Bỏ chọn tất cả giá</button>
         <p>Admin nhập giá VND theo từng SKU. Giá tham chiếu chỉ là bằng chứng, không được tự chuyển thành giá bán.</p>
         <button type="button" className="button secondary" onClick={() => setSelectedPrices(current =>
           Object.fromEntries(Object.entries(current).map(([id, item]) => [id, {
@@ -270,6 +277,10 @@ export function CatalogPanel({ token, revision, action, facets, sources, admin }
         <button className="button primary">Duyệt {Object.keys(selectedPrices).length} giá bán</button>
       </form>}
       <Load result={rows}>{page => <>
+        {admin && referencePending && page.items.length > 0 && <button type="button" className="button secondary"
+          onClick={() => setSelectedPrices(current => ({
+            ...Object.fromEntries(page.items.map(item => [item.id, priceDraft(item)])), ...current,
+          }))}>Chọn {page.items.length} giá tham chiếu trên trang</button>}
         {!page.items.length && <EmptyState>Thử tìm tên, SKU hoặc barcode khác; chọn Tất cả để mở rộng bộ lọc.</EmptyState>}
         <ul className="retail-rows">{page.items.map(item => <li key={item.id}>
           <div className="backoffice-product"><Photo item={item}/><span><strong>{label(item)}</strong><br />{formatProductIdentity(item)} · <StatusBadge domain="catalog" value={item.active ? item.published_version === item.current_version ? "published" : "draft" : "retired"} />
@@ -278,7 +289,7 @@ export function CatalogPanel({ token, revision, action, facets, sources, admin }
             {admin && item.active && item.published_version && item.sale_vnd === null && <button type="button" className="button secondary"
               aria-pressed={selectedPrices[item.id] !== undefined} onClick={() => setSelectedPrices(current => {
                 if (current[item.id]) { const rest = { ...current }; delete rest[item.id]; return rest }
-                return { ...current, [item.id]: { sku: item.sku, label: label(item), version: item.published_version!, amount: "", reference_vnd: item.reference_vnd } }
+                return { ...current, [item.id]: priceDraft(item) }
               })}>{selectedPrices[item.id] ? "Bỏ chọn giá" : "Chọn duyệt giá"}</button>}
             {item.active && item.current_version !== item.published_version && <button type="button" className="button secondary"
               aria-pressed={selected[item.id] !== undefined} onClick={() => select(current => {
@@ -293,7 +304,7 @@ export function CatalogPanel({ token, revision, action, facets, sources, admin }
             <ReviewForm item={item} action={action} /><ItemHistory id={item.id} token={token} revision={revision} />
           </Drawer>}
         </li>)}</ul>
-        <Pagination page={query.offset / 20 + 1} hasNext={page.has_more} onPage={page => setQuery({ ...query, offset: (page - 1) * 20 })} />
+        <Pagination page={query.offset / pageSize + 1} hasNext={page.has_more} onPage={page => setQuery({ ...query, offset: (page - 1) * pageSize })} />
       </>}</Load>
     </section>
   </div>

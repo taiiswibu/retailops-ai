@@ -154,6 +154,15 @@ async def test_admin_bulk_sale_price_approval_is_atomic_and_replay_safe(operatin
         for sku, amount in ((ITEM["sku"], 15000), (ITEM_2["sku"], 16000)):
             visible = (await api.get(root + "products", params={"q": sku})).json()["items"]
             assert visible[0]["sale_vnd"] == amount and not visible[0]["can_order"]
+        newer = await api.post(root + "staff/prices/bulk", headers=ADMIN,
+                               json={"items": [items[0] | {"amount_vnd": 17000}], "evidence": "Bảng giá mới"})
+        assert newer.status_code == 201 and newer.json()["approved"] == 1
+        delayed = await api.post(root + "staff/prices/bulk", headers=ADMIN,
+                                 json={"items": list(reversed(items)), "evidence": "Bảng giá fixture"})
+        assert delayed.status_code == 201 and delayed.json()["replayed"] == 2 and delayed.json()["approved"] == 0
+        assert (await api.get(root + "products", params={"q": ITEM["sku"]})).json()["items"][0]["sale_vnd"] == 17000
+        with operating() as db:
+            assert db.execute("SELECT count(*) FROM retail.sale_prices").fetchone()[0] == 3
 
 
 @pytest.mark.anyio
