@@ -1,6 +1,6 @@
 # RetailOps AI
 
-Nền tảng bán lẻ local-first cho siêu thị mini Việt Nam: khách tìm hàng và đặt COD; nhân viên xử lý đơn/kho; quản lý đọc báo cáo có nguồn, duyệt trước khi gửi. Đây là **portfolio MVP/DEMO**, chưa chứng nhận production hoặc xác thực nhu cầu với cửa hàng thật.
+RetailOps AI là nền tảng bán lẻ local-first cho siêu thị mini Việt Nam. Nhánh `main` chạy catalog LIVE theo mặc định. DEMO và TEST có database riêng. Dữ liệu hiện hành có nguồn tham chiếu và vẫn cần giá bán duyệt cùng tồn kho có chứng từ để mở đặt hàng.
 
 [Release V2 audit/checklist](docs/RELEASE_AUDIT_V2.md) · [Handoff](docs/PROGRESS.md) · [BRD](docs/BUSINESS_REQUIREMENTS.md) · [Roadmap](docs/ROADMAP.md) · [Release V1](docs/RELEASE_AUDIT.md)
 
@@ -76,7 +76,7 @@ OpenClaw thật chạy loopback **18789**, plugin ở `openclaw/retailops`. Ch�
 |---|---|
 | Historical/replay | UCI Online Retail II, GBP; SHA workbook + sheet + row, active snapshot, giữ lặp hợp lệ; loại China/Hong Kong/Macau theo cấu hình |
 | Reference | 118 SKU Open Food Facts/Open Prices; license/attribution, barcode, ngày quan sát/provenance; giá tham chiếu không phải giá bán |
-| LIVE retail | Chứng từ nghiệp vụ được xác nhận; hiện 0 đơn/movement/giá bán, chưa có hàng đủ điều kiện bán |
+| LIVE retail | Snapshot 11/12/2026 có 118 SKU, 48 giá tham chiếu, 102 ảnh và 76 quy cách. Giá bán duyệt, biến động kho và đơn hàng đều bằng 0 |
 | DEMO | `retailops_demo`: metadata nguồn thật; **giá/tồn/PO/lô/đơn/COD mô phỏng**, banner rõ; không thu tiền thật |
 | TEST/sandbox | Fixture tổng hợp riêng cho concurrency, lỗi và checkout; không customer export vào Git |
 
@@ -97,17 +97,24 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 docker compose -p retailops_ai up -d db
 ```
 
-Tại checkout nhánh release, `$root` chứa `.venv` và `.env`; với worktree, trỏ về workspace chính:
+Mở PowerShell tại workspace chính trên nhánh `main`. Các lệnh sau áp dụng cho máy đã có script vận hành local và các volume hiện hành.
 
 ```powershell
-$root = (Get-Location).Path
-./scripts/demo.ps1 -Action init -Root $root -Revision release/portfolio-v2
-./scripts/demo.ps1 -Action bootstrap -Root $root -Revision release/portfolio-v2
-./scripts/demo.ps1 -Action start -Root $root -Revision release/portfolio-v2 -NoBrowser
-./scripts/demo.ps1 -Action status -Root $root -Revision release/portfolio-v2
+git switch main
+.\start.ps1 -Revision main -StartAutomation -NoBrowser
+.\status.ps1 -Revision main
+.\stop.ps1 -Revision main
 ```
 
-Bootstrap hỏi mật khẩu ẩn cho `demo-admin`, không password mặc định. Máy mới có catalog trống; repo không chứa dataset/dump. Nhập và duyệt nguồn theo [catalog runbook](docs/OPERATING_CATALOG.md), rồi seed theo [DEMO runbook](docs/DEMO_ENVIRONMENT.md). Không tự tái tạo snapshot 118 SKU nếu nguồn chưa được nhập. [TEST fixture](docs/OPENCLAW_OPERATIONS.md#runbook) cho phép thử checkout riêng.
+Storefront LIVE ở `http://127.0.0.1:4173/#/store`, Admin ở `http://127.0.0.1:4173/#/admin/catalog`, API cổng 8000 và n8n cổng 5678. Cài đặt trên máy mới bắt đầu với catalog trống. Quy trình nhập nguồn, DEMO và TEST nằm trong các tài liệu vận hành. [Catalog](docs/OPERATING_CATALOG.md) · [DEMO](docs/DEMO_ENVIRONMENT.md) · [TEST](docs/OPENCLAW_OPERATIONS.md#runbook)
+
+### Duyệt giá bán hàng loạt
+
+1. Đăng nhập bằng tài khoản Admin cá nhân và mở **Danh sách sản phẩm**.
+2. Bật **Có giá tham chiếu, chờ duyệt giá bán** rồi bấm **Lọc**.
+3. Bấm **Chọn 48 giá tham chiếu trên trang** để chọn toàn bộ snapshot hiện tại, hoặc **Chọn duyệt giá** từng dòng để chọn một phần. Số trên nút thay đổi khi dữ liệu thay đổi.
+4. Nếu muốn dùng số tham khảo để bắt đầu, bấm **Điền giá tham chiếu vào bản nháp để chỉnh sửa**. Kiểm tra đơn vị bán, sửa từng mức giá VND và nhập **Bằng chứng duyệt chung**.
+5. Bấm **Duyệt … giá bán** và xác nhận số lượng trong hộp thoại. Kiểm lại giá bán trên trang chi tiết Storefront. Sản phẩm mở đặt hàng khi có cả giá đã duyệt và tồn đủ điều kiện.
 
 | Runtime DEMO trên máy bàn giao | Địa chỉ |
 |---|---|
