@@ -1142,7 +1142,7 @@
         "height": 435,
         "width": 1020,
         "color": 4,
-        "content": "## Data automation · staging acceptance\nAuthenticated manual webhook: body.source = prices | off | both. HTTPX worker normalizes GTIN, deduplicates, verifies image pixels, checkpoints proposals, and logs real HTTP outcomes. Admin approves a payload/base-version/image digest in Thu thập dữ liệu. LIVE collection writes staging/provenance only; no automatic publish, selling-price/stock/order writes or Telegram. Schedules remain disabled."
+        "content": "## Data automation · staging acceptance\nAuthenticated manual webhook: body.source = prices | off | both | vn. HTTPX worker normalizes GTIN, deduplicates, verifies image pixels, checkpoints proposals, and logs real HTTP outcomes. VN mode reads public Genshai price facts with robots/GTIN/package/brand checks and stores no retailer HTML or images. Admin approves a payload/base-version/image digest in Thu thập dữ liệu. LIVE collection writes staging/provenance only; no automatic publish, selling-price/stock/order writes or Telegram. Schedules remain disabled."
       }
     },
     {

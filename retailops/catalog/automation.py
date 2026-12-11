@@ -27,7 +27,7 @@ def event(db, run_id, stage, detail):
 
 
 class CollectionRequest(Input):
-    source: Literal['both', 'off', 'prices'] = 'both'
+    source: Literal['both', 'off', 'prices', 'vn'] = 'both'
     barcodes: list[str] | None = Field(default=None, min_length=1, max_length=500)
     key: UUID | None = None
 
@@ -56,7 +56,7 @@ def queue(db, actor, body):
         raise HTTPException(409, 'Pipeline chỉ chạy trên DEMO, LIVE staging hoặc TEST có kiểm soát')
     # LIVE Master/UI defaults to the current catalog scope. This prevents a broad
     # country search from silently missing the 118 published GTINs.
-    if live_staging and body.barcodes is None and body.source in ('off', 'both'):
+    if live_staging and body.barcodes is None and body.source in ('off', 'both', 'vn'):
         codes = [row['barcode'] for row in db.execute(
             "SELECT barcode FROM retail.products WHERE active AND barcode IS NOT NULL ORDER BY barcode"
         ).fetchall()]
@@ -65,8 +65,8 @@ def queue(db, actor, body):
         body = body.model_copy(update={'barcodes': codes})
     with db.transaction():
         if body.barcodes is not None:
-            if body.source not in ('off', 'both'):
-                raise HTTPException(422, 'Đối chiếu GTIN chỉ dùng nguồn OFF hoặc OFF + Open Prices')
+            if body.source not in ('off', 'both', 'vn'):
+                raise HTTPException(422, 'Đối chiếu GTIN chỉ dùng OFF, Open Prices hoặc nguồn giá VN')
             db.execute('SELECT pg_advisory_xact_lock(410142)')
             selection = {'purpose': 'catalog_standardization', 'barcodes': body.barcodes,
                          'request_key': str(body.key) if body.key else None}

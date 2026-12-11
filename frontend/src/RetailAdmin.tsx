@@ -230,6 +230,7 @@ export function CatalogPanel({ token, revision, action, facets, sources, admin }
       product_id, version: item.version, amount_vnd: Number(item.amount),
     }))
     if (!evidence || items.some(item => !Number.isInteger(item.amount_vnd) || item.amount_vnd <= 0)) return
+    if (!window.confirm(`Xác nhận duyệt ${items.length} giá bán VND đã kiểm tra? Giá tham chiếu chỉ là nguồn đối chiếu.`)) return
     if (await action("prices/bulk", json({ items, evidence }))) {
       setSelectedPrices({})
       setPriceEvidence("")
@@ -255,6 +256,11 @@ export function CatalogPanel({ token, revision, action, facets, sources, admin }
       {admin && Object.keys(selectedPrices).length > 0 && <form className="retail-form" onSubmit={approvePrices}>
         <h3>Duyệt giá bán hàng loạt</h3>
         <p>Admin nhập giá VND theo từng SKU. Giá tham chiếu chỉ là bằng chứng, không được tự chuyển thành giá bán.</p>
+        <button type="button" className="button secondary" onClick={() => setSelectedPrices(current =>
+          Object.fromEntries(Object.entries(current).map(([id, item]) => [id, {
+            ...item, amount: item.reference_vnd !== null ? String(item.reference_vnd) : item.amount,
+          }]))
+        )}>Điền giá tham chiếu vào bản nháp để chỉnh sửa</button>
         {Object.entries(selectedPrices).map(([id, item]) => <label key={id}>{item.label} · {item.sku} · phiên bản {item.version}
           {item.reference_vnd !== null && <small>Giá tham chiếu {vnd(item.reference_vnd)} · chỉ là gợi ý nháp</small>}
           <input type="number" min={1} max={9999999999} required value={item.amount}

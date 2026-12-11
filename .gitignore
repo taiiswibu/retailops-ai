@@ -46,4 +46,5 @@ output/playwright/
 output/catalog-standardization/
 output/storefront-redesign/
 output/consolidated/
+/output/live-catalog-audit/
 .playwright-cli/

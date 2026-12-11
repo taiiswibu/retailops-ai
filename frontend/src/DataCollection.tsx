@@ -33,6 +33,7 @@ export function DataCollection({token, admin}:{token:string;admin:boolean}) {
       <option value="prices">Open Prices · giá VND/VN và sản phẩm đúng barcode</option>
       <option value="off">Open Food Facts · catalog Việt Nam</option>
       <option value="both">Open Food Facts + Open Prices</option>
+      <option value="vn">Genshai · giá tham chiếu Việt Nam đúng barcode</option>
     </select></label>
     <p><a href="https://openfoodfacts.github.io/openfoodfacts-server/api/" target="_blank" rel="noreferrer">Open Food Facts</a> ·
       <a href="https://openfoodfacts.github.io/open-prices/guides/data/" target="_blank" rel="noreferrer">Open Prices</a> · ODbL, ảnh CC BY-SA. Tên Việt/quy cách/giá có thể thiếu.</p>

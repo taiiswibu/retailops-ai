@@ -16,6 +16,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from retailops.commerce.auth import database
+from retailops.catalog import vn_retail
 
 OFF = "https://world.openfoodfacts.org"
 PRICES = "https://prices.openfoodfacts.org"
@@ -233,6 +234,8 @@ class Collector:
 
     def collect_targets(self, codes):
         """Exact-GTIN bulk lookup using the same fetch, checkpoints and proposal queue."""
+        if self.selection == 'vn':
+            return self.collect_vn_targets(codes)
         for index in range(0, len(codes), PAGE_SIZE):
             group = codes[index:index + PAGE_SIZE]
             key = 'gtins:' + stable_hash(group)
@@ -251,6 +254,58 @@ class Collector:
         # `both` mode, retain the same GTIN scope while adding only exact
         # VND/VN observations from the documented Open Prices pages.
         rows = self.collect_price_pages() if self.selection == 'both' else []
+        self.finish(rows)
+
+    def collect_vn_targets(self, codes):
+        """Master's existing job/checkpoint/review path for Vietnamese retailer facts."""
+        try:
+            policy, robots_hash = vn_retail.robots(self.client)
+        except httpx.TransportError as error:
+            raise CollectionError('vn_robots_transport') from error
+        self.db.execute('UPDATE open_catalog.crawl_runs SET requests=requests+1 WHERE id=%s', (self.run_id,))
+        rows = []
+        for code in codes:
+            source = self.db.execute('''SELECT * FROM open_catalog.product_sources
+                WHERE barcode=%s ORDER BY collected_at DESC LIMIT 1''', (code,)).fetchone()
+            if source:
+                self.db.execute('''INSERT INTO open_catalog.product_sources
+                    (run_id,barcode,source_id,name,name_vi,brand,category,description,package,unit,
+                     image_url,source_url,content_hash,collected_at)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING''',
+                    (self.run_id,code,source['source_id'],source['name'],source['name_vi'],source['brand'],
+                     source['category'],source['description'],source['package'],source['unit'],
+                     source['image_url'],source['source_url'],source['content_hash'],source['collected_at']))
+            saved = self.db.execute("""SELECT payload FROM open_catalog.raw_pages
+                WHERE run_id=%s AND source='genshai' AND page=%s""", (self.run_id,code)).fetchone()
+            if saved:
+                observation = saved['payload']
+            else:
+                time.sleep(max(0, 0.6 - (time.monotonic() - self.last_request)))
+                self.last_request = time.monotonic()
+                self.db.execute('UPDATE open_catalog.crawl_runs SET requests=requests+1 WHERE id=%s', (self.run_id,))
+                try:
+                    observation = vn_retail.product(self.client, code, policy)
+                except httpx.TransportError as error:
+                    raise CollectionError('vn_product_transport') from error
+                observation['robots_sha256'] = robots_hash
+                self.save_raw('genshai', code, observation)
+            if observation['status'] != 'candidate' or not source:
+                continue
+            live = self.db.execute('''SELECT r.package,b.name AS brand FROM retail.products p
+                JOIN retail.revisions r ON r.product_id=p.id AND r.version=p.published_version
+                LEFT JOIN retail.brands b ON b.id=r.brand_id WHERE p.barcode=%s AND p.active''', (code,)).fetchone()
+            if not live or code == '6940188813181':
+                continue
+            unit = vn_retail.quantity(live['package'])
+            source_unit = observation['package_in_title']
+            brand = re.sub(r'[^a-z0-9]', '', unicodedata.normalize('NFKD', live['brand'] or '').lower())
+            identity = re.sub(r'[^a-z0-9]', '', unicodedata.normalize('NFKD',
+                              observation['title'] + ' ' + observation['brand']).lower())
+            if not source_unit or (unit and tuple(source_unit) != unit) or not brand or brand not in identity:
+                continue
+            price_id = int.from_bytes(hashlib.sha256(code.encode()).digest()[:8], 'big') & ((1 << 63) - 1)
+            observed_on = date.fromisoformat(observation['fetched_at'][:10])
+            rows.append((price_id,code,Decimal(observation['reference_vnd']),None,observed_on,observation['url']))
         self.finish(rows)
 
     def collect_price_pages(self):
@@ -279,7 +334,7 @@ class Collector:
         with self.db.transaction():
             matched = unmatched = rejected = 0
             for row in rows:
-                parsed = parse_price(row)
+                parsed = row if self.selection == 'vn' else parse_price(row)
                 if parsed is None:
                     rejected += 1
                     continue
