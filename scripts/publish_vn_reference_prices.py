@@ -18,7 +18,7 @@ from retailops.catalog.collect import stable_hash
 from retailops.load import connect
 from retailops.store.catalog import Revision, Release, locked_product, save_revision, publish_release, record_audit
 from retailops.store.catalog_quality import approved_price_binding
-from retailops.catalog.vn_retail import BASE, quantity
+from retailops.catalog.vn_retail import BASE, quantity, package_compatible
 
 
 EVIDENCE = Path('output/live-catalog-audit/genshai-evidence.json')
@@ -48,9 +48,7 @@ def assess(db, item):
     captured = datetime.fromisoformat(item['fetched_at'])
     if (captured.tzinfo is None or not 0 <= (datetime.now(timezone.utc)-captured).total_seconds() <= 86400):
         return None, 'Price observation stale or future dated'
-    catalog_unit = quantity(row['package'])
-    source_unit = tuple(item['package_in_title']) if item['package_in_title'] else None
-    if not source_unit or (catalog_unit and catalog_unit != source_unit):
+    if not package_compatible(row['package'], item['title']):
         return None, 'Catalog and retailer package differ or no physical unit'
     brand = plain(row['brand'])
     retail_identity = plain(item['title'] + ' ' + item['brand'])

@@ -42,6 +42,10 @@ def test_exact_gtin_price_and_units():
     assert item['package_in_title'] == (270, 'g')
     assert vn_retail.quantity('1 l') == (1000, 'ml')
     assert vn_retail.quantity('220 ml') != vn_retail.quantity('270 g')
+    assert not vn_retail.package_compatible('4 × 180 ml', 'Sữa hộp 180ml')
+    assert not vn_retail.package_compatible(None, 'Lốc 4 x 180ml')
+    assert vn_retail.package_compatible(None, 'Bia 333 lon 330ml')
+    assert vn_retail.package_compatible('270 g', 'Tương ớt 270g')
 
 
 def test_wrong_variant_and_rate_control_stop():

@@ -24,6 +24,21 @@ def quantity(value):
             'g' if unit in {'kg', 'g'} else 'ml')
 
 
+def package_compatible(catalog, retailer_title):
+    """One retail unit must not silently match the first unit of a multipack."""
+    if re.search(r'\d\s*[x×*]\s*\d|\b(?:lốc|thùng|combo)\s*\d+',
+                 retailer_title or '', re.I):
+        return False
+    source_unit = quantity(retailer_title)
+    if not source_unit:
+        return False
+    if not catalog:
+        return True
+    if re.search(r'\d\s*[x×*]\s*\d|\+', catalog, re.I):
+        return False
+    return quantity(catalog) == source_unit
+
+
 def robots(client):
     response = client.get(BASE + '/robots.txt', headers={'User-Agent': UA, 'Accept': 'text/plain'})
     if response.status_code != 200 or response.url != httpx.URL(BASE + '/robots.txt'):

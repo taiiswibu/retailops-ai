@@ -301,12 +301,10 @@ class Collector:
             if not live or code == '6940188813181':
                 unqualified += 1
                 continue
-            unit = vn_retail.quantity(live['package'])
-            source_unit = observation['package_in_title']
             brand = re.sub(r'[^a-z0-9]', '', unicodedata.normalize('NFKD', live['brand'] or '').lower())
             identity = re.sub(r'[^a-z0-9]', '', unicodedata.normalize('NFKD',
                               observation['title'] + ' ' + observation['brand']).lower())
-            if not source_unit or (unit and tuple(source_unit) != unit) or not brand or brand not in identity:
+            if not vn_retail.package_compatible(live['package'], observation['title']) or not brand or brand not in identity:
                 unqualified += 1
                 continue
             price_id = int.from_bytes(hashlib.sha256(code.encode()).digest()[:8], 'big') & ((1 << 63) - 1)

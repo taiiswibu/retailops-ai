@@ -23,7 +23,7 @@ def collect(row, client, policy):
     catalog_package = quantity(row['package'])
     source_package = item['package_in_title']
     item['catalog_package'] = catalog_package
-    item['status'] = 'candidate' if source_package and (catalog_package is None or source_package == catalog_package) else 'review_package'
+    item['status'] = 'candidate' if vn_retail.package_compatible(row['package'], item['title']) else 'review_package'
     item['currency'] = 'VND'
     item['price_type'] = 'retailer public reference; not cost or approved sale price'
     return item
