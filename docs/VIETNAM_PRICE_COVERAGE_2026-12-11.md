@@ -67,6 +67,8 @@ TEST lô44: publish44, reference92, package97; SHA toàn bộ48 dòng sale_price
 
 Ổ C có lúc còn khoảng200MB, các truy vấn/`createdb` và Docker exec treo. Đã chuyển nguyên cache npm sang `output/local-cache-relocation/npm-cache` trên ổ D; cache được giữ lại, không xóa dataset/backup/volume. Sau đó ổ C vẫn chỉ còn vài trămMB. `docker desktop restart --timeout 45` thất bại ở bước stop; Docker báo `stopping`. Đã yêu cầu chủ máy giải phóng5–10GB; không force-kill WSL, reset database hay tuyên bố các kiểm tra treo là PASS. Cần phục hồi runtime, xác minh baseline LIVE, chạy lại phần TEST cuối và backup/restore gate trước publication.
 
+Kiểm tra API read-only cuối lúc23:30 ngày11/12/2026: cả `GET /api/v1/store/status`, `GET /api/v1/store/products?q=8935049510161` và `GET /api/v1/store/staff/products` đều ReadTimeout5s. Runtime hiện không đủ điều kiện nghiệm thu. Đã dừng launcher tạo/restore TEST đang treo và runner regression; không có LIVE publication được xếp chờ. Evidence: `price-research/runtime-api-check.json`. Các thay đổi unit provenance và thứ tự advisory lock sau checkpoint TEST cần chạy lại hồi quy trên PostgreSQL khi runtime phục hồi.
+
 ## 24 SKU còn thiếu evidence giá
 
 | Barcode | Hàng / thiếu bằng chứng |
