@@ -178,7 +178,7 @@ _JOINS = """
 
 
 def search(db, *, public=True, q="", category=None, brand=None, product_id=None, limit=30, offset=0, state=None,
-           budget=None, priced_only=False, reference_pending=False):
+           budget=None, priced_only=False, reference_pending=False, sale_missing=False):
     version = "p.published_version" if public else "p.current_version"
     evidence = "" if public else ", s.evidence AS source_evidence"
     return db.execute(f"""
@@ -201,13 +201,14 @@ def search(db, *, public=True, q="", category=None, brand=None, product_id=None,
           AND (%(budget)s::bigint IS NULL OR price.amount_vnd <= %(budget)s)
           AND (NOT %(priced)s OR price.amount_vnd IS NOT NULL)
           AND (NOT %(reference_pending)s OR (r.reference_vnd IS NOT NULL AND price.amount_vnd IS NULL))
+          AND (NOT %(sale_missing)s OR price.amount_vnd IS NULL)
         ORDER BY CASE WHEN p.sku=upper(%(q)s) OR p.barcode=%(q)s THEN 0 ELSE 1 END,
           CASE WHEN %(public)s THEN (p.active AND p.published_version=r.version
             AND price.amount_vnd IS NOT NULL AND coalesce(stock.quantity,0)>0) ELSE false END DESC,p.sku
         LIMIT %(limit)s OFFSET %(offset)s
     """, {"public": public, "q": q.strip(), "category": category, "brand": brand, "product": product_id,
           "limit": limit, "offset": offset, "state": state, "budget": budget, "priced": priced_only,
-          "reference_pending": reference_pending}).fetchall()
+          "reference_pending": reference_pending, "sale_missing": sale_missing}).fetchall()
 
 
 def record_audit(db, actor, action, product_id=None, version=None, detail=None):
@@ -315,9 +316,9 @@ def open_data(db: DB, offset: Offset = 0):
 def admin_products(db: DB, role: Staff, q: Annotated[str, Query(max_length=120)] = "",
                    category: UUID | None = None, brand: UUID | None = None, limit: Limit = 20, offset: Offset = 0,
                    state: Annotated[str | None, Query(pattern="^(draft|published|retired)$")] = None,
-                   reference_pending: bool = False):
-    rows = search(db, public=reference_pending, q=q, category=category, brand=brand, state=state,
-                  limit=limit + 1, offset=offset, reference_pending=reference_pending)
+                   reference_pending: bool = False, sale_missing: bool = False):
+    rows = search(db, public=reference_pending or sale_missing, q=q, category=category, brand=brand, state=state,
+                  limit=limit + 1, offset=offset, reference_pending=reference_pending, sale_missing=sale_missing)
     return {"items": rows[:limit], "has_more": len(rows) > limit}
 
 

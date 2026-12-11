@@ -259,6 +259,7 @@ export function CatalogPanel({ token, revision, action, facets, sources, admin }
         <Select label="Trạng thái" name="state"><option value="">Tất cả</option><option value="draft">Nháp</option>
           <option value="published">Đã công bố</option><option value="retired">Ngừng bán</option></Select>
         {admin && <label><input type="checkbox" name="reference_pending" value="true" /> Có giá tham chiếu, chờ duyệt giá bán</label>}
+        {admin && <label><input type="checkbox" name="sale_missing" value="true" /> Chưa có giá bán, kể cả thiếu tham chiếu</label>}
         <button className="button primary">Lọc</button>
       </FilterBar>
       {Object.keys(selected).length > 0 && <form className="retail-form" onSubmit={release}>
