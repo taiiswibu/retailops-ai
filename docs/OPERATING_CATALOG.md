@@ -1,5 +1,7 @@
 # Catalog vận hành và chuyển đổi dữ liệu
 
+Cập nhật 11/12/2026: [baseline LIVE hiện tại và nghiệm thu preview lô giá](CATALOG_SALES_READINESS.md). Đã có48giá bán được Admin duyệt ở phiên trước; đợt này giữ nguyên. Mọi lô mới cần bằng chứng/lý do, xem trước toàn bộ và Admin xác nhận riêng.
+
 Cập nhật 07/12/2026: [kiểm tra toàn bộ 118 SKU, nguồn khảo sát, số đo trước/sau và giới hạn](CATALOG_QUALITY.md). Các số pilot bên dưới giữ làm bằng chứng lịch sử.
 
 ## Quyết định

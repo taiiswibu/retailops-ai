@@ -681,9 +681,11 @@ export function AdminPortal({ environment }: { environment?: EnvironmentStatus }
     setError("");
     setNotice("");
     try {
-      await store(path, init, token);
+      const result = await store<{approved?:number;replayed?:number|boolean} | undefined>(path, init, token);
       refresh((v) => v + 1);
-      setNotice("Đã hoàn tất yêu cầu.");
+      setNotice(path === "staff/prices/bulk" && typeof result?.approved === "number"
+        ? `Đã duyệt ${result.approved} giá; ${result.replayed ?? 0} giá replay. Lô đã được ghi nhận.`
+        : path.includes("/receipt-import/confirm") && result?.replayed === true ? "Phiếu đã được ghi trước đó; không tạo thêm tồn." : "Đã hoàn tất yêu cầu.");
       return true;
     } catch (e) {
       setError((e as Error).message);

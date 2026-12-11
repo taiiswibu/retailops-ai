@@ -17,7 +17,12 @@ from retailops.store.images import check_image, ImageCheckError
 
 SQL = """
 SELECT row_to_json(x) FROM (
- SELECT p.sku,p.barcode,p.id,p.published_version,r.name,r.name_vi,r.package,
+ SELECT p.sku,p.barcode,p.id,p.published_version,p.current_version,p.stock_unit,
+        p.expiry_required,p.expiry_policy_confirmed,r.name,r.name_vi,r.package,
+        sale.amount_vnd AS sale_vnd,coalesce(inv.on_hand,0) AS on_hand,
+        coalesce(inv.reserved,0) AS reserved,coalesce(inv.sellable,0) AS sellable,
+        (sale.amount_vnd IS NOT NULL AND coalesce(inv.sellable,0)>0) AS can_order,
+        (SELECT count(*) FROM retail.supplier_products sp WHERE sp.product_id=p.id) AS suppliers,
         b.name AS brand,c.name AS category,r.image_url,r.image_sha256,
         r.image_checked_at,r.reference_vnd,r.price_observed_on,r.reference_url,
         r.source_item_url,r.observed_at,
@@ -34,6 +39,11 @@ SELECT row_to_json(x) FROM (
  LEFT JOIN retail.brands b ON b.id=r.brand_id
  LEFT JOIN retail.categories c ON c.id=r.category_id
  LEFT JOIN retail.sources s ON s.id=r.source_id
+ LEFT JOIN retail.inventory_balances inv ON inv.product_id=p.id
+ LEFT JOIN LATERAL (
+   SELECT amount_vnd FROM retail.sale_prices WHERE product_id=p.id AND version=p.published_version
+   ORDER BY approved_at DESC,id DESC LIMIT 1
+ ) sale ON true
  LEFT JOIN LATERAL (
    SELECT ps.* FROM open_catalog.product_sources ps
    WHERE ps.barcode=p.barcode ORDER BY ps.collected_at DESC LIMIT 1
@@ -76,8 +86,8 @@ def main():
     parser.add_argument('--out', type=Path, default=Path('output/live-catalog-audit'))
     args = parser.parse_args()
     rows = query_live()
-    if len(rows) != 118 or len({row['barcode'] for row in rows}) != 118:
-        raise RuntimeError('LIVE cardinality/GTIN changed: inspect before reporting')
+    if not rows or len({row['sku'] for row in rows}) != len(rows):
+        raise RuntimeError('LIVE is empty or has duplicate SKU: inspect before reporting')
     checks = {}
     if args.verify_images:
         with ThreadPoolExecutor(max_workers=4) as pool:
@@ -115,6 +125,16 @@ def main():
                                 'database': 'retailops', 'products': rows},
                                ensure_ascii=False, indent=2), encoding='utf-8')
     summary = {'total': len(rows),
+               'database': 'retailops', 'environment': 'LIVE',
+               'sale_prices': sum(r['sale_vnd'] is not None for r in rows),
+               'sellable_skus': sum(r['sellable'] > 0 for r in rows),
+               'can_order': sum(r['can_order'] for r in rows),
+               'with_name_vi': sum(bool(r['name_vi']) for r in rows),
+               'with_brand': sum(bool(r['brand']) for r in rows),
+               'with_category': sum(bool(r['category']) for r in rows),
+               'missing_evidence_skus': sum(bool(r['missing']) for r in rows),
+               'pending_admin_price': sum(r['reference_vnd'] is not None and r['sale_vnd'] is None for r in rows),
+               'pending_receipt_documents': sum(r['sellable'] == 0 for r in rows),
                'reference_prices': sum(r['reference_vnd'] is not None for r in rows),
                'with_images': sum(r['image_url'] is not None for r in rows),
                'with_package': sum(r['package'] is not None for r in rows),

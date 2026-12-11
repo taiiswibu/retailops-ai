@@ -32,6 +32,7 @@ from retailops.store.admin import router as admin_router
 from retailops.store.catalog import router as store_catalog_router
 from retailops.store.operations import router as store_operations_router
 from retailops.store.inventory import router as inventory_router
+from retailops.store.receipt_import import router as receipt_import_router
 from retailops.store.inventory import service_router as inventory_service_router
 from retailops.store.stock import expiration_worker
 from retailops.store.stocktaking import router as stocktaking_router
@@ -79,6 +80,7 @@ from retailops.store.payment_routes import router as payment_router
 app.include_router(payment_router)
 app.include_router(staff_router)
 app.include_router(inventory_router)
+app.include_router(receipt_import_router)
 app.include_router(inventory_service_router)
 app.include_router(stocktaking_router)
 app.include_router(inventory_analysis_router)

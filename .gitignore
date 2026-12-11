@@ -40,6 +40,7 @@ dist-demo/
 .idea/
 
 # Testing
+/output/
 playwright-report/
 test-results/
 output/playwright/

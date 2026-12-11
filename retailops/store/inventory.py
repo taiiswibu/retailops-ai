@@ -226,6 +226,23 @@ class GoodsReceipt(Input):
     items: list[ReceiptLine] = Field(min_length=1,max_length=100)
 
 
+def validate_receipt_line(item, line, product, today):
+    """Shared gate for manual receipt and CSV preview/confirmation."""
+    if not line or item.received != item.accepted + item.rejected:
+        raise HTTPException(422, "Dòng PO không hợp lệ hoặc nhận khác chấp nhận + từ chối")
+    if item.received > line['ordered'] - line['received']:
+        raise HTTPException(409, "Số nhận vượt số còn được nhận trên PO")
+    if item.unit_cost_vnd != line['unit_cost_vnd']:
+        raise HTTPException(409, "Giá nhập khác PO đã duyệt; cần PO bổ sung")
+    if item.accepted and not product['expiry_policy_confirmed']:
+        raise HTTPException(409, "Quản lý cần xác nhận chính sách hạn sử dụng cho SKU trước khi nhận hàng")
+    if (item.accepted and product['expiry_required'] and not item.expires_on
+        or item.manufactured_on and item.manufactured_on > today
+        or item.expires_on and item.manufactured_on and item.expires_on < item.manufactured_on
+        or item.accepted and item.expires_on and item.expires_on < today):
+        raise HTTPException(422, "Thiếu hạn bắt buộc hoặc ngày sản xuất/hạn dùng không hợp lệ")
+
+
 @router.post("/purchases/{purchase_id}/receipts",status_code=201)
 def receive_goods(purchase_id: UUID, body: GoodsReceipt, db: DB, role: Staff):
     fingerprint = digest({"purchase":str(purchase_id),**body.model_dump(mode='json')})
@@ -250,20 +267,10 @@ def receive_goods(purchase_id: UUID, body: GoodsReceipt, db: DB, role: Staff):
         today = db.execute("SELECT (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date AS day").fetchone()['day']
         for item in body.items:
             line = lines.get(str(item.purchase_item_id))
-            if not line or item.received != item.accepted+item.rejected:
-                raise HTTPException(422,"Dòng PO không hợp lệ hoặc nhận khác chấp nhận + từ chối")
-            if item.received > line['ordered']-line['received']:
-                raise HTTPException(409,"Số chấp nhận vượt PO; tạo PO bổ sung để duyệt ngoại lệ")
-            if item.unit_cost_vnd != line['unit_cost_vnd']:
-                raise HTTPException(409,"Giá nhập khác PO đã duyệt; cần PO bổ sung")
+            if not line:
+                raise HTTPException(422, "Dòng PO không hợp lệ")
             product = required(db,"SELECT expiry_required,expiry_policy_confirmed FROM retail.products WHERE id=%s",(line['product_id'],))
-            if item.accepted and not product['expiry_policy_confirmed']:
-                raise HTTPException(409,'Quản lý cần xác nhận chính sách hạn sử dụng cho SKU trước khi nhận hàng')
-            if (item.accepted and product['expiry_required'] and not item.expires_on
-                or item.manufactured_on and item.manufactured_on>today
-                or item.expires_on and item.manufactured_on and item.expires_on<item.manufactured_on
-                or item.accepted and item.expires_on and item.expires_on<today):
-                raise HTTPException(422,"Thiếu hạn bắt buộc hoặc ngày sản xuất/hạn dùng không hợp lệ")
+            validate_receipt_line(item, line, product, today)
             received = db.execute("""INSERT INTO retail.receipt_items(receipt_id,purchase_item_id,received,accepted,rejected)
                 VALUES (%s,%s,%s,%s,%s) RETURNING id""",(receipt['id'],item.purchase_item_id,item.received,item.accepted,item.rejected)).fetchone()
             if item.accepted:

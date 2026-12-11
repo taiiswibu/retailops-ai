@@ -76,13 +76,15 @@ OpenClaw thật chạy loopback **18789**, plugin ở `openclaw/retailops`. Ch�
 |---|---|
 | Historical/replay | UCI Online Retail II, GBP; SHA workbook + sheet + row, active snapshot, giữ lặp hợp lệ; loại China/Hong Kong/Macau theo cấu hình |
 | Reference | 118 SKU Open Food Facts/Open Prices; license/attribution, barcode, ngày quan sát/provenance; giá tham chiếu không phải giá bán |
-| LIVE retail | Chứng từ nghiệp vụ được xác nhận; hiện 0 đơn/movement/giá bán, chưa có hàng đủ điều kiện bán |
+| LIVE retail | Đo 11/12/2026: 118 SKU, 48 giá bán duyệt; 0 đơn/movement/tồn đủ bán. Giá và tồn mới cần quyết định/chứng từ thật |
 | DEMO | `retailops_demo`: metadata nguồn thật; **giá/tồn/PO/lô/đơn/COD mô phỏng**, banner rõ; không thu tiền thật |
 | TEST/sandbox | Fixture tổng hợp riêng cho concurrency, lỗi và checkout; không customer export vào Git |
 
 HTTPX collector có checkpoint/retry/dedup, ảnh Pillow/SHA → staging → duyệt/reject theo digest/base version → catalog. Crawl không đổi tồn, giá vốn hoặc giá bán. Chưa có feed Việt Nam đủ quyền/độ phủ; không dùng Olist. Quan sát giá cũ không phải giá thị trường hiện tại.
 
 [Data Automation](docs/DATA_AUTOMATION.md) · [Nguồn và quyền](docs/DATA_SOURCES.md) · [DEMO](docs/DEMO_ENVIRONMENT.md)
+
+[Nghiệm thu catalog và bán hàng](docs/CATALOG_SALES_READINESS.md): preview toàn bộ lô giá rồi xác nhận; import CSV theo PO đã duyệt, lỗi từng dòng, digest/replay và stock ledger. Mẫu chứng từ theo PO tải trong Backoffice → Kho → Đơn nhập. Giá tham chiếu chỉ là căn cứ; dữ liệu TEST không nhập vào LIVE. Checklist 118 SKU chờ chứng từ và blocker có owner giữ local trong `output/live-catalog-audit/readiness-after/`.
 
 ## Cài đặt và chạy
 

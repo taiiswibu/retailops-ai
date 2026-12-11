@@ -92,9 +92,57 @@ export function PurchasePage(props: InventoryProps) {
       </div><h3>Phiếu nhận</h3><InventoryTable rows={p.receipts} />{["approved", "partially_received"].includes(p.status) && <ReceiptForm key={`${p.id}-${p.version}`} purchase={p} {...props} />}</Drawer>}</Load>}</>;
 }
 
-function ReceiptForm({ purchase, action }: InventoryProps & { purchase: Purchase }) {
+type ReceiptPreview = { valid: boolean; digest: string; purchase_version: number; items: Row[]; errors: {row: number; message: string}[] };
+function ReceiptCSVImport({ purchase, token, action }: InventoryProps & { purchase: Purchase }) {
+  const [content, setContent] = useState("");
+  const [document, setDocument] = useState("");
+  const [preview, setPreview] = useState<ReceiptPreview | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const base = `staff/inventory/purchases/${purchase.id}/receipt-import/`;
+  async function download() {
+    try {
+      const response = await fetch(`/api/v1/store/${base}template`, {credentials:"same-origin"});
+      if (!response.ok) throw new Error("Chưa tải được mẫu; kiểm tra phiên đăng nhập rồi thử lại.");
+      const url = URL.createObjectURL(await response.blob());
+      const link = window.document.createElement("a"); link.href = url; link.download = "receipt-template.csv"; link.click(); URL.revokeObjectURL(url);
+    } catch (e) { setError((e as Error).message); }
+  }
+  return <details><summary>Nhập phiếu nhận từ CSV</summary>
+    <p>Mỗi tệp tối đa 100 SKU của PO này. Nhập số lượng theo đơn vị tồn; giá nhập lấy từ chứng từ, phải khớp PO. Giữ barcode dạng văn bản. Chưa hỗ trợ tự quy đổi lốc hoặc thùng.</p>
+    <button type="button" onClick={download}>Tải mẫu CSV theo PO</button>
+    <form className="retail-form" onSubmit={async e => {
+      e.preventDefault(); setBusy(true); setError(""); setPreview(null);
+      try { setPreview(await store<ReceiptPreview>(base+"preview", json({content,document}), token)); }
+      catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    }}>
+      <label>Chứng từ cho tệp CSV<input required maxLength={240} value={document} onChange={e => {setDocument(e.target.value);setPreview(null);}} /></label>
+      <label>Tệp CSV UTF-8<input type="file" accept=".csv,text/csv" required disabled={busy} onChange={async e => {
+        setPreview(null); setContent(""); setError(""); const file = e.target.files?.[0];
+        if (!file) return;
+        if (file.size > 1_000_000) {setError("Tệp vượt 1 MB; tách theo PO/chứng từ.");return;}
+        setContent(await file.text());
+      }} /></label>
+      <button disabled={busy || !content}>{busy ? "Đang kiểm tra…" : "Xem trước phiếu CSV"}</button>
+    </form>
+    {error && <p role="alert">{error}</p>}
+    {preview && <section aria-label="Kết quả kiểm tra CSV">
+      <h4>Xem trước {preview.items.length} dòng · PO phiên bản {preview.purchase_version}</h4>
+      <InventoryTable rows={preview.items} />
+      {preview.errors.length > 0 && <ul role="alert">{preview.errors.map((e,i) => <li key={i}>{e.row ? `Dòng ${e.row}: ` : ""}{e.message}</li>)}</ul>}
+      <p>Chỉ xác nhận sau khi đối chiếu toàn bộ dòng với chứng từ thật. Mọi dòng phải hợp lệ; gửi lại cùng phiếu sẽ trả kết quả cũ.</p>
+      <button type="button" disabled={!preview.valid || busy} onClick={async () => {
+        setBusy(true);
+        try { if (await action(base+"confirm", json({content,document,expected_digest:preview.digest}))) {setPreview(null);setContent("");} }
+        finally {setBusy(false);}
+      }}>Xác nhận nhập {preview.items.length} dòng đã kiểm tra</button>
+    </section>}
+  </details>;
+}
+
+function ReceiptForm({ purchase, action, ...props }: InventoryProps & { purchase: Purchase }) {
   const [key] = useState(crypto.randomUUID());
-  return <><h3>Nhận hàng theo lô</h3><p>Hàng từ chối không tăng tồn; giá nhập phải khớp PO.</p><form className="retail-form" onSubmit={async e => {
+  return <><ReceiptCSVImport purchase={purchase} action={action} {...props}/><h3>Nhận hàng theo lô</h3><p>Hàng từ chối không tăng tồn; giá nhập phải khớp PO.</p><form className="retail-form" onSubmit={async e => {
     e.preventDefault(); const f = new FormData(e.currentTarget);
     const items = purchase.items.filter(i => Number(f.get(`${i.id}-received`)) > 0).map(i => ({ purchase_item_id: i.id, received: Number(f.get(`${i.id}-received`)), accepted: Number(f.get(`${i.id}-accepted`)), rejected: Number(f.get(`${i.id}-rejected`)), supplier_lot: f.get(`${i.id}-lot`), manufactured_on: f.get(`${i.id}-manufactured`) || null, expires_on: f.get(`${i.id}-expiry`) || null, unit_cost_vnd: i.unit_cost_vnd }));
     await action(`staff/inventory/purchases/${purchase.id}/receipts`, json({ key, document: f.get("receipt_document"), items }));

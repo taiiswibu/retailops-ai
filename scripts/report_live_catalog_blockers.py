@@ -1,6 +1,7 @@
 """Write one actionable row per LIVE product; no source records enter Git."""
 
 import csv
+import argparse
 import json
 from pathlib import Path
 
@@ -25,14 +26,20 @@ OTHER_RETAIL_CANDIDATES = {
 
 
 def main():
-    audit = json.loads((ROOT / 'per-sku.json').read_text(encoding='utf-8'))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--audit-dir', type=Path, default=ROOT)
+    args = parser.parse_args()
+    audit = json.loads((args.audit_dir / 'per-sku.json').read_text(encoding='utf-8'))
     retailer = json.loads((ROOT / 'genshai-evidence.json').read_text(encoding='utf-8'))
     found = {p['barcode']: p for p in retailer['products']}
+    research = ROOT / 'readiness-research/off-missing-package-observations.json'
+    recent = {p['barcode']: p for p in json.loads(research.read_text(encoding='utf-8'))} if research.exists() else {}
     rows = []
     for item in audit['products']:
         reasons = [reason.replace('nguồn mở đã thu', 'Open Prices staging')
                    for reason in item['blockers']]
         source = found.get(item['barcode'])
+        recheck = recent.get(item['barcode'])
         other_url, other_reason = OTHER_RETAIL_CANDIDATES.get(item['barcode'], ('', ''))
         if item['reference_vnd'] is None:
             if item['barcode'] == '6940188813181':
@@ -52,17 +59,42 @@ def main():
                 reasons.append(f"Genshai: {source['status']}")
             if other_reason:
                 reasons.append(other_reason)
+        missing = list(item['missing'])
+        owners, actions = [], []
+        if missing:
+            owners.append('Admin catalog')
+            actions.append('Đối chiếu exact GTIN/nhãn, quyền nguồn; staging → review → publication')
+        if item.get('sale_vnd') is None:
+            missing.append('approved_sale_price')
+            reasons.append('Chờ Admin quyết định giá' if item['reference_vnd'] else 'Chưa có căn cứ đề xuất giá; không tự đặt giá bán')
+            owners.append('Admin giá')
+            actions.append('Chuẩn bị một lô nháp từ nguồn đủ điều kiện và xác nhận preview')
+        if item.get('sellable', 0) == 0:
+            missing.append('receipt_documents_and_sellable_stock')
+            reasons.append('Chưa có tồn đủ điều kiện; cần chứng từ nhận hàng thật qua PO/receipt/ledger')
+            owners.append('Kho / Mua hàng')
+            actions.append('Bổ sung nhà cung cấp, liên kết SKU, đơn vị, chính sách hạn, PO, chứng từ, lô/hạn, số thực nhận và giá nhập')
         rows.append({'barcode': item['barcode'], 'sku': item['sku'],
                      'name': item['name_vi'] or item['name'],
-                     'missing': ', '.join(item['missing']),
+                     'environment': 'LIVE', 'audited_at': audit['audited_at'],
+                     'published_version': item['published_version'],
+                     'missing': ', '.join(missing),
+                     'owner': '; '.join(owners), 'next_action': '; '.join(actions),
+                     'sources_checked': 'OFF/Open Prices staging; Genshai prior evidence'
+                        + (f"; OFF API recheck HTTP {recheck.get('status', 'transport_error')}" if recheck else '')
+                        + ('; additional candidate (not approved)' if other_url else ''),
+                     'source_checked_at': (recheck or {}).get('observed_at') or (source or {}).get('fetched_at', ''),
                      'blockers': '; '.join(dict.fromkeys(reasons)),
                      'source_url': (source or {}).get('url') or item['candidate_url'] or '',
                      'source_title': (source or {}).get('title') or '',
                      'additional_candidate_url': other_url,
                      'image_url': item['image_url'] or '',
                      'package': item['package'] or '',
-                     'reference_vnd': item['reference_vnd'] or ''})
-    path = ROOT / 'blockers-by-sku.csv'
+                     'reference_vnd': item['reference_vnd'] or '',
+                     'sale_vnd': item.get('sale_vnd') or '',
+                     'sellable': item.get('sellable', 0),
+                     'stock_unit': item.get('stock_unit', '')})
+    path = args.audit_dir / 'blockers-by-sku.csv'
     with path.open('w', encoding='utf-8-sig', newline='') as handle:
         writer = csv.DictWriter(handle, fieldnames=rows[0].keys())
         writer.writeheader()

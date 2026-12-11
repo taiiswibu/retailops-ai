@@ -1,5 +1,7 @@
 # Quản lý kho và nhà cung cấp
 
+Cập nhật 11/12/2026: [nhập CSV theo PO đã duyệt, mô tả cột, preview/digest/replay, kiểm thử và blocker chứng từ LIVE](CATALOG_SALES_READINESS.md). Tải mẫu của chính PO trong giao diện trước khi nhập; không tự tạo dữ liệu nhập hàng từ catalog.
+
 ## Decision card và giới hạn dữ liệu
 
 Personas quản lý, nhập hàng, kho và bán hàng là giả thuyết chưa xác nhận khách hàng.
