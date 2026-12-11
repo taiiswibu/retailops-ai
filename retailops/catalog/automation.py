@@ -46,12 +46,14 @@ class CollectionRequest(Input):
 
 
 def queue(db, actor, body):
-    # This feature is accepted on DEMO first; the older LIVE paths remain unchanged.
+    # Collection writes only open_catalog staging/provenance. Publishing remains an
+    # explicit Admin review, so LIVE may enqueue a source-bound staging run too.
     from retailops.store.catalog_standardization import review_database
     demo = os.getenv('RETAILOPS_DEMO') == '1' and db.info.dbname == 'retailops_demo'
+    live_staging = os.getenv('RETAILOPS_OPERATING_STORE') == '1' and db.info.dbname == 'retailops'
     targeted_test = body.barcodes is not None and db.info.dbname.startswith('retailops_test_') and review_database(db)
-    if not (demo or targeted_test):
-        raise HTTPException(409, 'Pipeline mới chỉ chạy trên DEMO retailops_demo')
+    if not (demo or live_staging or targeted_test):
+        raise HTTPException(409, 'Pipeline chỉ chạy trên DEMO, LIVE staging hoặc TEST có kiểm soát')
     with db.transaction():
         if body.barcodes is not None:
             if body.source != 'off':

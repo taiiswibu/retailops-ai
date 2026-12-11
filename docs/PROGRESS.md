@@ -415,3 +415,9 @@
 - **Nguồn và blocker:** đã rà lại pipeline collector Open Food Facts/Open Prices và khảo sát nguồn Việt Nam. Đi Chợ/Bizmap có API nhưng cần API key/điều khoản riêng; CSDL giá Nhà nước là giá thị trường theo danh mục/kỳ, không phải catalog barcode bán lẻ. Chưa có feed/API Việt Nam được chủ dự án cấp quyền nên chưa thu thập, chưa ghi staging LIVE và chưa tích hợp/ bật lịch n8n cho nguồn mới.
 - **Bước tiếp:** sau khi kiểm tra diff và commit branch `feature/live-catalog-pricing`, restart LIVE đúng revision để nghiệm thu route/UI read-only; tiếp nhận feed/API Việt Nam có quyền hoặc file JSON có provenance để chạy trên TEST trước. Không push/merge, không bật lịch n8n, Telegram thật hoặc thanh toán.
 
+## Live catalog · mở staging cho Master · 2026-12-11
+
+- **Thay đổi:** `retailops/catalog/automation.py` cho phép `retailops` operating store nhận job `prices|off|both` từ Admin hoặc service n8n; collector chỉ ghi `open_catalog` raw/provenance/proposal. Không mở quyền publish cho service, không chuyển giá tham chiếu thành giá bán, không ghi stock/order/payment. UI Data Collection và contract/API nêu rõ LIVE không tự công bố.
+- **Master:** `workflows/MASTER.json` giữ một graph và endpoint `POST /api/v1/store/service/collection/runs`, trả job ID; lịch vẫn disabled, delivery/Telegram không liên quan. Đây là thay đổi gate staging để khớp môi trường LIVE, không phải bật lịch.
+- **Kiểm thử cần chạy:** targeted catalog suite và frontend check/build phải chạy lại sau commit này; sau restart kiểm `api hash`, `LIVE operating`, OpenAPI route và snapshot counts. Chưa chạy collector LIVE vì chưa có feed/API Việt Nam được cấp quyền; không tạo staging run chỉ để làm đẹp số liệu.
+

@@ -26,8 +26,8 @@ export function DataCollection({token, admin}:{token:string;admin:boolean}) {
     catch(e) {setError((e as Error).message)} finally {setBusy(false)}
   }
   return <section className="retail-panel"><h2>Thu thập dữ liệu</h2>
-    <p>API nguồn mở → kiểm tra GTIN, trùng và ảnh → staging → quản lý duyệt → catalog DEMO.
-      Giá tham chiếu không phải giá bán. Lịch tự động đang tắt.</p>
+    <p>API nguồn mở → kiểm tra GTIN, trùng và ảnh → staging → Admin đối chiếu digest → catalog.
+      Giá tham chiếu không phải giá bán; LIVE không tự công bố. Lịch tự động đang tắt.</p>
     <label>Chọn nguồn<select value={source} onChange={e=>setSource(e.target.value)}>
       <option value="prices">Open Prices · giá VND/VN và sản phẩm đúng barcode</option>
       <option value="off">Open Food Facts · catalog Việt Nam</option>

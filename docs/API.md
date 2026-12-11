@@ -98,7 +98,7 @@ Các tuyến dưới đây có tiền tố `/api/v1/store`. Chế độ vận h�
 | `POST /staff/prices/bulk` | Chỉ Admin duyệt 1–500 giá bán VND explicit theo `product_id`, `version`, `amount_vnd` và bằng chứng chung. Tất cả phải là revision đang công bố; transaction nguyên tử, replay cùng số tiền/bằng chứng không tạo dòng lịch sử mới. Không dùng tự động `reference_vnd`. |
 | `/staff/sources`, `POST /staff/import`, `GET /staff/quality`, `/staff/source-runs` | Khai báo nguồn bằng Admin, nhập feed có bằng chứng, kiểm chất lượng và chuyển kết quả crawl sang nháp. |
 | `/staff/summary`, `/staff/reports`, `POST /staff/report`, `POST /staff/reports/{id}/{approve,send}` | Chỉ tổng quan cửa hàng, giữ tách giá trị giữ hàng và doanh thu. Gửi Telegram cần approval. |
-| `POST /service/catalog/runs`, `POST /service/report` | Service token dành cho Master, xếp job hoặc tạo nháp. Không có quyền công bố hoặc gửi Telegram. |
+| `POST /service/catalog/runs`, `POST /service/report` | Service token dành cho Master, xếp job staging hoặc tạo nháp. LIVE collection không có quyền công bố, duyệt giá/tồn/đơn hoặc gửi Telegram. |
 
 [Cách cutover và đối soát](OPERATING_CATALOG.md)
 # Inventory và mua hàng
