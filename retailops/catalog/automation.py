@@ -112,6 +112,18 @@ def resume(run_id: UUID, db: DB, role: Admin):
         return result
 
 
+@router.post('/service/collection/runs/{run_id}/resume', status_code=202)
+def service_resume(run_id: UUID, db: DB, role: Service):
+    """Allow Master to retry a failed staging checkpoint without publish rights."""
+    with db.transaction():
+        run = db.execute('SELECT automation FROM open_catalog.crawl_runs WHERE id=%s FOR UPDATE', (run_id,)).fetchone()
+        if not run or not run['automation']:
+            raise HTTPException(404, 'Không tìm thấy job staging của Master')
+        result = enqueue(db, 'n8n-master', run_id)
+        event(db, run_id, 'resume', 'Master tiếp tục checkpoint; không tải lại trang đã lưu')
+        return result
+
+
 @router.get('/staff/collection')
 def monitoring(db: DB, role: Staff):
     return db.execute("""SELECT r.*,q.received,q.rejected,q.duplicates,q.captured_prices,

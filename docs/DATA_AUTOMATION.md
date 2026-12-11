@@ -31,7 +31,7 @@ Thước đo DoD: lượt thu thập thật có provenance và checkpoint; ảnh
 - New/update chỉ tạo và công bố revision sau duyệt. SKU có giá bán đã duyệt bị chặn khi đổi revision, cần quy trình duyệt giá riêng; không tự mang giá sang phiên bản mới. Item không đổi chỉ làm mới bằng chứng ảnh/audit, không thêm revision. Quyết định lặp trả kết quả cũ, quyết định ngược trả 409.
 - Không xóa SKU vắng khỏi snapshot giới hạn. Không tự sửa tồn, giá bán, giá vốn hoặc đơn. Endpoint tạo job mới chỉ ghi staging trên DEMO hoặc LIVE; không tự công bố và không bật lịch.
 
-API `/api/v1/store`: POST `staff/collection/runs` (`{"source":"prices"}`), GET `staff/collection`, GET `staff/collection/runs/{id}`, POST `staff/collection/runs/{id}/resume`, POST `staff/collection/runs/{id}/items/{barcode}/review` (`digest`, `action=approve|reject`, `note`). n8n dùng POST `service/collection/runs` với service credential. Worker xử lý staging trên DEMO hoặc LIVE; LIVE chỉ ghi `open_catalog` raw/provenance/proposal, không tự công bố, ghi giá bán, tồn hoặc đơn. Mọi publish/revision cần Admin review đúng digest; lịch vẫn tắt.
+API `/api/v1/store`: POST `staff/collection/runs` (`{"source":"prices"}`), GET `staff/collection`, GET `staff/collection/runs/{id}`, POST `staff/collection/runs/{id}/resume`, POST `staff/collection/runs/{id}/items/{barcode}/review` (`digest`, `action=approve|reject`, `note`). n8n dùng POST `service/collection/runs` và POST `service/collection/runs/{id}/resume` với service credential để retry checkpoint lỗi. Worker xử lý staging trên DEMO hoặc LIVE; LIVE chỉ ghi `open_catalog` raw/provenance/proposal, không tự công bố, ghi giá bán, tồn hoặc đơn. Mọi publish/revision cần Admin review đúng digest; lịch vẫn tắt.
 
 ## Chạy lại trên Windows
 

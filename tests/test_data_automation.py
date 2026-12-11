@@ -87,6 +87,18 @@ async def test_source_proposals_review_idempotency_and_guards(operating, monkeyp
         assert rejected.json()['state']=='rejected'
 
 
+@pytest.mark.anyio
+async def test_service_can_resume_only_failed_master_staging(operating):
+    with operating() as db:
+        run = db.execute("INSERT INTO open_catalog.crawl_runs(actor,automation,state) VALUES ('n8n-master',true,'failed') RETURNING id").fetchone()[0]
+    async with client() as api:
+        result = await api.post(f'service/collection/runs/{run}/resume', headers=SERVICE)
+        assert result.status_code == 202
+        assert result.json()['id'] == str(run)
+    with operating() as db:
+        assert db.execute('SELECT state FROM open_catalog.crawl_runs WHERE id=%s', (run,)).fetchone()[0] == 'queued'
+
+
 def test_image_access_block_preserves_product_checkpoint(operating,monkeypatch):
     with operating() as db:
         db.row_factory=dict_row
