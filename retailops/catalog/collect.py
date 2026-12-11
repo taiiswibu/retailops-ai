@@ -247,7 +247,11 @@ class Collector:
             if len({row['code'] for row in rows}) != len(rows):
                 raise CollectionError('off_target_duplicate_gtin')
             self.save_products(key, rows, index // PAGE_SIZE + 2)
-        self.finish([])  # Metadata lookup never fetches or invents prices.
+        # Exact metadata lookup never invents prices. In the explicit LIVE
+        # `both` mode, retain the same GTIN scope while adding only exact
+        # VND/VN observations from the documented Open Prices pages.
+        rows = self.collect_price_pages() if self.selection == 'both' else []
+        self.finish(rows)
 
     def collect_price_pages(self):
         rows = []

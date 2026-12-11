@@ -208,7 +208,7 @@ export function CatalogPanel({ token, revision, action, facets, sources, admin }
   const [query, setQuery] = useState({ params: "", offset: 0 })
   const [expanded, setExpanded] = useState("")
   const [selected, select] = useState<Record<string, number>>({})
-  const [selectedPrices, setSelectedPrices] = useState<Record<string, { sku: string; label: string; version: number; amount: string }>>({})
+  const [selectedPrices, setSelectedPrices] = useState<Record<string, { sku: string; label: string; version: number; amount: string; reference_vnd: number | null }>>({})
   const [priceEvidence, setPriceEvidence] = useState("")
   const rows = useStore<Result<Product>>(`staff/products?${query.params}&offset=${query.offset}`, token, revision)
   function filter(event: FormEvent<HTMLFormElement>) {
@@ -256,6 +256,7 @@ export function CatalogPanel({ token, revision, action, facets, sources, admin }
         <h3>Duyệt giá bán hàng loạt</h3>
         <p>Admin nhập giá VND theo từng SKU. Giá tham chiếu chỉ là bằng chứng, không được tự chuyển thành giá bán.</p>
         {Object.entries(selectedPrices).map(([id, item]) => <label key={id}>{item.label} · {item.sku} · phiên bản {item.version}
+          {item.reference_vnd !== null && <small>Giá tham chiếu {vnd(item.reference_vnd)} · chỉ là gợi ý nháp</small>}
           <input type="number" min={1} max={9999999999} required value={item.amount}
             onChange={event => setSelectedPrices(current => ({ ...current, [id]: { ...current[id], amount: event.target.value } }))} />
         </label>)}
@@ -271,7 +272,7 @@ export function CatalogPanel({ token, revision, action, facets, sources, admin }
             {admin && item.active && item.published_version && item.sale_vnd === null && <button type="button" className="button secondary"
               aria-pressed={selectedPrices[item.id] !== undefined} onClick={() => setSelectedPrices(current => {
                 if (current[item.id]) { const rest = { ...current }; delete rest[item.id]; return rest }
-                return { ...current, [item.id]: { sku: item.sku, label: label(item), version: item.published_version!, amount: "" } }
+                return { ...current, [item.id]: { sku: item.sku, label: label(item), version: item.published_version!, amount: "", reference_vnd: item.reference_vnd } }
               })}>{selectedPrices[item.id] ? "Bỏ chọn giá" : "Chọn duyệt giá"}</button>}
             {item.active && item.current_version !== item.published_version && <button type="button" className="button secondary"
               aria-pressed={selected[item.id] !== undefined} onClick={() => select(current => {
