@@ -6,6 +6,11 @@ from pathlib import Path
 
 
 ROOT = Path('output/live-catalog-audit')
+EXACT_PRICE_BLOCKERS = {
+    '8934680025980': 'Catalog ghi lốc 2 × 200 g + 64 g; trang retailer ghi gói 200 g, không dùng giá cho đơn vị khác',
+    '8935217400058': 'Catalog ghi lốc 4 × 180 ml; trang retailer ghi hộp 180 ml, không dùng giá cho đơn vị khác',
+    '8935217413409': 'Nhãn LIVE ghi sữa chua không đường, retailer ghi vị tự nhiên; cần đối chiếu nhãn và barcode',
+}
 
 
 def main():
@@ -23,7 +28,8 @@ def main():
             elif not source:
                 reasons.append('Chưa có quan sát giá từ Genshai')
             elif source['status'] == 'candidate':
-                reasons.append('Ứng viên Genshai cần đối chiếu thương hiệu/phiên bản trước khi công bố')
+                reasons.append(EXACT_PRICE_BLOCKERS.get(item['barcode'],
+                    'Ứng viên Genshai cần đối chiếu thương hiệu/phiên bản trước khi công bố'))
             elif source['status'] == 'not_found':
                 reasons.append('Genshai không có trang cho barcode này')
             elif source['status'] == 'identity_mismatch':
