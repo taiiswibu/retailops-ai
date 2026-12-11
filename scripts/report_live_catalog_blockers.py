@@ -11,6 +11,17 @@ EXACT_PRICE_BLOCKERS = {
     '8935217400058': 'Catalog ghi lốc 4 × 180 ml; trang retailer ghi hộp 180 ml, không dùng giá cho đơn vị khác',
     '8935217413409': 'Nhãn LIVE ghi sữa chua không đường, retailer ghi vị tự nhiên; cần đối chiếu nhãn và barcode',
 }
+OTHER_RETAIL_CANDIDATES = {
+    '0070074127309': (
+        'https://www.lottemart.vn/vi-nsg/product/ensure-237ml-0070074127309-p83375',
+        'Lotte Mart có mã và quy cách 237 ml. Chưa xác nhận quyền sử dụng dữ liệu nguồn.'),
+    '8934563122201': (
+        'https://www.lottemart.vn/en-vtu/product/hao-hao-big-hot-sour-shrimp-flavor-instant-noodle-100g-8934563122201-p91130',
+        'Lotte Mart ghi Hảo Hảo Big 100 g. Cần ảnh nhãn xác nhận quy cách và kiểm quyền sử dụng.'),
+    '8934673500944': (
+        'https://moonmilk.vn/products/dy-blueberry-collagen-less-sugar-yogurt-vinamilk-100g',
+        'Moonmilk hiển thị hết hàng và tên có (12). Chưa xác minh được đơn vị tính giá và quyền sử dụng.'),
+}
 
 
 def main():
@@ -22,6 +33,7 @@ def main():
         reasons = [reason.replace('nguồn mở đã thu', 'Open Prices staging')
                    for reason in item['blockers']]
         source = found.get(item['barcode'])
+        other_url, other_reason = OTHER_RETAIL_CANDIDATES.get(item['barcode'], ('', ''))
         if item['reference_vnd'] is None:
             if item['barcode'] == '6940188813181':
                 reasons.append('Loại nguồn Trung Quốc theo yêu cầu')
@@ -38,12 +50,15 @@ def main():
                 reasons.append('Quy cách Genshai thiếu hoặc lệch catalog')
             else:
                 reasons.append(f"Genshai: {source['status']}")
+            if other_reason:
+                reasons.append(other_reason)
         rows.append({'barcode': item['barcode'], 'sku': item['sku'],
                      'name': item['name_vi'] or item['name'],
                      'missing': ', '.join(item['missing']),
                      'blockers': '; '.join(dict.fromkeys(reasons)),
                      'source_url': (source or {}).get('url') or item['candidate_url'] or '',
                      'source_title': (source or {}).get('title') or '',
+                     'additional_candidate_url': other_url,
                      'image_url': item['image_url'] or '',
                      'package': item['package'] or '',
                      'reference_vnd': item['reference_vnd'] or ''})
