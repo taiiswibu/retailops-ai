@@ -16,8 +16,8 @@ LIVE trước publication: 118 SKU, 48 giá tham chiếu, 48 giá bán, 76 quy c
 | Runtime LIVE | PostgreSQL accepting connections; API source hash khớp HEAD; frontend/API/n8n healthy | Loopback. Không migration hoặc thay credential/key/volume. |
 | Lô 46 | PASS TEST và publication LIVE: 94 reference, 99 package, giữ 48 sale price | Digest `c05d88691471f9e4b08c34b6f9405e499d87763632f8b4be48854cdecceb721b`. Actor Võ Văn Tài theo xác nhận trong phiên; 46 giá bán vẫn cần Admin. |
 | Nghiên cứu bổ sung |4SKU đã được duyệt riêng và công bố LIVE:94→98reference, giữ48sale/99package | La Vie350ml/Dielac900g/Daisy80g/Danisa681g; digest `2a79166b558d734cbdee1eaf51f8b646df1d5b2795e68770183fdef21052b8d5`. Restore trước lô4 có SHA `1a1f6b33c3776e859db051efc84ccc794aa20826e8e92c18ede1c0af7fc668cb`. |
-| Lô kết hợp 50 | PASS TEST: 98 reference/99 package/48 sale price; 69 observations | Digest `5b8ae4ee751f63c558471e415ff5408d7e5373ccef39f8591a2cb5e59479d333`. 20 SKU chưa đủ bằng chứng giá. Đây không phải số LIVE. |
-| Backup/restore nghiệp vụ | PASS: custom dump mới, restore fresh TEST; mọi bảng retail khớp trước thử | Bỏ data hai bảng historical lớn; không thay thế backup đầy đủ UCI/n8n. Backup local ngoài Git. |
+| Lô kết hợp 50 | PASS TEST: 98 reference/99 package/48 sale price; 69 observations | Digest `5b8ae4ee751f63c558471e415ff5408d7e5373ccef39f8591a2cb5e59479d333`. 20 SKU chưa đủ bằng chứng giá. Đây là kết quả TEST độc lập; số LIVE hiện đã đạt98 qua hai publication riêng. |
+| Backup/restore nghiệp vụ | PASS: custom dump mới, restore fresh TEST; mọi bảng retail khớp trước thử | Bỏ data hai bảng historical lớn; không thay thế backup đầy đủ UCI. n8n được backup/restore riêng bên dưới. Backup local ngoài Git. |
 | Rollback/idempotency | PASS lô46, lô4 và lô50 | Transaction publish rồi abort khôi phục fingerprint; stage/publish replay không đổi dữ liệu; revision cũ/48 giá/tồn/đơn giữ nguyên. |
 | Backend PostgreSQL | PASS188→189→191; cuối192/203,85s sau chặn CSV ASCII/full-width; targeted gateway25PASS/kho19PASS | DB TEST mới riêng; provider/payment/network mock trong regression, không gọi là provider thật. Code replay `059be4e`. |
 | Frontend | PASS check/build | Có lazy chunks; chưa benchmark tải production. |
@@ -27,11 +27,11 @@ LIVE trước publication: 118 SKU, 48 giá tham chiếu, 48 giá bán, 76 quy c
 | Storefront/Admin Portal | DEMO Storefront26/26, Backoffice34/34, Automation10/10 PASS; 0 business writes trong các suite đọc | Desktop/mobile320–1440; đã sửa selector environment-note và cho baseline hiện tại rõ ràng, không dùng snapshot cũ đã mất. |
 | Browser toàn app | TEST 9/9 PASS; DEMO 8 PASS/COD BLOCKED đúng guard | DEMO chỉ auth/chat telemetry, không giao dịch trong read-only suite. Lượt TEST đầu thiếu customer fixture đã thất bại; seed đúng rồi chạy lại đạt. |
 | Shopping Assistant | PASS local 30/30, 14/14 retrieval cases, facts khớp SQL | Bộ câu cố định DEMO; không phải độ chính xác khách hàng thật. Chưa re-probe Gemini/Groq. |
-| OpenClaw | Gateway2026.12.5 ready; 4 read tools200/ok; valid QA/replay và incident đạt; 11 tool ngoài allowlist404; auth sai401 | Groq tool loop thật đạt 2 lượt/5.362 token; Gemini lượt1 đạt, lượt2 HTTP400. Đang sửa envelope chữ ký, chưa gọi lại provider thật sau sửa. Cold start khoảng172s, không start trùng sau launcher45s timeout. |
+| OpenClaw | Gateway2026.12.5 ready; 4 read tools200/ok; valid QA/replay và incident đạt; 11 tool ngoài allowlist404; auth sai401 | Groq tool loop thật đạt2lượt/5.362token; Gemini sau sửa replay đạt2lượt/2HTTP200/5.170token, tool retailops_health. Một probe không chứng minh SLA. Cold start khoảng172s, không start trùng sau launcher45s timeout. |
 | n8n LIVE | Đúng `RetailOpsDay3Master`, 86 node, active version, 35 credential binding, 4/4 schedule disabled | Chỉ export/read metadata; chưa trigger workflow LIVE. Không tạo Master mới. |
 | Historical | 1.067.001 accepted transaction lines/370 rejected; browser staff sales/RFM/forecast/quality và quyền guest 6/6 PASS | SHA `bcbe73b35f5b7babf197fb0cb983a11f5d9ff929078d4aa53d171b1f2df2e980`, GBP. Không gọi số dòng là số đơn hoặc dùng làm giá VND. |
 | Dependency | npm audit frontend/qa: 0 advisory; OSV querybatch 40 package Python: 0 match, không pagination; pip check PASS | Tra cứu advisory theo tên/version tại thời điểm chạy, không chứng minh mọi thành phần không có lỗ hổng. Không cài dependency mới. |
-| Bảo mật và quyền DB | Regression RBAC/ownership/SSRF/prompt/tool-boundary đạt; rehearsal role hạn chế + API kho TEST PASS/rollback | [Review và hai finding](SECURITY_ACCEPTANCE_2026-12-12.md). Role API LIVE còn superuser; plan tách runtime/migration chưa triển khai. |
+| Bảo mật và quyền DB | Regression RBAC/ownership/SSRF/prompt/tool-boundary đạt; rehearsal role hạn chế + API kho TEST PASS/rollback | [Review các finding](SECURITY_ACCEPTANCE_2026-12-12.md). Role API LIVE còn superuser; plan tách runtime/migration chưa triển khai. |
 | Data isolation | LIVE chỉ publication đã duyệt; TEST transaction/role rollback; DEMO SKU/supplier/PO/đơn có nhãn; historical staff GBP read-only | Backup/CSV/sample/mock không phải dữ liệu cửa hàng. Không cộng tiền khác currency hoặc lấy UCI làm catalog mới. |
 | DEMO nghiệp vụ → Agent → n8n → review → QA | PASS luồng API DEMO, browser nghiệp vụ TEST, Master reporting73, OpenClaw QA72/replay, fault75 → incident v1 duyệt → retest78 PASS | Chứng minh từng đoạn nối cùng hệ thống local; chưa phải một browser script duy nhất20bước. Không giao tiền/gửi thông báo thật. |
 
@@ -41,7 +41,7 @@ LIVE trước publication: 118 SKU, 48 giá tham chiếu, 48 giá bán, 76 quy c
 - `retailops/catalog/retail_prices.py`: nhận đúng đơn vị “Cái” được nguồn ghi rõ. Trước sửa Daisy80g bị từ chối dù mã/giá/đơn vị hiển thị; không thay guard định danh, currency, robots hay hạn mức.
 - `tests/test_retail_prices.py`: kiểm cả “Chiếc” và “Cái”, giữ kiểm sai GTIN bị từ chối.
 - `qa/catalog-sales-readiness.mjs`: chọn DB/output TEST rõ ràng, giới hạn SKU của kịch bản trước duyệt; không phụ thuộc số sản phẩm chờ giá của fixture khác.
-- `retailops/store/quality.py` và test protocol: chuyển chữ ký tool call của custom provider sang envelope Google, chỉ cho Gemini. Giữ key/model/budget/tool allowlist; không log chữ ký. Full191PASS, chưa probe provider thật sau sửa.
+- `retailops/store/quality.py` và test protocol: chuyển chữ ký tool call của custom provider sang envelope Google, chỉ cho Gemini. Giữ key/model/budget/tool allowlist; không log chữ ký. Full cuối192PASS; probe Gemini thật sau sửa đạt2lượt/2HTTP200/5.170token.
 - `qa/{storefront,backoffice}-redesign.mjs`: baseline qua môi trường, xử lý barcode null bằng SKU, selector nhãn môi trường khớp component hiện tại. Chỉ sửa harness.
 - `scripts/verify_runtime_privileges.py`: rehearsal grants/role/API trên TEST trong transaction rollback; xuất plan SQL NOLOGIN để review, không ghi quyền LIVE.
 
@@ -75,9 +75,14 @@ Các lượt retest bị BLOCKED do hết tồn fixture, lỗi mã PO viết th�
 
 ## Runtime, hiệu năng và checkpoint
 
-API loopback đo10GETtuần tự mỗi route: health p50=15,14ms/p95nearest-rank=19,43ms; products limit20 p50=30,21ms/p95=88,74ms. Đây là sample local warm, không phải load test hoặc SLO production. Có73indexretail; không thêm index/cache khi chưa có query chậm được chứng minh. Một sample Docker: API112MiB, n8nLIVE606MiB, n8nDEMO552MiB, DB796MiB; không suy thành benchmark RAM dài hạn. C còn khoảng10GB sau fixtures; không prune/xóa DB/volume hay đổi Docker.
+API loopback đo10GETtuần tự mỗi route: health p50=15,14ms/p95nearest-rank=19,43ms; products limit20 p50=30,21ms/p95=88,74ms. Đây là sample local warm, không phải load test hoặc SLO production. Có73indexretail; không thêm index/cache khi chưa có query chậm được chứng minh. Một sample Docker: API112MiB, n8nLIVE606MiB, n8nDEMO552MiB, DB796MiB; không suy thành benchmark RAM dài hạn. C còn khoảng7,9GB sau fixtures; không prune/xóa DB/volume hay đổi Docker.
 
-Git giữ nhánh `feature/vietnam-price-coverage`, commit harness/parser `7664480`, code replay/QA `059be4e`; không push/merge. Cổng chốt local dùng start/status scripts hiện có, yêu cầu API source hash khớp và DEMO revision khớp HEAD; evidence cuối ở `runtime-final.json`. Provider probe Gemini sau sửa vẫn chờ quota tự giải phóng; không xóa reservation hoặc nới hạn mức.
+Git giữ nhánh `feature/vietnam-price-coverage`, commit harness/parser `7664480`, code replay/QA `059be4e`; không push/merge. Cổng chốt local dùng start/status scripts hiện có, yêu cầu API source hash khớp và DEMO revision khớp HEAD; evidence cuối ở `runtime-final.json`. Probe Gemini sau sửa đã đạt sau quota tự hồi phục; không xóa reservation hoặc nới hạn mức. Commit tiếp theo chỉ chốt tài liệu; không cần chạy lại full suite khi code không đổi.
+
+
+## Backup n8n đã restore độc lập
+
+Online SQLite snapshot LIVE4.984.832byte/DEMO8.396.800byte, không dừng container. Restore riêng bằng SQLite backup, cả hai integrity_check=ok; count/SHA của workflow, encrypted credentials, execution, workflow history và user khớp. Master saved/published86node; execution checkpoint43LIVE/71DEMO còn. Key không đổi; backup mã hóa DPAPI đã round-trip trên cùng tài khoản Windows. Không giải mã credentials, chưa chứng nhận phục hồi mất OS/offsite. File nhạy cảm được giới hạn ACL trong ignored output; chỉ summary `n8n-backup-restore.json` dùng làm evidence. Không thay credential, key hoặc lịch.
 
 ## Giá bổ sung và phần còn thiếu
 

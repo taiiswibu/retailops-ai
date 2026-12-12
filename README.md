@@ -70,7 +70,7 @@ Ba Reporting Agent chỉ chọn finding IDs hợp lệ; SQL/Python dựng số l
 
 Một Master **86 node** điều phối reporting, delivery, collection, inventory, QA và error monitoring. Bốn schedule **đều disabled**. Nhánh chạy tay/webhook có xác thực; Telegram DEMO chỉ mock. Native Agent/Model/Tool/Parser đi qua gateway chung giới hạn 12 request/giờ; OpenClaw thêm giới hạn 4/giờ, tính cả retry/loop. Webhook read-only đã chạy và replay idempotent; owner UI n8n vẫn cần quyền đăng nhập riêng.
 
-OpenClaw thật chạy loopback **18789**, plugin ở `openclaw/retailops`. Chỉ sáu tool: health, n8n, report metadata, QA results, đề xuất incident, yêu cầu QA. Không cấp shell, SQL tùy ý, file/messaging/deploy cho model. n8n giữ vai trò điều phối. Groq/tool path có bằng chứng handoff; Gemini OpenClaw multi-turn còn **BLOCKED** sau retest deadline, độc lập với Reporting Gemini đã chạy được.
+OpenClaw thật chạy loopback **18789**, plugin ở `openclaw/retailops`. Chỉ sáu tool: health, n8n, report metadata, QA results, đề xuất incident, yêu cầu QA. Không cấp shell, SQL tùy ý, file/messaging/deploy cho model. n8n giữ vai trò điều phối. Groq và Gemini OpenClaw đã probe tool loop thật hai lượt; Gemini sau sửa signature đạt5.170token/2HTTP200. Reporting Gemini cũng chạy được qua Master.
 
 [Master/outbox](docs/WORKFLOW_AUTOMATION.md) · [OpenClaw/QA/Incident](docs/OPENCLAW_OPERATIONS.md)
 
@@ -130,13 +130,13 @@ Launcher không tự cài n8n/LLM. Môi trường mới theo [Master](docs/WORKF
 
 **Nghiệm thu local 12/12/2026: 192/192 backend PASS trong 203,85 giây** trên PostgreSQL TEST riêng; frontend check/build, QA contracts5/5 và formatters6/6 đạt. Browser: Storefront DEMO26/26, Backoffice34/34, Automation10/10, historical6/6, TEST toàn app9/9 và luồng kho/giá/COD6nhóm đạt. Chuỗi DEMO cùng SKU đi từ supplier/PO/receipt tới Shopping, COD, ledger và báo cáo; Master73 tạo3nháp và Admin duyệt v1; OpenClaw QA/replay cùng drill lỗi TEST→incident→duyệt→retest đạt. Các tiền/giá vốn/tồn DEMO là mô phỏng; doanh thu kế toán giữ null khi thiếu chính sách. [Bảng nghiệm thu và blocker thực tế](docs/SYSTEM_ACCEPTANCE_2026-12-12.md).
 
-[Review bảo mật](docs/SECURITY_ACCEPTANCE_2026-12-12.md): npm audit frontend/qa và OSV40package Python không có advisory match tại lượt chạy. Role API LIVE còn quyền DB rộng; phương án giới hạn đã thử trên TEST/rollback, chưa triển khai. Gemini native n8n thật đạt, Groq–OpenClaw đạt; bản sửa replay OpenClaw–Gemini đã qua regression, probe thật sau sửa còn chờ quota. Không coi đây là chứng nhận production.
+[Review bảo mật](docs/SECURITY_ACCEPTANCE_2026-12-12.md): npm audit frontend/qa và OSV40package Python không có advisory match tại lượt chạy. Role API LIVE còn quyền DB rộng; phương án giới hạn đã thử trên TEST/rollback, chưa triển khai. Gemini native n8n thật đạt, Groq–OpenClaw đạt; bản sửa replay OpenClaw–Gemini đã qua regression và probe thật hai lượt/5.170token. Không coi đây là chứng nhận production.
 
 Các số dưới đây giữ checkpoint Release V2 trước đó:
 
 **Local Release V2: 122/122 backend PASS trong 215,15 giây** trên PostgreSQL TEST mới. Frontend typecheck/build và QA syntax/contract đạt. Edge thật: Storefront DEMO **26/26** không ghi dữ liệu; Backoffice **34/34**; AI Automation DEMO **10/10**, TEST **11/11**; lịch sử UCI Sales/RFM/forecast/quality **6/6** desktop/mobile; TEST kho browser **7/7** từ supplier tới receipt/ledger; QA runner TEST **9/9** sau fault và retest. Checkout, COD và nhân viên ghi chứng từ chỉ chạy TEST. Đây là phép đo kỹ thuật theo fixture, không phải kết quả vận hành cửa hàng.
 
-Master webhook read-only execution68/69 replay,70 sau publish và71 trên code Release V2 đạt 8 PASS/COD BLOCKED, 8 bảng DEMO bất biến. OpenClaw Gateway 4 tool đọc200/11 tool ngoài allowlist404; Groq tool loop thật thành công, Gemini multi-turn vẫn BLOCKED. Frontend main chunk giảm 625,46→61,83 kB bằng lazy route; npm audit frontend/QA tại lượt kiểm tra không báo vulnerability. [Bảng bằng chứng, giới hạn và lỗi đã sửa](docs/RELEASE_AUDIT_V2.md).
+Master webhook read-only execution68/69 replay,70 sau publish và71 trên code Release V2 đạt 8 PASS/COD BLOCKED, 8 bảng DEMO bất biến. OpenClaw Gateway 4 tool đọc200/11 tool ngoài allowlist404; Groq tool loop thật thành công, Gemini multi-turn ở checkpoint Release V2 bị BLOCKED; probe mới12/12 sau sửa đã đạt. Frontend main chunk giảm 625,46→61,83 kB bằng lazy route; npm audit frontend/QA tại lượt kiểm tra không báo vulnerability. [Bảng bằng chứng, giới hạn và lỗi đã sửa](docs/RELEASE_AUDIT_V2.md).
 
 ```powershell
 # Cấu hình PGHOST=127.0.0.1, PGPORT, PGUSER, PGPASSWORD trong môi trường local.
@@ -164,6 +164,6 @@ Không dựng ảnh/canvas giả. Canvas n8n và Control UI OpenClaw chưa nghi�
 
 ## Giới hạn và hướng phát triển
 
-Catalog Standardization còn BLOCKED: nhãn Milo chưa chứng minh tên đề xuất “bột”, nên review 40 SKU/23 giá DEMO vẫn draft, chưa có completeness sau công bố. Owner UI n8n và Gemini OpenClaw multi-turn còn BLOCKED; merchant VNPAY Sandbox/HTTPS, Telegram thật và lịch cần quyền/cấu hình riêng. [Bằng chứng catalog](docs/PORTFOLIO_V2.md) · [Portfolio pitch và câu hỏi phỏng vấn](docs/PORTFOLIO_PITCH_V2.md).
+Catalog Standardization còn BLOCKED: nhãn Milo chưa chứng minh tên đề xuất “bột”, nên review 40 SKU/23 giá DEMO vẫn draft, chưa có completeness sau công bố. Owner UI n8n chưa nghiệm thu đăng nhập; Gemini OpenClaw đã đạt probe mới12/12; merchant VNPAY Sandbox/HTTPS, Telegram thật và lịch cần quyền/cấu hình riêng. [Bằng chứng catalog](docs/PORTFOLIO_V2.md) · [Portfolio pitch và câu hỏi phỏng vấn](docs/PORTFOLIO_PITCH_V2.md).
 
 Trước pilot: feed có quyền, chứng từ nhập/giá bán thực, phỏng vấn/đo tác vụ tại cửa hàng; xác nhận kế toán/thuế/giao/hoàn, backup/restore và vận hành. Không suy diễn số mô phỏng thành doanh thu/lợi nhuận/hiệu quả khách hàng. Chưa audit bảo mật, tải lớn hoặc accessibility toàn diện; không triển khai production trong milestone này.
