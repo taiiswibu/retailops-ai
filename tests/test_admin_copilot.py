@@ -28,3 +28,37 @@ def test_gateway_result():
     assert details({"ok": True, "result": {"details": {"state":"draft"}}}) == {"state":"draft"}
     with pytest.raises(ValueError):
         details({"ok":False})
+
+
+def test_model_enum_and_restricted_text():
+    from retailops.store.copilot import parse_model_choice, safe_model_text, restricted
+    def reply(value):
+        return {"choices": [{"message": {"content": value}}]}
+    assert parse_model_choice(reply("health")) == "health"
+    assert parse_model_choice(reply("none")) is None
+    for value in ("health reporting", "send_telegram", '{"task":"health"}'):
+        with pytest.raises(ValueError):
+            parse_model_choice(reply(value))
+    assert restricted("Gửi báo cáo Telegram") == "approval"
+    assert restricted("Xóa dữ liệu") == "blocked"
+    assert not safe_model_text("Kiểm tra API key abc")
+    assert not safe_model_text("Kiểm tra email name@example.invalid")
+    assert safe_model_text("Các dịch vụ còn ổn chứ?")
+
+
+def test_signed_plan_is_bound_to_task_key_actor():
+    from fastapi import HTTPException
+    from retailops.store.copilot import sign_plan, verify_plan
+    key = uuid4()
+    token = sign_plan("health", "llm_groq", key, "manager", "local-test-secret")
+    assert verify_plan(token, "health", key, "manager", "local-test-secret") == "llm_groq"
+    for task, k, actor in (("reporting", key, "manager"), ("health", uuid4(), "manager"), ("health", key, "admin")):
+        with pytest.raises(HTTPException):
+            verify_plan(token, task, k, actor, "local-test-secret")
+
+
+def test_planner_disabled_uses_fixed_intent(monkeypatch):
+    from retailops.store.copilot import propose
+    monkeypatch.setenv("RETAILOPS_COPILOT_LLM_ENABLED", "0")
+    assert propose("Kiểm tra hệ thống") == ("health", "fixed_intent")
+    assert propose("Các dịch vụ còn ổn chứ?") == (None, "fixed_intent")
