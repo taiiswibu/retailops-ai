@@ -1,6 +1,6 @@
 # RetailOps AI
 
-Nền tảng quản lý siêu thị mini và thương mại điện tử local-first. **LIVE ONLY:** một workspace, một PostgreSQL instance, một n8n Master và một native OpenClaw gateway. Dữ liệu cửa hàng vẫn cần phê duyệt giá/chứng từ; chưa chứng nhận production.
+Nền tảng quản lý siêu thị mini và thương mại điện tử local-first phục vụ **portfolio Data/AI Engineering, không kinh doanh thật**. **LIVE ONLY:** một workspace, một PostgreSQL instance, một n8n Master và một native OpenClaw gateway. LIVE là bản chính thức duy nhất; dữ liệu nghiệp vụ hiện được gắn nhãn **PORTFOLIO · MÔ PHỎNG** và không chứng nhận production.
 
 [Progress và checkpoint](docs/PROGRESS.md) · [Quy tắc](AGENTS.md) · [BRD](docs/BUSINESS_REQUIREMENTS.md) · [Roadmap](docs/ROADMAP.md)
 
@@ -45,9 +45,9 @@ Modular monolith Python/FastAPI/Pydantic, PostgreSQL; React/TypeScript/Vite/Tail
 
 **0 SKU có tồn đủ bán.** Chỉ mua được khi có revision công bố, giá bán hợp lệ và tồn khả dụng. Không tạo tồn/giá vốn/chứng từ/giao dịch giả LIVE. Còn 20 SKU thiếu bằng chứng giá, 19 quy cách, 16 ảnh và một số metadata; không còn lô giá đã đủ tham chiếu chờ duyệt. Danh sách có owner/nguồn giữ trong ignored `output/live-catalog-audit/`.
 
-Admin mở **Kho → Nhà cung cấp/Đơn nhập**: lập supplier/mapping và PO từ chứng từ thật, trình/duyệt, tải mẫu CSV của PO, nhập mã lô/hạn/số nhận/giá vốn đúng đơn vị, preview rồi xác nhận. Kiểm ledger và số khả dụng sau nhận. Duyệt giá không tạo tồn. [Hướng dẫn CSV và giá lô](docs/CATALOG_SALES_READINESS.md).
+Admin mở **Kho → Nhà cung cấp/Đơn nhập**: lập supplier/mapping và PO theo nguồn dữ liệu đã gắn nhãn, trình/duyệt, tải mẫu CSV của PO, nhập mã lô/hạn/số nhận/giá vốn đúng đơn vị, preview rồi xác nhận. Kiểm ledger và số khả dụng sau nhận. Duyệt giá không tạo tồn. [Hướng dẫn CSV và giá lô](docs/CATALOG_SALES_READINESS.md).
 
-Nhập hàng loạt trực tiếp trên **Admin → Kho → Đơn nhập** (`http://127.0.0.1:4173/#/admin/purchases`): tải Excel chứa SKU LIVE, upload Excel/CSV hoặc sửa ngay trên bảng; điền hàng thật và chứng từ, chọn các dòng hợp lệ, tạo PO (tự chia tối đa 100 SKU), trình/duyệt, nhập thực nhận, xem preview từng phiếu rồi xác nhận. Backend dùng lại supplier, chính sách SKU, PO, CSV receipt và ledger hiện có. Dòng thiếu dữ liệu không thể chọn/duyệt/nhận. Giá bán hợp lệ và tồn khả dụng quyết định nút mua; nhập kho không tự duyệt giá. Công cụ dòng lệnh trong `scripts/` chỉ còn là phương án vận hành phụ, không bắt buộc Admin sử dụng.
+Nhập hàng loạt trực tiếp trên **Admin → Kho → Đơn nhập** (`http://127.0.0.1:4173/#/admin/purchases`): tải Excel chứa SKU LIVE, upload Excel/CSV hoặc sửa ngay trên bảng; chọn các dòng hợp lệ, tạo PO (tự chia tối đa 100 SKU), trình/duyệt, nhập thực nhận, xem preview từng phiếu rồi xác nhận. Backend dùng lại supplier, chính sách SKU, PO, CSV receipt và ledger hiện có. Dòng thiếu dữ liệu không thể chọn/duyệt/nhận. Giá bán và tồn khả dụng quyết định nút mua; 20 giá mới có nhãn giả định riêng. Lô portfolio ban đầu dùng 2 PO và 2 phiếu nhận có mã `PORTFOLIO-20261212-*`, mỗi SKU 100 đơn vị và giá vốn khoảng 70% giá bán; chạy lại seed chỉ kiểm replay, không tăng tồn. Không có thanh toán/giao hàng/thông báo thật.
 
 ## Automation và Browser QA
 

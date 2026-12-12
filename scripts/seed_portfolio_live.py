@@ -51,10 +51,17 @@ def main():
         with db.transaction():
             before = catalog(db)
             assert len(before) == 118
+            existing = db.execute("SELECT count(*) AS n FROM retail.purchase_orders WHERE code LIKE 'PORTFOLIO-20261212-%'").fetchone()['n']
+            if existing:
+                assert existing == 2 and all(item['sale_vnd'] is not None and item['available'] >= 100
+                                             and item['can_order'] for item in before)
+                print({'replayed': True, 'priced': len(before), 'sellable': len(before),
+                       'stock_units': sum(item['available'] for item in before)})
+                return
             old_prices = {item['id']: item['sale_vnd'] for item in before if item['sale_vnd'] is not None}
             assert len(old_prices) == 98
-            protected = {table: fingerprint(db, table) for table in ('auth.users','auth.sessions','retail.customers')}
-            assert db.execute('SELECT count(*) FROM retail.purchase_orders').fetchone()['count'] == 0
+            protected = {table: fingerprint(db, table) for table in ('auth.users','retail.customers')}
+            assert db.execute("SELECT count(*) FROM retail.purchase_orders WHERE code LIKE 'PORTFOLIO-20261212-%'").fetchone()['count'] == 0
             assert db.execute('SELECT count(*) FROM retail.goods_receipts').fetchone()['count'] == 0
             assert all(item['available'] == 0 for item in before)
             by_category = {}

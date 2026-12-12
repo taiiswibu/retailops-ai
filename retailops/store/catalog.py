@@ -159,7 +159,10 @@ _COLUMNS = """
   r.brand_id, r.category_id, b.name AS brand, c.name AS category,
   s.name AS source, s.url AS source_url, s.license,
   p.expiry_required,p.expiry_policy_confirmed,p.stock_unit,p.minimum_stock,
-  price.amount_vnd AS sale_vnd, greatest(coalesce(stock.quantity, 0), 0) AS available,
+  price.amount_vnd AS sale_vnd,
+  CASE WHEN price.evidence LIKE 'PORTFOLIO SIMULATED ASSUMPTION%%' THEN 'portfolio_assumed'
+       WHEN price.amount_vnd IS NOT NULL THEN 'approved_sourced' ELSE NULL END AS price_kind,
+  greatest(coalesce(stock.quantity, 0), 0) AS available,
   (p.active AND p.published_version = r.version AND price.amount_vnd IS NOT NULL
     AND coalesce(stock.quantity, 0) > 0) AS can_order
 """
@@ -168,7 +171,7 @@ _JOINS = """
   LEFT JOIN retail.brands b ON b.id=r.brand_id
   LEFT JOIN retail.categories c ON c.id=r.category_id
   LEFT JOIN LATERAL (
-    SELECT amount_vnd FROM retail.sale_prices WHERE product_id=p.id AND version=r.version
+    SELECT amount_vnd,evidence FROM retail.sale_prices WHERE product_id=p.id AND version=r.version
     ORDER BY approved_at DESC, id DESC LIMIT 1
   ) price ON true
   LEFT JOIN LATERAL (
