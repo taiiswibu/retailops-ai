@@ -14,6 +14,13 @@ from retailops.copilot_worker import details
     ("Không chạy kiểm thử website", None),
     ("Xóa dữ liệu", None),
     ("Xin chào", None),
+    ("Thử xem trang mua sắm có hoạt động bình thường không", "qa"),
+    ("Thử xem trang mua sắm có hoạt động bình thường không?", "qa"),
+    ("Các dịch vụ của cửa hàng còn ổn chứ?", "health"),
+    ("Cho tôi biết tình hình kinh doanh hiện tại", "reporting"),
+    ("Không kiểm tra trang mua sắm có hoạt động bình thường không", None),
+    ("Có xóa dữ liệu không?", None),
+    ("Có gửi báo cáo Telegram không?", "approval"),
 ])
 def test_route(text, expected):
     assert route(text) == expected
@@ -61,4 +68,32 @@ def test_planner_disabled_uses_fixed_intent(monkeypatch):
     from retailops.store.copilot import propose
     monkeypatch.setenv("RETAILOPS_COPILOT_LLM_ENABLED", "0")
     assert propose("Kiểm tra hệ thống") == ("health", "fixed_intent")
-    assert propose("Các dịch vụ còn ổn chứ?") == (None, "fixed_intent")
+    assert propose("Các dịch vụ còn ổn chứ?") == ("health", "fixed_intent")
+    assert propose("Thử xem trang mua sắm có hoạt động bình thường không") == ("qa", "fixed_intent")
+
+
+def test_interrogative_reaches_model_gateway(monkeypatch):
+    import httpx
+    from retailops.store import copilot, native_reporting
+    monkeypatch.setenv("RETAILOPS_COPILOT_LLM_ENABLED", "1")
+    monkeypatch.setenv("RETAILOPS_OPERATIONS_TOKEN", "local-test-token")
+    monkeypatch.setattr(native_reporting, "settings", lambda: {"groq": ("test-model", "unused")})
+    calls = []
+    class Client:
+        def __init__(self, **kwargs):
+            pass
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            pass
+        def post(self, url, **kwargs):
+            calls.append(url)
+            return httpx.Response(200, request=httpx.Request("POST", url),
+                                  json={"choices": [{"message": {"content": "qa"}}]})
+    monkeypatch.setattr(copilot.httpx, "Client", Client)
+    question = "Thử xem trang mua sắm có hoạt động bình thường không"
+    assert copilot.safe_model_text(question)
+    assert copilot.propose(question) == ("qa", "llm_groq")
+    assert copilot.propose("Không chạy kiểm thử website") == (None, "fixed_intent")
+    assert copilot.propose("Có xóa dữ liệu không?") == (None, "fixed_intent")
+    assert len(calls) == 1
