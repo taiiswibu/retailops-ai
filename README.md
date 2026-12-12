@@ -60,7 +60,7 @@ DEMO và workflow cũ giữ lịch sử, không chạy. Dữ liệu/test/backup 
 
 [Nghiệm thu trước chuyển LIVE ONLY](docs/SYSTEM_ACCEPTANCE_2026-12-12.md) được giữ làm lịch sử; ảnh/số liệu DEMO cũ là **mô phỏng**, không chứng minh LIVE có hàng. Lệnh/kết quả mới ghi ở đầu [PROGRESS](docs/PROGRESS.md).
 
-Release gate lịch sử trước V4: full PostgreSQL **195 PASS/209,94s**; nhóm Shopping **57 PASS**, nhóm QA **19 PASS**, Edge TEST kho/giá/giỏ/COD/ledger **6 nhóm PASS**. Đây không phải kết quả test của HEAD V4. Xem bảng evidence và các gate còn mở trong [RELEASE_V4](docs/RELEASE_V4.md); không gọi BLOCKED là PASS.
+Release gate lịch sử trước V4: full PostgreSQL **195 PASS/209,94s**; nhóm Shopping **57 PASS**, nhóm QA **19 PASS**, Edge TEST kho/giá/giỏ/COD/ledger **6 nhóm PASS**. Đây không phải kết quả test của HEAD V4. Nghiệm thu V4 theo log chủ máy: 31 pytest PASS (2,29s) trong bốn file contract mục tiêu, 9 Node contract PASS (135,4087ms), TypeScript check thành công. Không phải full regression PostgreSQL. Xem bảng evidence và các gate còn mở trong [RELEASE_V4](docs/RELEASE_V4.md); không gọi BLOCKED là PASS.
 
 ```powershell
 # DB TEST mới; cấu hình PGHOST/PGPORT/PGUSER/PGPASSWORD local.

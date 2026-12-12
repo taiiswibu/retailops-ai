@@ -14,7 +14,7 @@ Portfolio Data/AI Engineering, dữ liệu nghiệp vụ mô phỏng, không kin
 | LLM planner | Groq chọn QA đúng, execution #47 | DONE một lần; chưa nghiệm thu Gemini fallback thật |
 | LIVE Browser QA | Execution #48; QA 8a02db19-40b6-45ff-bf0f-692b1d299f68; Copilot 22ae5398-23c7-46b1-bde6-f0fae2c17da9 | PASS scope: 8 PASS / 1 policy BLOCKED (COD) / 0 FAIL theo log chủ máy |
 | Master schedules | Stage 86 → 94 nodes | STAGED; cần publish evidence và execution theo giờ |
-| Regression HEAD | Các test trước đó không thay thế regression HEAD | OPEN |
+| Regression mục tiêu V4 | 31 pytest PASS / 2,29s; 9 Node contract PASS / 135,4087ms; TypeScript check exit thành công | PASS theo log chủ máy; không phải full regression PostgreSQL |
 
 Report IDs execution #45: Sales `25d6a4b8-4a8c-4766-9154-3f2fa554a2e1`, Admin `971dc7af-52d1-4971-845d-4e26f6e12bc4`, AI Ops `b5fe735c-9800-47ec-9ea3-84727cfd64f5`. Không lưu token/customer data trong tài liệu.
 
@@ -22,7 +22,7 @@ Report IDs execution #45: Sales `25d6a4b8-4a8c-4766-9154-3f2fa554a2e1`, Admin `9
 
 23:19 ngày 12/12/2026: chủ máy gửi kết quả execution #48, OpenClaw Gateway PASS, n8n Browser QA PASS, api-health, storefront-search, product-cart, login-permissions, admin-dashboard-orders, agent-approval-center, chatbot, browser-errors-mobile đều PASS. Checkout COD BLOCKED theo scope read-only. Không suy ra checkout ghi đơn đã PASS. Retest này thay thế kết quả coverage #47, giữ #47 làm lịch sử LLM routing.
 
-Không cần chạy lại QA chỉ vì commit tài liệu. Các gate chưa có evidence: regression HEAD, schedule đã publish và thực thi theo giờ, delivery receipt. Có thể kết thúc phát triển và giữ nhãn Release Candidate đến khi nghiệm thu. Commit evidence chỉ sửa Markdown, không cần rebuild hoặc recreate runtime đang PASS.
+Không cần chạy lại QA chỉ vì commit tài liệu. Regression mục tiêu đã PASS theo log chủ máy: `tests/test_admin_copilot.py`, `tests/test_portfolio_telegram.py`, `tests/test_quality_contracts.py`, `tests/test_workflow_definition.py` (31 tests); `npm --prefix qa run test:contracts` (9 tests); `npm --prefix frontend run check` (tsc --noEmit). Chưa có SHA từ terminal và chưa chạy full regression PostgreSQL tại V4. Các gate còn thiếu evidence: schedule đã publish và thực thi theo giờ, delivery receipt. Có thể kết thúc phát triển và giữ nhãn Release Candidate đến khi nghiệm thu. Commit evidence chỉ sửa Markdown, không cần rebuild hoặc recreate runtime đang PASS.
 
 ## Một lượt nghiệm thu cuối tại workspace Windows
 
