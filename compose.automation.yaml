@@ -3,6 +3,8 @@ services:
     build:
       context: ${RETAILOPS_AUTOMATION_SOURCE:-.}
       dockerfile: Dockerfile.automation
+      args:
+        RETAILOPS_RAG_ONNX: ${RETAILOPS_RAG_ONNX:-0}
     depends_on:
       db:
         condition: service_healthy
@@ -22,6 +24,7 @@ services:
       RETAILOPS_QA_WEBHOOK_URL: http://n8n:5678/webhook/retailops-master-qa
       RETAILOPS_QA_HOST_WORKER: "1"
       RETAILOPS_REPORT_DELIVERY_WEBHOOK: ""
+      RETAILOPS_RAG_MODEL_DIR: ${RETAILOPS_RAG_MODEL_DIR:-}
       RETAILOPS_SHOPPING_ENABLED: ${RETAILOPS_SHOPPING_ENABLED:-0}
       RETAILOPS_SHOPPING_FREE_TIER_CONFIRMED: ${RETAILOPS_SHOPPING_FREE_TIER_CONFIRMED:-0}
       RETAILOPS_SHOPPING_GEMINI_API_KEY: ${RETAILOPS_SHOPPING_GEMINI_API_KEY:-}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
-import { MessageCircle, Send, ShoppingBasket } from "lucide-react"
+import { MessageCircle, Send, ShoppingBasket, Sparkles, Search, Wallet, GitCompare, Package } from "lucide-react"
 import { store, json, label, vnd, type Product } from "./storeApi"
 import { orderLabel } from "./RetailStore"
 import { Dialog } from "./ui"
@@ -11,6 +11,7 @@ type Reply = {
   intent?: string; next_action?: "cart" | "orders" | "account" | null; suggested_quantity?: number
   agent_status?: "local" | "planned" | "reviewed" | "limited"
   skills?: string[]
+  retrieval?: { mode: string; model?: string; query_cache_hit?: boolean; embedded_documents?: number; semantic_matches?: number; retrieval_ms?: number; reason?: string }[]
   citations: { title: string; version: number; source: string; href: string }[]
   orders: { id: string; total_vnd: number; order_state: string; payment_state: string; shipping_state: string }[]
 }
@@ -69,18 +70,27 @@ export function ShoppingChat({ onAdd }: { onAdd: (item: Product, quantity: numbe
   return <aside className="shopping-widget" aria-label="Trợ lý mua hàng">
     <Dialog open={open} title="Trợ lý mua hàng" onClose={() => setOpen(false)}><section className="shopping-chat" aria-label="Cửa sổ trợ lý mua hàng">
       <div className="shopping-messages" role="log" aria-live="polite">
-        <p>Chào bạn! Mình là trợ lý mua hàng RetailOps. Bạn cần món ăn, đồ uống hay muốn kiểm tra đơn hàng?</p>
-        <p className="shopping-note">Giá và tồn được tra lại khi mua. DEMO dùng giá/tồn mô phỏng. Mình giữ tối đa 6 lượt chat trong cửa sổ này.</p>
-        <div className="shopping-suggestions" aria-label="Gợi ý câu hỏi">
-          {["Tui đói bụng, ăn gì?", "Tìm nước ngọt", "Gợi ý sản phẩm dưới 30k", "So sánh Pepsi với 7Up", "Đơn của tôi", "Xem giỏ hàng"].map(question =>
-            <button key={question} type="button" className="button secondary" disabled={busy} onClick={() => void send(question)}>{question}</button>)}
+        <div className="shopping-welcome">
+          <span className="shopping-avatar"><Sparkles size={22} aria-hidden /></span>
+          <div><strong>RetailOps Copilot</strong><span>Hôm nay bạn muốn mua gì?</span></div>
         </div>
+        {!turns.length && !pending && <div className="shopping-suggestions shopping-quick-grid" aria-label="Gợi ý câu hỏi">
+          {[
+            { icon: Search, title: "Tìm món phù hợp", question: "Gợi ý đồ ăn nhẹ khi xem phim" },
+            { icon: Wallet, title: "Mua theo ngân sách", question: "Gợi ý sản phẩm dưới 30k" },
+            { icon: GitCompare, title: "So sánh sản phẩm", question: "So sánh Pepsi với 7Up" },
+            { icon: Package, title: "Kiểm tra đơn hàng", question: "Đơn của tôi" },
+          ].map(({ icon: Icon, title, question }) =>
+            <button key={question} type="button" disabled={busy} onClick={() => void send(question)}><Icon size={19} aria-hidden /><span>{title}</span></button>)}
+        </div>}
         {turns.map(({ question, reply }, index) => <div className="shopping-turn" key={index}>
           <p className="shopping-question">{question}</p>
+          <div className="shopping-assistant-label"><Sparkles size={16} aria-hidden /> RetailOps</div>
           <p className="shopping-answer">{reply.answer}</p>
           {(reply.items.length > 0 || reply.orders.length > 0 || reply.citations.length > 0 || reply.mode === "llm_tools" || reply.agent_status === "limited") && <details className="shopping-mode"><summary>Thông tin tra cứu · {formatDate(reply.as_of)}</summary>{reply.mode === "llm_tools" ? `${reply.provider} · ${reply.model} · ${reply.agent_status === "reviewed" ? "Lập kế hoạch và đánh giá kết quả" : "Lập kế hoạch theo ngữ cảnh"}` : reply.agent_status === "limited" ? "AI chưa sẵn sàng; tra cứu cơ bản" : "Xử lý local từ dữ liệu"}
             {reply.fallback === "groq" && " · Dự phòng Groq"}
             {!!reply.skills?.length && <p>Kỹ năng: {reply.skills.map(skill => skillLabels[skill] || skill).join(" · ")}</p>}
+            {reply.retrieval?.map((trace, index) => <p key={index}>{trace.mode === "hybrid" ? `Hybrid RAG · ${trace.semantic_matches ?? 0} kết quả ngữ nghĩa · ${trace.retrieval_ms ?? 0} ms · Cache ${trace.query_cache_hit ? "hit" : "miss"}` : "Tra cứu từ khóa PostgreSQL"}</p>)}
           </details>}
           <div className="shopping-products">{reply.items.map(item => {
             const quantity = reply.suggested_quantity ?? 1
@@ -103,12 +113,12 @@ export function ShoppingChat({ onAdd }: { onAdd: (item: Product, quantity: numbe
             <li key={i}><a href={c.href}>{c.title}</a> · v{c.version} · {c.source}</li>)}</ul></details>}
         </div>)}
         {pending && <p className="shopping-question">{pending}</p>}
-        {busy && <p role="status">Đang tra cứu…</p>}
+        {busy && <p role="status" className="shopping-loading"><Sparkles size={17} aria-hidden /> Đang tra cứu…</p>}
         {cartNotice && <p role="status">{cartNotice} <a href="#/store/cart">Mở giỏ hàng</a></p>}
         {error && <p role="alert">{error}</p>}
         <div ref={end} />
       </div>
-      <form onSubmit={ask}><label htmlFor="shopping-question">Bạn cần tìm gì?</label>
+      <form onSubmit={ask}><label htmlFor="shopping-question">Hỏi về sản phẩm, giá và tồn kho</label>
         <div><input ref={input} id="shopping-question" name="question" required maxLength={400} placeholder="Tên sản phẩm, ngân sách, đơn của tôi…" disabled={busy} />
           <button className="button primary" disabled={busy}><Send size={18} aria-hidden /><span>Gửi</span></button></div></form>
     </section></Dialog>
