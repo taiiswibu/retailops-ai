@@ -1,3 +1,9 @@
+## Portfolio repository · 12/12/2026
+
+- **DONE:** Viết lại README theo kiến trúc và evidence V4, tách dữ liệu mô phỏng, phạm vi test và các gate còn mở. Giữ source, migrations, tests, workflow, license và tài liệu nghiệm thu; tài liệu checkpoint/lịch sử tiếp tục lưu tại chỗ, không xóa hoặc di chuyển khi chưa xác minh dependency đầy đủ.
+- **BLOCKED:** Không có công cụ điều khiển phiên Chrome hiện tại; chưa chụp ảnh LIVE, chưa đối chiếu bốn lịch đã publish hoặc delivery receipt. Không mở phiên mới, truy cập API Settings hay gửi lại Telegram. Cần kiểm tra trực tiếp trong phiên hiện tại và làm sạch ảnh trước khi đưa vào Git.
+- **Validation:** Chỉ thay Markdown; không chạy lại test đã PASS, không rebuild hoặc restart LIVE. Kết quả test và QA trong README là log chủ máy, không phải lượt chạy mới.
+
 ## V4 · Release candidate · 12/12/2026
 
 - **DONE — theo log chủ máy:** V4 health run `83bb9d21-3ba9-4681-9c55-540e131350c7`: OpenClaw, API, Storefront, PostgreSQL và n8n readiness PASS. Readiness không chứng minh schedule đã publish.
