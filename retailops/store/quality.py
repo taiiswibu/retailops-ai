@@ -309,6 +309,32 @@ async def operations_model(provider: Literal['groq', 'gemini'], request: Request
         run = db.execute("""INSERT INTO retail.agent_runs(agent,state,mode,provider,model)
             VALUES ('openclaw-model','running','llm_tools',%s,%s) RETURNING id""", (provider, config[0])).fetchone()['id']
     payload = {k: body[k] for k in ('model','messages','tools','tool_choice','temperature') if k in body}
+    if provider == 'gemini':
+        # OpenClaw treats our loopback custom provider as a generic OpenAI route
+        # and replays opaque signatures under provider_specific_fields. Google's
+        # OpenAI endpoint requires the same bytes in extra_content.google instead.
+        # Preserve signatures only; never fabricate them or persist/log their value.
+        for message in payload['messages']:
+            calls = message.get('tool_calls')
+            if not isinstance(calls, list):
+                continue
+            for call in calls:
+                if not isinstance(call, dict):
+                    continue
+                fields = call.get('provider_specific_fields')
+                signature = fields.get('thought_signature') if isinstance(fields, dict) else None
+                if not isinstance(signature, str) or not signature:
+                    continue
+                extra = call.get('extra_content')
+                if extra is None:
+                    extra = call['extra_content'] = {}
+                if not isinstance(extra, dict):
+                    continue
+                google = extra.setdefault('google', {})
+                if isinstance(google, dict):
+                    google.setdefault('thought_signature', signature)
+                # This generic-route envelope is not a Gemini API field.
+                call.pop('provider_specific_fields', None)
     payload.update(max_tokens=512, stream=False, n=1)
     url = 'https://api.groq.com/openai/v1/chat/completions' if provider == 'groq' else 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
     outcome, status, data = 'network', 502, {}

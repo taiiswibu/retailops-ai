@@ -133,6 +133,53 @@ async def test_provider_error_arrays_are_filtered_and_reservations_close(db,monk
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize('provider', ['gemini', 'groq'])
+async def test_custom_provider_tool_signature_replay_uses_google_envelope_only_for_gemini(db,monkeypatch,provider):
+    from starlette.requests import Request
+    from retailops.store import native_reporting
+    monkeypatch.setattr(native_reporting,'settings',lambda:{provider:('fixture','never-logged')})
+    signature='opaque-provider-signature-not-for-logs'
+    first={'id':'call-fixture','type':'function','function':{'name':'retailops_health','arguments':'{}'},
+           'extra_content':{'google':{'thought_signature':signature}}}
+    observed=[]
+    class Provider:
+        async def __aenter__(self):return self
+        async def __aexit__(self,*args):pass
+        async def post(self,*args,**kwargs):
+            payload=kwargs['json'];observed.append(payload)
+            assert payload['max_tokens']==512 and payload['stream'] is False
+            if len(observed)==1:
+                return httpx.Response(200,json={'choices':[{'message':{'role':'assistant','content':None,'tool_calls':[first]},'finish_reason':'tool_calls'}]})
+            call=payload['messages'][1]['tool_calls'][0]
+            if provider=='gemini':
+                # Before the fix this exact second turn receives HTTP400 at Google.
+                if call.get('extra_content',{}).get('google',{}).get('thought_signature')!=signature:
+                    return httpx.Response(400,json={'error':{'message':'missing thought_signature'}})
+                assert 'provider_specific_fields' not in call
+            else:
+                assert call['provider_specific_fields']['thought_signature']==signature
+                assert 'extra_content' not in call
+            assert call['id']=='call-fixture' and call['function']==first['function']
+            return httpx.Response(200,json={'choices':[{'message':{'role':'assistant','content':'TEST observed health'},'finish_reason':'stop'}]})
+    monkeypatch.setattr(quality.httpx,'AsyncClient',lambda **kwargs:Provider())
+    async def send(messages):
+        payload=json.dumps({'model':'fixture','messages':messages,'stream':True}).encode()
+        async def receive():return {'type':'http.request','body':payload}
+        return await quality.operations_model(provider,Request({'type':'http'},receive),db,None)
+    initial=await send([{'role':'user','content':'TEST health only'}])
+    assert initial.status_code==200 and signature.encode() in initial.body
+    # The pinned OpenClaw custom-route transport replays this generic envelope.
+    replay={k:v for k,v in first.items() if k!='extra_content'}
+    replay['provider_specific_fields']={'thought_signature':signature}
+    final=await send([{'role':'user','content':'TEST health only'},
+        {'role':'assistant','content':None,'tool_calls':[replay]},
+        {'role':'tool','tool_call_id':'call-fixture','content':'{"environment":"DEMO"}'}])
+    assert final.status_code==200 and b'TEST observed health' in final.body
+    saved=db.execute("SELECT result FROM retail.agent_runs WHERE agent='openclaw-model'").fetchall()
+    assert len(saved)==2 and signature not in json.dumps(saved)
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize('kind,expected,upstream', [('html','http_429',429),('shape','invalid_schema',200),('network','network',None),('timeout','timeout',None)])
 async def test_operations_transport_decode_and_schema_have_distinct_metadata(db,monkeypatch,kind,expected,upstream):
     from starlette.requests import Request

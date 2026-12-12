@@ -162,7 +162,7 @@ try {
       measurements.navigation = await page.evaluate(() => {
         const n = performance.getEntriesByType('navigation')[0]; return { domContentLoadedMs: Math.round(n.domContentLoadedEventEnd), loadMs: Math.round(n.loadEventEnd), transferBytes: n.transferSize };
       });
-      assert.match(await page.locator('.retail-test-banner').innerText(), /DEMO.*Không thu tiền/);
+      assert.match(await page.locator('.environment-note').innerText(), /DEMO.*Không thu tiền/);
     });
     await check('measured-contrast-and-mobile-navigation-clearance', async () => {
       const contrast = await page.locator('.retail-card button').first().evaluate(button => {
