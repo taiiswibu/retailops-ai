@@ -2,11 +2,11 @@ import { definePluginEntry } from 'openclaw/plugin-sdk/plugin-entry';
 import { ToolArgumentValidationError } from 'openclaw/plugin-sdk/tool-plugin';
 import { validateFixedArguments } from './arguments.js';
 
-const root = 'http://127.0.0.1:8016/api/v1/store/service/operations/';
+const root = 'http://127.0.0.1:8000/api/v1/store/service/operations/';
 const empty = {type:'object',properties:{},additionalProperties:false};
 const uuid = {type:'string',pattern:'^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$'};
 const definitions = [
-  ['retailops_health','Read DEMO frontend/API/database health and revision.','health','GET',empty],
+  ['retailops_health','Read LIVE frontend/API/database health and revision.','health','GET',empty],
   ['retailops_n8n','Read n8n readiness. Does not prove owner login or schedule state.','n8n','GET',empty],
   ['retailops_reports','Read recent agent metadata; excludes customer records and report content.','reports','GET',empty],
   ['retailops_request_qa','Ask n8n Master to run fixed read-only Playwright QA. Reuse key for replay.','request-qa','POST',
@@ -18,7 +18,7 @@ const definitions = [
 
 export default definePluginEntry({
   id:'retailops-operations',name:'RetailOps Operations',
-  description:'Fixed DEMO tools without shell, SQL, secrets, notifications or deploy.',
+  description:'Fixed LIVE tools without shell, SQL, secrets, notifications or deploy.',
   register(api) {
     for(const [name,description,endpoint,method,parameters] of definitions) api.registerTool({
       name,description,parameters,

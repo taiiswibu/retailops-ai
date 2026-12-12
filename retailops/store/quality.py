@@ -5,10 +5,12 @@ import os
 import re
 import shutil
 import subprocess
+from time import monotonic, sleep
 from pathlib import Path
 from secrets import compare_digest
 from typing import Annotated, Literal
 from uuid import UUID
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -38,8 +40,6 @@ def operations_auth(request: Request):
     supplied = request.headers.get('X-RetailOps-Operations', '') or request.headers.get('Authorization', '').removeprefix('Bearer ')
     if not expected or not compare_digest(expected.encode(), supplied.encode()):
         raise HTTPException(401, 'Operations authentication required')
-    if os.getenv('RETAILOPS_DEMO') != '1':
-        raise HTTPException(403, 'Operations tools are enabled only in isolated DEMO')
 
 
 Operations = Annotated[None, Depends(operations_auth)]
@@ -54,25 +54,27 @@ def probe(url):
         return {'status': 'BLOCKED', 'code': 'connection_unavailable'}
 
 
-def health():
+def health(db=None):
     database_ok=None
     try:
         with httpx.Client(timeout=3, trust_env=False, follow_redirects=False) as client:
-            response=client.get('http://127.0.0.1:8016/api/v1/store/status')
+            response=client.get('http://127.0.0.1:8000/api/v1/store/status')
         if response.status_code==200:
             mode=response.json()
-            database_ok=mode.get('database')=='retailops_demo' and mode.get('demo') is True
+            database_ok=mode.get('environment')=='LIVE' and mode.get('operating') is True
     except (httpx.RequestError,ValueError):
         pass
-    return {'environment': 'DEMO', 'database_ok': database_ok,
+    if db is not None:
+        database_ok = db.info.dbname == 'retailops' and db.execute('SELECT 1').fetchone() is not None
+    return {'environment': 'LIVE', 'database_ok': database_ok,
             'revision': os.getenv('RETAILOPS_REVISION'),
-            'frontend': probe('http://127.0.0.1:4180/'),
-            'api': probe('http://127.0.0.1:8016/api/v1/health')}
+            'frontend': probe(os.getenv('RETAILOPS_FRONTEND_HEALTH_URL', 'http://127.0.0.1:4173/')),
+            'api': probe('http://127.0.0.1:8000/api/v1/health')}
 
 
 def n8n_status():
-    return {**probe('http://127.0.0.1:5683/healthz/readiness'),
-            'url': 'http://127.0.0.1:5683/', 'schedule_policy': 'disabled',
+    return {**probe(os.getenv('RETAILOPS_N8N_HEALTH_URL', 'http://127.0.0.1:5678/healthz/readiness')),
+            'url': 'http://127.0.0.1:5678/', 'schedule_policy': 'disabled',
             'limitation': 'Readiness does not verify owner login, workflow publication or schedule configuration.'}
 
 
@@ -125,7 +127,7 @@ def create_incident(db, run_id, actor):
         evidence = proposal(source['result'])
         if not evidence['evidence']:
             raise HTTPException(409, 'No observed failure or unexpected coverage gap')
-        content = '\n'.join(['TEST · Incident' if source['result']['environment'] == 'TEST' else 'DEMO · Incident',
+        content = '\n'.join([source['result']['environment'] + ' · Incident',
             f"Result: {evidence['status']} · Owner: IT Operations · QA: {run_id}",
             *[f"{c['name']}: {c['status']} · {c['url']} · Steps: {' → '.join(c['steps'])} · {c.get('code', '')}" for c in evidence['evidence']],
             *evidence['next_steps'], *evidence['limitations']])
@@ -140,6 +142,8 @@ def create_incident(db, run_id, actor):
 
 
 def browser_run(db, body):
+    if body.suite == 'fixture' and not db.info.dbname.startswith('retailops_test_'):
+        raise HTTPException(403, 'Fixture QA requires an isolated TEST database')
     with db.transaction():
         db.execute('SELECT pg_advisory_xact_lock(720)')
         saved = db.execute('SELECT id,agent,result FROM retail.agent_runs WHERE request_key=%s', (body.key,)).fetchone()
@@ -153,14 +157,28 @@ def browser_run(db, body):
         if db.execute("SELECT count(*) n FROM retail.agent_runs WHERE agent='browser-qa' AND started_at>now()-interval '1 hour'").fetchone()['n'] >= 6:
             raise HTTPException(429, 'QA budget exhausted (6/hour)')
         result = {'suite': body.suite, 'status': 'BLOCKED', 'execution_id': body.execution_id,
-                  'orchestrator': 'n8n' if body.execution_id else 'manual', 'environment': 'TEST' if body.suite == 'fixture' else 'DEMO',
+                  'orchestrator': 'n8n' if body.execution_id else 'manual', 'environment': 'TEST' if body.suite == 'fixture' else 'LIVE',
                   'retest_of': str(body.retest_of) if body.retest_of else None}
+        host_worker = os.getenv('RETAILOPS_QA_HOST_WORKER') == '1'
+        if host_worker:
+            if body.suite != 'read_only':
+                raise HTTPException(403, 'Host worker accepts LIVE read-only QA only')
+            result.update(runner='host_pending', revision=os.getenv('RETAILOPS_REVISION'))
         if body.retest_of:
             previous = db.execute("SELECT result FROM retail.agent_runs WHERE id=%s AND agent='browser-qa' AND state<>'running'", (body.retest_of,)).fetchone()
             if not previous or previous['result']['suite'] != body.suite:
                 raise HTTPException(409, 'Retest requires a completed QA run in the same suite')
         row = db.execute("INSERT INTO retail.agent_runs(agent,state,request_key,result) VALUES ('browser-qa','running',%s,%s) RETURNING id", (body.key, Jsonb(result))).fetchone()
     run_id = str(row['id'])
+    if host_worker:
+        deadline = monotonic() + 180
+        while monotonic() < deadline:
+            current = db.execute('SELECT id,state,result FROM retail.agent_runs WHERE id=%s', (run_id,)).fetchone()
+            if current['state'] != 'running':
+                return {'id': run_id, 'result': current['result']}
+            sleep(1)
+        # Keep the reservation; late completion can be reconciled by run ID.
+        return {'id': run_id, 'result': {**result, 'status': 'BLOCKED', 'code': 'host_worker_outcome_unknown'}}
     folder = ARTIFACTS / run_id
     folder.mkdir(parents=True, exist_ok=True)
     env = {k: v for k, v in os.environ.items() if k.upper() in {'PATH', 'SYSTEMROOT', 'WINDIR', 'TEMP', 'TMP', 'LOCALAPPDATA', 'USERPROFILE', 'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PROGRAMW6432', 'COMSPEC'}}
@@ -181,7 +199,7 @@ def browser_run(db, body):
         result.update(document, runner_exit_code=completed.returncode)
     except (OSError, ValueError, subprocess.TimeoutExpired):
         result.update(run_id=run_id, status='BLOCKED', checks=[{'name': 'runner', 'status': 'BLOCKED',
-            'url': 'http://127.0.0.1:4180/', 'steps': ['Start fixed Playwright runner'], 'code': 'runner_unavailable_or_timeout'}])
+            'url': 'http://127.0.0.1:4173/', 'steps': ['Start fixed Playwright runner'], 'code': 'runner_unavailable_or_timeout'}])
     in_scope = [c for c in result['checks'] if c.get('code') != 'requires_isolated_test_fixture']
     result['scope_status'] = 'FAIL' if any(c['status']=='FAIL' for c in in_scope) else 'BLOCKED' if any(c['status']=='BLOCKED' for c in in_scope) else 'PASS'
     with db.transaction():
@@ -191,13 +209,80 @@ def browser_run(db, body):
     return {'id': run_id, 'result': result}
 
 
+@router.post('/service/operations/qa-jobs/claim')
+def claim_host_qa(db: DB, auth: Operations):
+    with db.transaction():
+        job = db.execute("""SELECT id,result FROM retail.agent_runs WHERE agent='browser-qa'
+            AND state='running' AND result->>'runner'='host_pending'
+            AND started_at>now()-interval '3 minutes'
+            ORDER BY started_at FOR UPDATE SKIP LOCKED LIMIT 1""").fetchone()
+        if not job:
+            return None
+        if job['result'].get('suite') != 'read_only' or job['result'].get('environment') != 'LIVE':
+            raise HTTPException(409, 'Invalid host QA job')
+        db.execute("UPDATE retail.agent_runs SET result=result || '{\"runner\":\"host_claimed\"}'::jsonb WHERE id=%s", (job['id'],))
+        return {'id': job['id'], 'revision': job['result'].get('revision'), 'suite': 'read_only', 'environment': 'LIVE'}
+
+
+@router.post('/service/operations/qa-jobs/{run_id}/complete')
+def complete_host_qa(run_id: UUID, db: DB, auth: Operations):
+    # Read only the fixed runner's shared artifact; callers cannot submit logs/code/paths.
+    path = ARTIFACTS / str(run_id) / 'result.json'
+    try:
+        if path.stat().st_size > 131072:
+            raise ValueError()
+        document = json.loads(path.read_text(encoding='utf-8'))
+        if (document.get('run_id') != str(run_id) or document.get('suite') != 'read_only'
+                or document.get('environment') != 'LIVE' or document.get('simulated') is not False
+                or set(document) - {'run_id','suite','environment','revision','simulated','checks','logs','limitations','status'}):
+            raise ValueError()
+        checks = document['checks']
+        if not isinstance(checks, list) or not 1 <= len(checks) <= 20:
+            raise ValueError()
+        names = {'api-health','storefront-search','product-cart','login-permissions',
+                 'admin-dashboard-orders','agent-approval-center','chatbot','checkout-cod','browser-errors-mobile','runner'}
+        seen = set()
+        for check in checks:
+            target = urlsplit(check['url'])
+            if (check['name'] not in names or check['status'] not in {'PASS','FAIL','BLOCKED'}
+                    or (target.scheme,target.netloc) != ('http','127.0.0.1:4173')
+                    or check['name'] in seen
+                    or set(check) - {'name','status','url','steps','code','duration_ms','screenshot','screenshot_unavailable','comparison'}):
+                raise ValueError()
+            seen.add(check['name'])
+        if seen != names - {'runner'} and not (seen == {'runner'} and checks[0]['status'] == 'BLOCKED'):
+            raise ValueError()
+        if len(document.get('logs', [])) > 80:
+            raise ValueError()
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        raise HTTPException(422, 'Fixed host QA evidence unavailable or invalid') from None
+    scope = [c for c in checks if c.get('code') != 'requires_isolated_test_fixture']
+    status = 'FAIL' if any(c['status']=='FAIL' for c in scope) else 'BLOCKED' if any(c['status']=='BLOCKED' for c in scope) else 'PASS'
+    with db.transaction():
+        row = db.execute("SELECT state,result FROM retail.agent_runs WHERE id=%s AND agent='browser-qa' FOR UPDATE", (run_id,)).fetchone()
+        if not row or row['result'].get('runner') not in {'host_claimed','host_completed'}:
+            raise HTTPException(409, 'Claimed host QA job required')
+        if row['state'] != 'running':
+            return {'id': run_id, 'result': row['result']}
+        if document.get('revision') != row['result'].get('revision'):
+            raise HTTPException(409, 'QA revision changed')
+        overall = 'FAIL' if any(c['status']=='FAIL' for c in checks) else 'BLOCKED' if any(c['status']=='BLOCKED' for c in checks) else 'PASS'
+        result = {**row['result'], **document, 'status': overall, 'scope_status': status, 'runner': 'host_completed'}
+        db.execute("""UPDATE retail.agent_runs SET state=%s,result=%s,finished_at=now(),
+            duration_ms=greatest(0,round(extract(epoch FROM clock_timestamp()-started_at)*1000)::integer)
+            WHERE id=%s""", ('succeeded' if status=='PASS' else 'failed',Jsonb(result),run_id))
+    return {'id': run_id, 'result': result}
+
+
 def dispatch(body):
     token = os.getenv('RETAILOPS_OPERATIONS_TOKEN', '')
-    if not token or os.getenv('RETAILOPS_DEMO') != '1':
-        raise HTTPException(503, 'DEMO operations not configured')
+    if not token:
+        raise HTTPException(503, 'LIVE operations not configured')
+    if body.suite != 'read_only':
+        raise HTTPException(403, 'LIVE Master dispatch accepts read-only QA only')
     try:
         with httpx.Client(timeout=200, trust_env=False, follow_redirects=False) as client:
-            response = client.post('http://127.0.0.1:5683/webhook/retailops-master-qa',
+            response = client.post(os.getenv('RETAILOPS_QA_WEBHOOK_URL', 'http://127.0.0.1:5678/webhook/retailops-master-qa'),
                 headers={'X-RetailOps-Operations': token}, json=body.model_dump(mode='json'))
         if response.status_code != 200:
             raise HTTPException(502, 'n8n QA dispatch unavailable; inspect results before retry')
@@ -207,8 +292,8 @@ def dispatch(body):
 
 
 @router.get('/service/operations/health')
-def health_tool(auth: Operations):
-    return health()
+def health_tool(db: DB, auth: Operations):
+    return health(db)
 
 
 @router.get('/service/operations/n8n')
@@ -269,7 +354,7 @@ async def operations_model(provider: Literal['groq', 'gemini'], request: Request
     from retailops.store.native_reporting import settings
     config = settings().get(provider)
     if not config:
-        raise HTTPException(403, 'DEMO free-tier gate blocked')
+        raise HTTPException(403, 'Provider free-tier gate blocked')
     raw = await request.body()
     if len(raw) > 65536:
         raise HTTPException(413, 'Operations model context too large')

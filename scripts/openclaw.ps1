@@ -52,7 +52,7 @@ $env:OPENCLAW_STATE_DIR=$state
 $env:OPENCLAW_CONFIG_PATH=Join-Path $state 'openclaw.json'
 $env:OPENCLAW_LOAD_SHELL_ENV='0'
 $env:OPENCLAW_DISABLE_BONJOUR='1'
-foreach($file in @((Join-Path $state '.env.gateway'),(Join-Path $Root '.env.demo-operations'))) {
+foreach($file in @((Join-Path $state '.env.gateway'),(Join-Path $Root '.env'))) {
   foreach($line in Get-Content -LiteralPath $file) {
     $pair=$line -split '=',2
     if($pair.Count -eq 2 -and $pair[0] -in @('OPENCLAW_GATEWAY_TOKEN','RETAILOPS_OPERATIONS_TOKEN')) {

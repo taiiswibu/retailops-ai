@@ -45,7 +45,9 @@ async def test_operations_auth_is_separate_and_does_not_grant_staff(db,monkeypat
         assert (await c.get(base+'staff/quality',headers=headers)).status_code==401
         assert (await c.get(base+'staff/quality/operations',headers=headers)).status_code==401
         monkeypatch.setenv('RETAILOPS_DEMO','0')
-        assert (await c.get(base+'service/operations/n8n',headers=headers)).status_code==403
+        assert (await c.get(base+'service/operations/n8n',headers=headers)).status_code==200
+        assert (await c.post(base+'service/operations/request-qa',headers=headers,
+                            json={'key':str(uuid4()),'suite':'fixture'})).status_code==403
 
 
 def test_qa_replay_incident_evidence_and_child_secret_boundary(db,monkeypatch,tmp_path):
@@ -83,6 +85,47 @@ def test_qa_replay_incident_evidence_and_child_secret_boundary(db,monkeypatch,tm
     manual = quality.browser_run(db, body.model_copy(update={'key':uuid4(),'execution_id':None}))
     assert manual['result']['orchestrator'] == 'manual'
     assert result['result']['orchestrator'] == 'n8n'
+
+
+def test_host_qa_claim_completion_revision_isolation_and_replay(db, monkeypatch, tmp_path):
+    from psycopg.types.json import Jsonb
+    monkeypatch.setattr(quality, 'ARTIFACTS', tmp_path)
+    result = {'runner':'host_pending','suite':'read_only','environment':'LIVE','revision':'test-revision'}
+    run_id = db.execute("""INSERT INTO retail.agent_runs(agent,state,result)
+        VALUES ('browser-qa','running',%s) RETURNING id""", (Jsonb(result),)).fetchone()['id']
+    job = quality.claim_host_qa(db, None)
+    assert job['id'] == run_id and job['suite'] == 'read_only'
+    assert quality.claim_host_qa(db, None) is None
+    folder = tmp_path / str(run_id)
+    folder.mkdir()
+    document = {'run_id':str(run_id),'suite':'read_only','environment':'LIVE','revision':'wrong',
+                'simulated':False,'logs':[], 'status':'BLOCKED',
+                'checks':[{'name':'runner','status':'BLOCKED','url':'http://127.0.0.1:4173/',
+                           'steps':['Fixed runner unavailable'],'code':'browser_unavailable'}]}
+    def save():
+        (folder/'result.json').write_text(json.dumps(document), encoding='utf-8')
+    save()
+    with pytest.raises(HTTPException) as error:
+        quality.complete_host_qa(run_id, db, None)
+    assert error.value.status_code == 409
+    document['revision'] = 'test-revision'
+    for invalid in ('TEST', 'DEMO'):
+        document['environment'] = invalid
+        save()
+        with pytest.raises(HTTPException) as error:
+            quality.complete_host_qa(run_id, db, None)
+        assert error.value.status_code == 422
+    document['environment'] = 'LIVE'
+    document['checks'][0]['status'] = 'PASS'
+    save()
+    with pytest.raises(HTTPException) as error:
+        quality.complete_host_qa(run_id, db, None)
+    assert error.value.status_code == 422  # Partial checks cannot manufacture a PASS.
+    document['checks'][0]['status'] = 'BLOCKED'
+    save()
+    completed = quality.complete_host_qa(run_id, db, None)
+    assert completed['result']['scope_status'] == 'BLOCKED'
+    assert quality.complete_host_qa(run_id, db, None) == completed
 
 
 @pytest.mark.anyio

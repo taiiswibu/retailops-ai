@@ -1,4 +1,4 @@
-"""Run all regressions on PostgreSQL TEST; retain databases for local review."""
+"""Run regressions on temporary PostgreSQL TEST; retain only by explicit opt-in."""
 import os
 from pathlib import Path
 import sys
@@ -18,7 +18,7 @@ def main():
                       RETAILOPS_OPERATING_STORE='0', RETAILOPS_REQUIRE_STAFF='0',
                       RETAILOPS_DELIVERY='mock',
                       OPENBLAS_NUM_THREADS='1')
-    os.environ.setdefault('RETAILOPS_TEST_KEEP_DATABASES', '1')
+    os.environ.setdefault('RETAILOPS_TEST_KEEP_DATABASES', '0')
     # A fresh TEST baseline also supports rollback-only operations tests.
     import psycopg
     from psycopg import sql
@@ -31,7 +31,13 @@ def main():
             db.execute(migration.read_text(encoding='utf-8-sig'))
     import pytest
     os.chdir(ROOT)
-    return pytest.main(['tests', '-q', '--tb=short', '-p', 'no:cacheprovider', *sys.argv[1:]])
+    try:
+        return pytest.main(['tests', '-q', '--tb=short', '-p', 'no:cacheprovider', *sys.argv[1:]])
+    finally:
+        if os.environ['RETAILOPS_TEST_KEEP_DATABASES'] != '1':
+            # Drop only this invocation's freshly created baseline, never old TEST/LIVE.
+            with psycopg.connect(dbname='postgres', autocommit=True) as admin:
+                admin.execute(sql.SQL('DROP DATABASE {}').format(sql.Identifier(name)))
 
 
 if __name__ == '__main__':

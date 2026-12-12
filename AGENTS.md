@@ -1,5 +1,15 @@
 # RetailOps AI — Quy ước làm việc
 
+## Quyết định bắt buộc: LIVE ONLY
+
+- Chủ dự án Võ Văn Tài quyết định chỉ một workspace chính, một runtime LIVE, một PostgreSQL instance vận hành, một n8n instance và một Master Workflow. Không phát triển, khởi động lại hoặc duy trì DEMO. Historical GBP là phân hệ của hệ thống chính, không làm giá bán VND.
+- LIVE dùng loopback: frontend 4173, API 8000, PostgreSQL 55432, n8n 5678, native OpenClaw 18789. TEST chỉ tạm thời, cô lập khi cần; lưu bằng chứng ngắn rồi dừng/dọn đúng tài nguyên phiên tạo. Không nhập fixture, giá/tồn/chứng từ/giao dịch giả vào LIVE hoặc sao chép database DEMO sang LIVE.
+- Giữ modular monolith/local-first và stack hiện có; tận dụng venv/dependency/container đã có. Không thêm dịch vụ, model nặng, worktree, bản sao, ZIP, database, báo cáo hoặc agent trùng chức năng. Chỉ đọc phần liên quan/checkpoint/diff; targeted tests khi sửa, full regression một lần tại release gate.
+- Trước khi dừng/dọn tài nguyên cũ phải kiểm dependency và dữ liệu duy nhất, bảo toàn Git history, thay đổi chưa commit/push và artifact nghiên cứu. Phân loại KEEP / ARCHIVE / DELETE; gom các mục cần duyệt xóa một lần. Không xóa volume LIVE, đổi encryption key hoặc tác động dự án khác.
+- Docker giữ trên C; không chuyển ổ, factory reset, prune toàn cục, WSL unregister, quét/dọn Windows toàn máy hoặc sao chép VHDX. Chỉ kiểm tài nguyên cần cho dự án.
+- `start.ps1`, `status.ps1`, `stop.ps1` giữ local và mặc định LIVE, không yêu cầu chọn DEMO/revision. Không tự bật schedule, gửi Telegram thật, merge main hoặc force push. Phê duyệt giá bán/chứng từ thật vẫn gắn actor, artifact/version và đích.
+- Báo cáo tiếng Việt ngắn theo DONE / IN PROGRESS / BLOCKED, kèm lệnh/kết quả thật, evidence, commit và bước tiếp. Không hỏi lại có tiếp tục; nếu thiếu dữ liệu thật/phê duyệt thì làm tiếp phần độc lập và ghi blocker riêng. Không tuyên bố hoàn thành khi chưa qua cổng nghiệm thu.
+
 ## Phạm vi và nghiệp vụ
 
 Xây nền tảng quản trị siêu thị mini và thương mại điện tử theo chức năng, milestone và phiên bản. Bắt đầu với [Progress](docs/PROGRESS.md), [Roadmap](docs/ROADMAP.md) và phần liên quan trong [BRD](docs/BUSINESS_REQUIREMENTS.md). Giữ modular monolith local-first. Tái sử dụng Python ingestion và module đã kiểm thử. Dùng code identifier tiếng Anh, báo cáo tiếng Việt.
