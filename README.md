@@ -2,7 +2,7 @@
 
 Nền tảng quản lý siêu thị mini và thương mại điện tử local-first phục vụ **portfolio Data/AI Engineering, không kinh doanh thật**. **LIVE ONLY:** một workspace, một PostgreSQL instance, một n8n Master và một native OpenClaw gateway. LIVE là bản chính thức duy nhất; dữ liệu nghiệp vụ hiện được gắn nhãn **PORTFOLIO · MÔ PHỎNG** và không chứng nhận production.
 
-[Progress và checkpoint](docs/PROGRESS.md) · [Quy tắc](AGENTS.md) · [BRD](docs/BUSINESS_REQUIREMENTS.md) · [Roadmap](docs/ROADMAP.md)
+[Nghiệm thu V4 và vận hành](docs/RELEASE_V4.md) · [Progress và checkpoint](docs/PROGRESS.md) · [Quy tắc](AGENTS.md) · [BRD](docs/BUSINESS_REQUIREMENTS.md) · [Roadmap](docs/ROADMAP.md)
 
 ## Chạy trên máy đã cấu hình
 
@@ -33,37 +33,34 @@ Modular monolith Python/FastAPI/Pydantic, PostgreSQL; React/TypeScript/Vite/Tail
 - Storefront: tìm/lọc, ảnh/nguồn, giá bán tách tham chiếu, tài khoản/địa chỉ, giỏ, COD và đơn theo chủ sở hữu.
 - Backoffice: supplier → PO → submit/approve → receipt CSV/preview/confirm → lot/FEFO → ledger/balance → reserve/release → đơn/giao/COD. Có kiểm kê, điều chỉnh có chứng từ, customer management và báo cáo có RBAC.
 - Giá bán lô: chọn SKU, chỉnh nháp, nhập bằng chứng/lý do, preview rồi Admin xác nhận đúng revision. Không tự chuyển giá tham chiếu thành giá bán.
-- Shopping: tám skill conversation, product_advisor, product_search, comparison, budget_planner, cart_assistant, order_support, store_policy; đọc LIVE, giữ local fast path/quota, không mutation trái quyền.
+- Shopping: tám skill conversation, product_advisor, product_search, comparison, budget_planner, cart_assistant, order_support, store_policy; Hybrid RAG kết hợp lexical và multilingual-e5-small ONNX/NumPy cosine + RRF, đọc giá và tồn hiện hành từ PostgreSQL, local fast path/quota, không mutation trái quyền. Không thêm vector database/service.
+- Admin Copilot: Groq/Gemini đề xuất một tác vụ trong allowlist, fallback quy tắc; staff xác nhận phạm vi, worker Windows gọi OpenClaw tools, n8n Master điều phối, agent_runs lưu checkpoint. Không cấp LLM quyền tự gửi Telegram, chạy SQL/shell hoặc ghi tồn/đơn.
 - Sales/Inventory/Admin/AI Operations: SQL/Python tính số liệu; LLM chọn/giải thích evidence. Approval gắn actor/version/digest/đích; outbox/retry/idempotency giữ nguyên. Tiền COD đã thu không tự là doanh thu kế toán.
 - Historical: UCI Online Retail II, **1.067.001 dòng giao dịch** ở checkpoint trước; GBP, active snapshot và provenance riêng. Sales/RFM/segmentation/forecast/product analytics trong hệ thống chính, không dùng làm giá VND.
 
 [Kiến trúc](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Kho](docs/INVENTORY_MANAGEMENT.md) · [Checkout](docs/CHECKOUT.md) · [Shopping](docs/SHOPPING_ASSISTANT.md)
 
-## Catalog và mở bán
+## Catalog và dữ liệu nghiệp vụ
 
-Đo trực tiếp 12/12/2026: **118 SKU, 98 giá tham chiếu, 98 giá bán duyệt, 99 quy cách, 102 ảnh, 115 tên Việt, 116 thương hiệu, 113 danh mục**. Võ Văn Tài đã duyệt 50 giá theo artifact/digest riêng, bảo toàn 48 giá cũ; backup/restore và replay trên TEST đạt trước khi ghi LIVE. Tea+ barcode `8934588870552`, revision 4, giá bán **10.600 VND**, khớp SQL/API/proxy và Edge. Barcode Tea+ khác giữ riêng.
+Checkpoint seed portfolio ngày 12/12/2026 (không phải số liệu realtime): 118 SKU, 98 giá có nguồn đã duyệt được bảo toàn, 20 giá giả định có nhãn provenance, 118 SKU có giá/tồn bán được, 11.800 đơn vị khả dụng lúc seed. Hai PO/hai phiếu nhận portfolio, 118 lot, 118 receipt movement, 100 đơn vị/SKU lúc seed. Giá vốn và tồn mô phỏng; không suy ra doanh thu thực tế. Kết quả replay không tăng tồn, xem [Progress](docs/PROGRESS.md). Số hiện hành lấy từ LIVE API/SQL, không hardcode dashboard.
 
-**0 SKU có tồn đủ bán.** Chỉ mua được khi có revision công bố, giá bán hợp lệ và tồn khả dụng. Không tạo tồn/giá vốn/chứng từ/giao dịch giả LIVE. Còn 20 SKU thiếu bằng chứng giá, 19 quy cách, 16 ảnh và một số metadata; không còn lô giá đã đủ tham chiếu chờ duyệt. Danh sách có owner/nguồn giữ trong ignored `output/live-catalog-audit/`.
+Admin → Kho → Đơn nhập hỗ trợ mẫu Excel theo SKU, upload Excel/CSV, preview, PO, trình/duyệt, xác nhận thực nhận và ledger. Không tự chuyển giá tham chiếu thành giá bán; giá có nguồn và giả định phân biệt bằng provenance. Không thanh toán hoặc giao hàng thực. [Hướng dẫn CSV và giá lô](docs/CATALOG_SALES_READINESS.md).
 
-Admin mở **Kho → Nhà cung cấp/Đơn nhập**: lập supplier/mapping và PO theo nguồn dữ liệu đã gắn nhãn, trình/duyệt, tải mẫu CSV của PO, nhập mã lô/hạn/số nhận/giá vốn đúng đơn vị, preview rồi xác nhận. Kiểm ledger và số khả dụng sau nhận. Duyệt giá không tạo tồn. [Hướng dẫn CSV và giá lô](docs/CATALOG_SALES_READINESS.md).
+## Automation, AI và Browser QA
 
-Nhập hàng loạt trực tiếp trên **Admin → Kho → Đơn nhập** (`http://127.0.0.1:4173/#/admin/purchases`): tải Excel chứa SKU LIVE, upload Excel/CSV hoặc sửa ngay trên bảng; chọn các dòng hợp lệ, tạo PO (tự chia tối đa 100 SKU), trình/duyệt, nhập thực nhận, xem preview từng phiếu rồi xác nhận. Backend dùng lại supplier, chính sách SKU, PO, CSV receipt và ledger hiện có. Dòng thiếu dữ liệu không thể chọn/duyệt/nhận. Giá bán và tồn khả dụng quyết định nút mua; 20 giá mới có nhãn giả định riêng. Lô portfolio ban đầu dùng 2 PO và 2 phiếu nhận có mã `PORTFOLIO-20261212-*`, mỗi SKU 100 đơn vị và giá vốn khoảng 70% giá bán; chạy lại seed chỉ kiểm replay, không tăng tồn. Không có thanh toán/giao hàng/thông báo thật.
+Một Master `RetailOpsDay3Master`: source V4 có 94 node, bản nháp 94 node đã được người dùng xác nhận stage thành công. Bốn lịch đề xuất 08h stock, 12h health, 18h Sales, 21h AI Ops (Asia/Ho_Chi_Minh); các schedule trong Git mặc định tắt. Chưa có evidence lịch đã publish hoặc thực thi theo giờ. Không import thành workflow thứ hai.
 
-## Automation và Browser QA
+OpenClaw có bảy tool giới hạn; không shell, SQL tùy ý, deploy, arbitrary network hoặc quyền Telegram trực tiếp. Admin Copilot dùng LLM để phân loại tác vụ, không phải agent tự lập chuỗi hành động. Groq đã chọn QA đúng ở execution #47 theo log chủ máy. LLM free-tier gate và budget hiện có được tái sử dụng. Báo cáo thủ công execution #45 trả ba mã nháp; chủ máy xác nhận nhận Telegram thật sau phê duyệt. Chưa kiểm message ID/outbox receipt độc lập. Không gửi tự động khi chưa duyệt.
 
-Master giữ ID `RetailOpsDay3Master`, **86 node và 4 schedule disabled** ở kiểm tra trực tiếp. Giữ credentials/encryption key/execution history. Telegram thật và schedule cần quyết định riêng.
+Browser QA dùng worker Python cố định, Edge thật, claim/complete có xác thực, revision và artifact read-only mount. Execution #47: 5 PASS, 4 BLOCKED, 0 FAIL; ba bài admin còn thiếu coverage, COD mutation ngoài phạm vi LIVE read-only. Cần cấu hình credential Windows DPAPI của tài khoản staff hiện có và retest, không reset/tạo tài khoản hoặc fixture LIVE. [Runbook V4](docs/RELEASE_V4.md).
 
-Chỉ Master đang active; các workflow cũ giữ lịch sử, không publish. DEMO 4180/8016/5683 đã dừng, container cũ tắt auto-restart và giữ volume. Đã xóa đúng 1.275 DB fixture UUID cũ theo manifest được duyệt (13,54 GiB dung lượng logic PostgreSQL, không đồng nghĩa ổ C giảm tương ứng); giữ DB TEST có tên/restore, ZIP nghiên cứu và private backups theo quyết định chủ dự án.
-
-OpenClaw có sáu tool giới hạn đọc health/n8n/report metadata/QA results, yêu cầu QA và đề xuất incident; API LIVE 8000. Provider key ở API; token operations tách staff/service. Gateway không có shell, SQL tùy ý, arbitrary network hoặc quyền deploy.
-
-Browser QA dùng worker Python cố định trên Windows, không mở cổng: claim job có xác thực, chạy đúng Playwright/Edge runner, trả artifact đúng run ID/revision. Master điều phối; Docker đọc evidence qua bind mount read-only. Fixture bị chặn trên LIVE. Checkout ghi dữ liệu chỉ chạy TEST tạm. Admin browser checks cần credential local hợp lệ; thiếu phải BLOCKED. [Runbook](docs/OPENCLAW_OPERATIONS.md).
+DEMO và workflow cũ giữ lịch sử, không chạy. Dữ liệu/test/backup ngoài Git giữ theo quyết định chủ dự án; không prune, xóa volume hoặc tạo workspace mới.
 
 ## Kiểm thử và bằng chứng
 
 [Nghiệm thu trước chuyển LIVE ONLY](docs/SYSTEM_ACCEPTANCE_2026-12-12.md) được giữ làm lịch sử; ảnh/số liệu DEMO cũ là **mô phỏng**, không chứng minh LIVE có hàng. Lệnh/kết quả mới ghi ở đầu [PROGRESS](docs/PROGRESS.md).
 
-Release gate mới: full PostgreSQL **195 PASS/209,94s**; sau sửa barcode chạy nhóm Shopping **57 PASS**, nhóm QA **19 PASS**; Edge TEST kho/giá/giỏ/COD/ledger **6 nhóm PASS** và tài nguyên TEST của phiên đã dọn. QA qua Master LIVE chạy thật: 5 nhóm đọc/mobile PASS, 3 nhóm Admin BLOCKED vì thiếu credential QA local, checkout được giới hạn TEST. Không gọi kết quả BLOCKED là PASS.
+Release gate lịch sử trước V4: full PostgreSQL **195 PASS/209,94s**; nhóm Shopping **57 PASS**, nhóm QA **19 PASS**, Edge TEST kho/giá/giỏ/COD/ledger **6 nhóm PASS**. Đây không phải kết quả test của HEAD V4. Xem bảng evidence và các gate còn mở trong [RELEASE_V4](docs/RELEASE_V4.md); không gọi BLOCKED là PASS.
 
 ```powershell
 # DB TEST mới; cấu hình PGHOST/PGPORT/PGUSER/PGPASSWORD local.

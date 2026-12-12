@@ -1,3 +1,11 @@
+## V4 · Release candidate · 12/12/2026
+
+- **DONE — theo log chủ máy:** V4 health run `83bb9d21-3ba9-4681-9c55-540e131350c7`: OpenClaw, API, Storefront, PostgreSQL và n8n readiness PASS. Readiness không chứng minh schedule đã publish.
+- **DONE — reporting:** n8n execution #45, Copilot run `802b120b-ffd0-4772-bbf0-4680ddb5b1ba`, ba report ID nháp Sales/Admin/AI Ops; chủ máy xác nhận gửi Telegram thật sau phê duyệt. Message ID/outbox receipt chưa kiểm độc lập.
+- **DONE — LLM routing:** Groq chọn Browser QA từ câu tiếng Việt có/không sau fix `427d393`. n8n execution #47; QA `d97ca8ac-b73a-4faa-ad3d-70510c1b8ca3`, Copilot `0645f662-e8f2-49d1-b38d-c2192384bb35`. 5 PASS / 4 BLOCKED / 0 FAIL. Ba check quản trị chưa được nghiệm thu; checkout COD mutation ngoài scope LIVE đọc. Không coi kết quả tổng là PASS.
+- **STAGED:** Master 86 → 94 node theo output local `SCHEDULES STAGED`. Chưa có bằng chứng bốn lịch đã bật/publish hoặc chạy. Không tự publish, không tự gửi Telegram.
+- **Release candidate:** tài liệu V4 cập nhật, QA runner đọc credential DPAPI bằng Windows PowerShell sẵn có, lấy đúng username/password từ credential hiện hành, không đổi quyền hay tạo account. Node contracts bao gồm schedule tests. Chưa chạy lại suite tại HEAD; không chứng nhận release final. [Runbook và gate](RELEASE_V4.md).
+
 ## LIVE ONLY · Portfolio simulation · 12/12/2026
 
 - **Owner/quyết định:** Võ Văn Tài xác nhận LIVE là bản chính thức của portfolio, không phải siêu thị thật; cho phép giá/tồn/PO/đơn mô phỏng, giữ tài khoản/DB/catalog/98 giá cũ, không thanh toán/giao hàng/thông báo ngoài. AGENTS cập nhật và runtime có banner PORTFOLIO.

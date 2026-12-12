@@ -112,9 +112,19 @@ try {
       const credential = process.env.QA_STAFF_CREDENTIAL;
       if(!credential || !fs.existsSync(credential)) block('staff_credential_unavailable');
       // Fixed command, credential path via environment. Never interpolate a secret or path in shell source.
-      password = execFileSync('pwsh.exe',['-NoProfile','-Command',
-        '(Import-Clixml -LiteralPath $env:QA_STAFF_CREDENTIAL).GetNetworkCredential().Password'],
-        {encoding:'utf8',windowsHide:true}).trim(); username = 'admin';
+      // Windows PowerShell is available on the Windows host; no pwsh installation required.
+      // Read only the locally encrypted PSCredential. Capture stdout privately, never log it.
+      try {
+        const ps = path.join(process.env.SYSTEMROOT || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+        const raw = execFileSync(ps,['-NoProfile','-NonInteractive','-Command',
+          '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $ErrorActionPreference = "Stop"; $c = Import-Clixml -LiteralPath $env:QA_STAFF_CREDENTIAL; if ($c -isnot [System.Management.Automation.PSCredential]) { throw "Invalid credential" }; @{username=$c.UserName; password=$c.GetNetworkCredential().Password} | ConvertTo-Json -Compress'],
+          {encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:10000,maxBuffer:16384});
+        const local = JSON.parse(raw);
+        if(typeof local.username !== 'string' || !local.username || typeof local.password !== 'string' || !local.password) throw new Error('Invalid credential');
+        username = local.username; password = local.password;
+      } catch {
+        block('staff_credential_unreadable');
+      }
     }
     await page.locator('[name=username]').fill(username);
     await page.locator('[name=password]').fill(password);
