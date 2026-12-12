@@ -41,15 +41,17 @@ Modular monolith Python/FastAPI/Pydantic, PostgreSQL; React/TypeScript/Vite/Tail
 
 ## Catalog và mở bán
 
-Đo trực tiếp 12/12/2026: **118 SKU, 98 giá tham chiếu, 48 giá bán duyệt, 99 quy cách, 102 ảnh, 115 tên Việt, 116 thương hiệu, 113 danh mục**. Tea+ barcode `8934588870552`, revision 4, giá bán **10.600 VND**, khớp SQL/API/proxy và Edge. Barcode Tea+ khác giữ riêng.
+Đo trực tiếp 12/12/2026: **118 SKU, 98 giá tham chiếu, 98 giá bán duyệt, 99 quy cách, 102 ảnh, 115 tên Việt, 116 thương hiệu, 113 danh mục**. Võ Văn Tài đã duyệt 50 giá theo artifact/digest riêng, bảo toàn 48 giá cũ; backup/restore và replay trên TEST đạt trước khi ghi LIVE. Tea+ barcode `8934588870552`, revision 4, giá bán **10.600 VND**, khớp SQL/API/proxy và Edge. Barcode Tea+ khác giữ riêng.
 
-**0 SKU có tồn đủ bán.** Chỉ mua được khi có revision công bố, giá bán hợp lệ và tồn khả dụng. Không tạo tồn/giá vốn/chứng từ/giao dịch giả LIVE. 50 đề xuất giá bán chờ Admin; 20 SKU thiếu bằng chứng giá, 19 quy cách, 16 ảnh và một số metadata. Danh sách có owner/nguồn giữ trong ignored `output/live-catalog-audit/`.
+**0 SKU có tồn đủ bán.** Chỉ mua được khi có revision công bố, giá bán hợp lệ và tồn khả dụng. Không tạo tồn/giá vốn/chứng từ/giao dịch giả LIVE. Còn 20 SKU thiếu bằng chứng giá, 19 quy cách, 16 ảnh và một số metadata; không còn lô giá đã đủ tham chiếu chờ duyệt. Danh sách có owner/nguồn giữ trong ignored `output/live-catalog-audit/`.
 
 Admin mở **Kho → Nhà cung cấp/Đơn nhập**: lập supplier/mapping và PO từ chứng từ thật, trình/duyệt, tải mẫu CSV của PO, nhập mã lô/hạn/số nhận/giá vốn đúng đơn vị, preview rồi xác nhận. Kiểm ledger và số khả dụng sau nhận. Duyệt giá không tạo tồn. [Hướng dẫn CSV và giá lô](docs/CATALOG_SALES_READINESS.md).
 
 ## Automation và Browser QA
 
 Master giữ ID `RetailOpsDay3Master`, **86 node và 4 schedule disabled** ở kiểm tra trực tiếp. Giữ credentials/encryption key/execution history. Telegram thật và schedule cần quyết định riêng.
+
+Chỉ Master đang active; các workflow cũ giữ lịch sử, không publish. DEMO 4180/8016/5683 đã dừng, container cũ tắt auto-restart và giữ volume. Đã xóa đúng 1.275 DB fixture UUID cũ theo manifest được duyệt (13,54 GiB dung lượng logic PostgreSQL, không đồng nghĩa ổ C giảm tương ứng); giữ DB TEST có tên/restore, ZIP nghiên cứu và private backups theo quyết định chủ dự án.
 
 OpenClaw có sáu tool giới hạn đọc health/n8n/report metadata/QA results, yêu cầu QA và đề xuất incident; API LIVE 8000. Provider key ở API; token operations tách staff/service. Gateway không có shell, SQL tùy ý, arbitrary network hoặc quyền deploy.
 
@@ -58,6 +60,8 @@ Browser QA dùng worker Python cố định trên Windows, không mở cổng: c
 ## Kiểm thử và bằng chứng
 
 [Nghiệm thu trước chuyển LIVE ONLY](docs/SYSTEM_ACCEPTANCE_2026-12-12.md) được giữ làm lịch sử; ảnh/số liệu DEMO cũ là **mô phỏng**, không chứng minh LIVE có hàng. Lệnh/kết quả mới ghi ở đầu [PROGRESS](docs/PROGRESS.md).
+
+Release gate mới: full PostgreSQL **195 PASS/209,94s**; sau sửa barcode chạy nhóm Shopping **57 PASS**, nhóm QA **19 PASS**; Edge TEST kho/giá/giỏ/COD/ledger **6 nhóm PASS** và tài nguyên TEST của phiên đã dọn. QA qua Master LIVE chạy thật: 5 nhóm đọc/mobile PASS, 3 nhóm Admin BLOCKED vì thiếu credential QA local, checkout được giới hạn TEST. Không gọi kết quả BLOCKED là PASS.
 
 ```powershell
 # DB TEST mới; cấu hình PGHOST/PGPORT/PGUSER/PGPASSWORD local.
