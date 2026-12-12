@@ -52,7 +52,7 @@ Một Master `RetailOpsDay3Master`: source V4 có 94 node, bản nháp 94 node �
 
 OpenClaw có bảy tool giới hạn; không shell, SQL tùy ý, deploy, arbitrary network hoặc quyền Telegram trực tiếp. Admin Copilot dùng LLM để phân loại tác vụ, không phải agent tự lập chuỗi hành động. Groq đã chọn QA đúng ở execution #47 theo log chủ máy. LLM free-tier gate và budget hiện có được tái sử dụng. Báo cáo thủ công execution #45 trả ba mã nháp; chủ máy xác nhận nhận Telegram thật sau phê duyệt. Chưa kiểm message ID/outbox receipt độc lập. Không gửi tự động khi chưa duyệt.
 
-Browser QA dùng worker Python cố định, Edge thật, claim/complete có xác thực, revision và artifact read-only mount. Execution #47: 5 PASS, 4 BLOCKED, 0 FAIL; ba bài admin còn thiếu coverage, COD mutation ngoài phạm vi LIVE read-only. Cần cấu hình credential Windows DPAPI của tài khoản staff hiện có và retest, không reset/tạo tài khoản hoặc fixture LIVE. [Runbook V4](docs/RELEASE_V4.md).
+Browser QA dùng worker Python cố định, Edge thật, claim/complete có xác thực, revision và artifact read-only mount. Execution #48 (23:19, 12/12/2026, theo log chủ máy): 8/8 PASS trong scope LIVE read-only, 0 FAIL; Checkout COD BLOCKED theo chính sách, ngoài scope. Ba bài kiểm thử admin trước đó BLOCKED đã PASS sau retest. Không tạo đơn hàng, reset/tạo tài khoản hoặc fixture LIVE để tăng coverage. [Runbook V4](docs/RELEASE_V4.md).
 
 DEMO và workflow cũ giữ lịch sử, không chạy. Dữ liệu/test/backup ngoài Git giữ theo quyết định chủ dự án; không prune, xóa volume hoặc tạo workspace mới.
 
