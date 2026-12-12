@@ -74,12 +74,13 @@ def test_public_redirect_obeys_robots_before_requesting_target():
     assert seen==[URL]
 
 
-def test_labelled_code_and_price_per_unit_on_minhcau():
+@pytest.mark.parametrize('unit', ['Chiếc', 'Cái'])
+def test_labelled_code_and_price_per_unit_on_minhcau(unit):
     url='https://minhcaumart.vn/san-pham/test.html'
     data=('<h1>TEST Celano 66g</h1><p>Mã sản phẩm:</p><p>8936011771177</p>'
-          '<p>19,600 đ</p><p>/Chiếc</p>').encode()
+          f'<p>19,600 đ</p><p>/{unit}</p>').encode()
     result=parse(data,url,'8936011771177')
-    assert result['status']=='candidate' and result['reference_vnd']==19600 and result['sale_unit']=='Chiếc'
+    assert result['status']=='candidate' and result['reference_vnd']==19600 and result['sale_unit']==unit
     assert parse(data,url,'8934563138165')['status']=='review_required'
 
 

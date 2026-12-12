@@ -291,7 +291,7 @@ def parse(data, url, code):
             index=code_indices[0]
             prices=[' '.join(page.texts[index+1:index+9])]
         if visible_code and len(prices) == 1:
-            match = re.search(r'(?<![0-9.,])([0-9]+(?:[.,][0-9]{3})*)\s*[đ₫]\s*/\s*(Gói|Ly|Chai|Bịch|Hộp|Lon|Chiếc)(?!\w)', prices[0], re.I)
+            match = re.search(r'(?<![0-9.,])([0-9]+(?:[.,][0-9]{3})*)\s*[đ₫]\s*/\s*(Gói|Ly|Chai|Bịch|Hộp|Lon|Chiếc|Cái)(?!\w)', prices[0], re.I)
             if match:
                 title=page.title.strip()
                 return result | {'status':'candidate','title':title[:240],'brand':'',

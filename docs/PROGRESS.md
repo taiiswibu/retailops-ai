@@ -1,3 +1,13 @@
+## Nghiệm thu tổng thể · runtime phục hồi, lô46/50 TEST · 12/12/2026
+
+- **Mục tiêu/owner:** tiếp quản hệ thống theo yêu cầu Võ Văn Tài; ưu tiên lô46, giữ LIVE và giá bán Admin. [Bảng nghiệm thu, lệnh, evidence và giới hạn](SYSTEM_ACCEPTANCE_2026-12-12.md). Baseline SQL/Python/HTTPX, chưa có KPI cửa hàng thật.
+- **Đo lại:** Git sạch tại `b1d1d48`, PR27 open/base main `f09d25c`; API source hash khớp, DB/API/frontend/n8n healthy, C còn khoảng22GB. LIVE118SKU/48reference/48sale/76package/0buyable/0order/0movement; SQL/API118khớp. Không push/merge/migration/LIVE publication.
+- **Catalog:** backup/restore mới + publish/rollback/replay TEST lô46 đạt94reference/99package, giữ48sale và revision cũ. Bổ sung4plan riêng (LaVie/Dielac/Daisy/Danisa); lô kết hợp50 đạt98reference/99package,69observations;20SKU vẫn thiếu evidence. Lô46 digest không đổi, đang chờ chủ dự án cấp quyền LIVE;50nháp không phải giá bán đã duyệt. Sửa adapter đơn vị Cái, targeted7PASS.
+- **Tests mới:** full PostgreSQL188PASS/223,40s trước sửa unit; cuối189PASS/206,96s trên DBTESTmới. Frontendcheck/build, QAcheck/contracts5/5/formatter6/6, pipcheck đạt. BrowserTESTkho/giá/COD6nhóm đạt desktop/mobile, ledger[]; toàn appTEST9/9, DEMO8PASS/CODBLOCKED đúngguard. Lượt harness đầu lỗi do fixture thiếu/scoping đã ghi, sửa rồi chạy lại.
+- **AI/runtime:** Shoppinglocal30/30,factsSQLkhớp; OpenClawready sau coldstart~172s,4readtools200/ok,11toolngoàiallowlist404,authsai401. n8nLIVEđúngID86node/35binding/4schedule disabled; chỉexportread-only. HistoricalSQL1.067.001acceptedlines/370rejected, không gọi là sốđơn. npm auditfrontend/qa0advisory; Pythonadvisoryscan chưa chạy.
+- **Thay đổi/DB:** thêm harness `scripts/accept_price_batch.py`, sửa adapter/test và QA scope; chỉ tạo/restoreTESTriêng, artifact/dump ngoàiGit. Evidence `output/system-acceptance-20261212/`, browser `output/playwright/acceptance-20261212/`. Commit milestone sẽ ghi sau kiểm diff.
+- **Tiếp tục:** DEMOchuỗi20bước/Agent/n8n/QA, kiểm historicalstaff và security, nghiên cứu blocker còn lại; không chờ LIVEapproval để dừng việc độc lập. Chưa nghiệm thu toànhệthống hoặc dịch vụproviderthật.
+
 ## Giá bán lẻ Việt Nam · 46 SKU có hồ sơ, chờ runtime · 11/12/2026
 
 - **Phạm vi/DoD:** tạm dừng mở rộng chức năng khác, ưu tiên70SKU thiếu giá. Đã truy vấn LIVE118SKU,48giá tham chiếu/48giá bán/76quy cách; giữ48giá đã duyệt. [Báo cáo nguồn, before/after, blocker và cổng nghiệm thu](VIETNAM_PRICE_COVERAGE_2026-12-11.md).

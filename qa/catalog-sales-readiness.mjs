@@ -3,8 +3,12 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const base='http://127.0.0.1:4182';
-const out='output/playwright/readiness';
+const base=process.env.RETAILOPS_READINESS_BASE || 'http://127.0.0.1:4182';
+const out=process.env.RETAILOPS_READINESS_OUTPUT || 'output/playwright/readiness';
+const database=process.env.RETAILOPS_READINESS_DATABASE || 'retailops_test_readiness_browser_a';
+assert(['http://127.0.0.1:4181','http://127.0.0.1:4182'].includes(base));
+assert(database.startsWith('retailops_test_'));
+assert(out.replaceAll('\\','/').startsWith('output/playwright/'));
 const fixture=JSON.parse(fs.readFileSync(`${out}/fixture.json`,'utf8'));
 const browser=await chromium.launch({channel:'msedge',headless:true});
 const context=await browser.newContext({viewport:{width:1440,height:1000},extraHTTPHeaders:{'X-RetailOps-Action':'store'}});
@@ -15,7 +19,7 @@ async function api(path,body){const r=await context.request.post(base+'/api/v1/s
 async function response(path,action){const pending=page.waitForResponse(r=>r.url().includes(path)&&r.request().method()==='POST');await action();const r=await pending;assert([200,201].includes(r.status()),`${path}: ${r.status()}`);return r.json();}
 try {
   const status=await(await context.request.get(base+'/api/v1/store/status')).json();
-  assert.equal(status.environment,'TEST');assert.equal(status.database,'retailops_test_readiness_browser_a');
+  assert.equal(status.environment,'TEST');assert.equal(status.database,database);
   await page.goto(base+'/#/admin/catalog');
   await page.locator('input[name=username]').fill('admin');await page.locator('input[name=password]').fill('staff-fixture-password');
   await page.getByRole('button',{name:'Vào quản trị'}).click();await page.locator('.admin-shell').waitFor();
@@ -28,6 +32,7 @@ try {
   let po=await api('staff/inventory/purchases',{code:`CSV-PO-${suffix}`,supplier_id:fixture.purchase.supplier_id,document:'TEST PO agreement',items:[{product_id:fixture.product,ordered:10,unit_cost_vnd:10000}]});
   for(const action of ['submit','approve'])po=await api(`staff/inventory/purchases/${po.id}/actions/${action}`,{version:po.version});
   await page.reload();await page.locator('.admin-shell').waitFor();
+  await page.getByLabel('Tìm tên hoặc mã',{exact:true}).fill(`CSV-PRICE-${suffix}`);
   await page.getByLabel('Có giá tham chiếu, chờ duyệt giá bán').check();await page.getByRole('button',{name:'Lọc',exact:true}).click();
   await page.getByRole('button',{name:'Chọn 1 giá tham chiếu trên trang'}).click();
   await page.getByRole('button',{name:'Điền giá tham chiếu vào bản nháp để chỉnh sửa'}).click();
