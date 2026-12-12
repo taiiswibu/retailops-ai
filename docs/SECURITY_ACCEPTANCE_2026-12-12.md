@@ -20,6 +20,10 @@ Hai test protocol mới mô phỏng cả lượt đầu SSE và lượt sau; pro
 
 ## Bằng chứng kiểm soát đã đạt
 
+**S03 · CSV formula injection qua nhãn đơn vị tồn — đã khắc phục.** [Policy](../retailops/store/inventory.py#L330) trước sửa chấp nhận `=1+1` (test đỏ nhận200 thay vì422), trong khi mẫu CSV dùng đơn vị đó làm ô bảng tính. Theo [OWASP CSV Injection](https://community.owasp.org/attacks/CSV_Injection), dấu công thức còn có biến thể full-width theo locale. Bản sửa từ chối tiền tố công thức ASCII/full-width và ký tự điều khiển khi lưu, đồng thời [chặn xuất template từ dữ liệu cũ không an toàn](../retailops/store/receipt_import.py#L136) bằng409. Không chèn ký tự làm đổi đơn vị trong vòng xuất/nhập CSV. Cần quyền staff và thao tác mở bảng tính để khai thác; chưa thực thi công thức hoặc chứng minh tác động ngoài TEST.
+
+Kiểm chứng: targeted19PASS/49,11s; full cuối **192PASS/203,85s** sau mở rộng full-width, trên TEST mới. Kiểm trực tiếp3nhãn hợp lệ giữ nguyên/9biến thể nguy hiểm bị chặn. SQL LIVE có0đơn vị nguy hiểm, không migration/backfill hoặc sửa dữ liệu. Evidence `csv-security-proof.json` và `csv-security-implementation.json` giữ local.
+
 | Kiểm tra | Bằng chứng / giới hạn |
 |---|---|
 | Staff/customer/object ownership | Full PostgreSQL191PASS gồm auth, session, permission và đơn không thuộc chủ; browser TEST9/9, Backoffice34/34, historical guest deny. Không suy thành penetration test. |

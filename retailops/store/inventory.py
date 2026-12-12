@@ -1,5 +1,6 @@
 """Inventory boundaries: staff writes, source evidence and PostgreSQL transactions."""
 from datetime import date
+import unicodedata
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -326,11 +327,25 @@ def set_policy(body: Policy, db: DB, role: Staff):
     return row
 
 
+def validate_stock_unit(value):
+    # Units are labels copied into an operator's spreadsheet template. Reject
+    # formula/control prefixes without changing the unit during CSV round trips.
+    if (not value.strip() or unicodedata.normalize('NFKC', value).lstrip().startswith(('=', '+', '-', '@'))
+            or any(ord(char) < 32 or ord(char) == 127 for char in value)):
+        raise ValueError('Đơn vị phải là nhãn văn bản, không có công thức hoặc ký tự điều khiển')
+    return value
+
+
 class ProductPolicy(Input):
     expiry_required: bool
     stock_unit: Small
     minimum_stock: int = Field(strict=True,ge=0,le=1000000)
     evidence: Text
+
+    @field_validator('stock_unit')
+    @classmethod
+    def spreadsheet_safe_unit(cls, value):
+        return validate_stock_unit(value)
 
 
 @router.put("/products/{product_id}/policy")

@@ -4,7 +4,7 @@ Nền tảng bán lẻ local-first cho siêu thị mini Việt Nam: khách tìm 
 
 [Release V2 audit/checklist](docs/RELEASE_AUDIT_V2.md) · [Handoff](docs/PROGRESS.md) · [BRD](docs/BUSINESS_REQUIREMENTS.md) · [Roadmap](docs/ROADMAP.md) · [Release V1](docs/RELEASE_AUDIT.md)
 
-[Nghiệm thu ngày 12/12/2026](docs/SYSTEM_ACCEPTANCE_2026-12-12.md): lô 46 đã được chủ dự án phê duyệt và công bố LIVE, đạt **94/118 giá tham chiếu, 99/118 quy cách**, giữ nguyên **48 giá bán đã duyệt**. SQL/API khớp 118 SKU; 46 giá bán mới chờ Admin, mọi SKU vẫn chờ chứng từ tồn kho. Bốn hồ sơ giá bổ sung mới chỉ đạt TEST; còn 20 SKU chưa đủ bằng chứng giá. Không coi nháp hoặc giá tham chiếu là giá bán.
+[Nghiệm thu ngày 12/12/2026](docs/SYSTEM_ACCEPTANCE_2026-12-12.md): lô46 và lô4 đã được chủ dự án phê duyệt riêng và công bố LIVE, đạt **98/118 giá tham chiếu, 99/118 quy cách**, giữ nguyên **48 giá bán đã duyệt**. SQL/API khớp118SKU; 50giá bán mới chờ Admin, mọi SKU vẫn chờ chứng từ tồn kho. Còn20SKU chưa đủ bằng chứng giá; không coi nháp hoặc giá tham chiếu là giá bán.
 
 ![Storefront DEMO chụp bằng Edge trên Release V2](docs/release-v2/storefront.png)
 
@@ -63,6 +63,8 @@ Python **3.12**, FastAPI/Pydantic, psycopg, PostgreSQL **16.16**; React **19.3.1
 Ba Reporting Agent chỉ chọn finding IDs hợp lệ; SQL/Python dựng số liệu từ evidence. Nháp phải trình/duyệt đúng phiên bản trước gửi; quota/fallback được ghi rõ.
 
 [Shopping Assistant](docs/SHOPPING_ASSISTANT.md) · [Reporting Agents](docs/REPORTING_AGENTS.md)
+
+[Ảnh nghiệm thu mới: cùng SKU DEMO từ Shopping vào giỏ](docs/acceptance-20261212/README.md), chụp Edge ngày12/12/2026. Giá/tồn trong ảnh là mô phỏng có nhãn DEMO.
 
 ## n8n Master và OpenClaw
 
@@ -126,7 +128,7 @@ Launcher không tự cài n8n/LLM. Môi trường mới theo [Master](docs/WORKF
 
 ## Kết quả kiểm thử
 
-**Nghiệm thu local 12/12/2026: 191/191 backend PASS trong 195,97 giây** trên PostgreSQL TEST riêng; frontend check/build, QA contracts5/5 và formatters6/6 đạt. Browser: Storefront DEMO26/26, Backoffice34/34, Automation10/10, historical6/6, TEST toàn app9/9 và luồng kho/giá/COD6nhóm đạt. Chuỗi DEMO cùng SKU đi từ supplier/PO/receipt tới Shopping, COD, ledger và báo cáo; Master73 tạo3nháp và Admin duyệt v1; OpenClaw QA/replay cùng drill lỗi TEST→incident→duyệt→retest đạt. Các tiền/giá vốn/tồn DEMO là mô phỏng; doanh thu kế toán giữ null khi thiếu chính sách. [Bảng nghiệm thu và blocker thực tế](docs/SYSTEM_ACCEPTANCE_2026-12-12.md).
+**Nghiệm thu local 12/12/2026: 192/192 backend PASS trong 203,85 giây** trên PostgreSQL TEST riêng; frontend check/build, QA contracts5/5 và formatters6/6 đạt. Browser: Storefront DEMO26/26, Backoffice34/34, Automation10/10, historical6/6, TEST toàn app9/9 và luồng kho/giá/COD6nhóm đạt. Chuỗi DEMO cùng SKU đi từ supplier/PO/receipt tới Shopping, COD, ledger và báo cáo; Master73 tạo3nháp và Admin duyệt v1; OpenClaw QA/replay cùng drill lỗi TEST→incident→duyệt→retest đạt. Các tiền/giá vốn/tồn DEMO là mô phỏng; doanh thu kế toán giữ null khi thiếu chính sách. [Bảng nghiệm thu và blocker thực tế](docs/SYSTEM_ACCEPTANCE_2026-12-12.md).
 
 [Review bảo mật](docs/SECURITY_ACCEPTANCE_2026-12-12.md): npm audit frontend/qa và OSV40package Python không có advisory match tại lượt chạy. Role API LIVE còn quyền DB rộng; phương án giới hạn đã thử trên TEST/rollback, chưa triển khai. Gemini native n8n thật đạt, Groq–OpenClaw đạt; bản sửa replay OpenClaw–Gemini đã qua regression, probe thật sau sửa còn chờ quota. Không coi đây là chứng nhận production.
 

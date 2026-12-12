@@ -6,7 +6,7 @@ Chủ dự án: Võ Văn Tài. Người thực hiện: Codex. Phạm vi là port
 
 Admin catalog cần công bố giá tham chiếu đúng SKU/đơn vị; Admin giá quyết định giá bán; Kho/Mua hàng cung cấp chứng từ để mở tồn. Baseline HTTPX + PostgreSQL + quy tắc xác định, không suy giá vốn/doanh thu/tồn. KPI kỹ thuật: độ phủ giá/quy cách, số test đạt, replay không tăng bản ghi, ledger khớp và dữ liệu bảo vệ giữ count/SHA. Chưa đo tác động kinh doanh hoặc người dùng thật.
 
-LIVE trước publication: 118 SKU, 48 giá tham chiếu, 48 giá bán, 76 quy cách. Sau khi chủ dự án phê duyệt đúng digest lô 46, đã công bố **94 giá tham chiếu/99 quy cách**, giữ nguyên **48 giá bán**, 102 ảnh, 115 tên Việt, 115 thương hiệu, 113 danh mục; 0 SKU đặt được, 0 đơn, 0 stock movement. SQL/API khớp 118/118. Không tạo giao dịch hoặc tồn kho giả LIVE.
+LIVE trước publication: 118 SKU, 48 giá tham chiếu, 48 giá bán, 76 quy cách. Chủ dự án phê duyệt lô46 và lô4 riêng theo digest, đã công bố **98 giá tham chiếu/99 quy cách**, giữ nguyên **48 giá bán**, 102 ảnh, 115 tên Việt, 116 thương hiệu, 113 danh mục; 0 SKU đặt được, 0 đơn, 0 stock movement. SQL/API khớp118/118. Không tạo giao dịch hoặc tồn kho giả LIVE. 50nháp giá bán chờ Admin; 20SKU còn thiếu bằng chứng giá.
 
 ## Bảng nghiệm thu tại checkpoint
 
@@ -15,11 +15,11 @@ LIVE trước publication: 118 SKU, 48 giá tham chiếu, 48 giá bán, 76 quy c
 | Git | Workspace ban đầu sạch, nhánh `feature/vietnam-price-coverage`, HEAD `b1d1d48`; PR27 open, base main `f09d25c` | Giữ hai commit local; không push/merge. Owner chủ dự án cấp quyền push khi cần. |
 | Runtime LIVE | PostgreSQL accepting connections; API source hash khớp HEAD; frontend/API/n8n healthy | Loopback. Không migration hoặc thay credential/key/volume. |
 | Lô 46 | PASS TEST và publication LIVE: 94 reference, 99 package, giữ 48 sale price | Digest `c05d88691471f9e4b08c34b6f9405e499d87763632f8b4be48854cdecceb721b`. Actor Võ Văn Tài theo xác nhận trong phiên; 46 giá bán vẫn cần Admin. |
-| Nghiên cứu bổ sung | 4 SKU có plan riêng, restore TEST PASS | La Vie350ml/Dielac900g/Daisy80g/Danisa681g; chưa được phép công bố LIVE. |
+| Nghiên cứu bổ sung |4SKU đã được duyệt riêng và công bố LIVE:94→98reference, giữ48sale/99package | La Vie350ml/Dielac900g/Daisy80g/Danisa681g; digest `2a79166b558d734cbdee1eaf51f8b646df1d5b2795e68770183fdef21052b8d5`. Restore trước lô4 có SHA `1a1f6b33c3776e859db051efc84ccc794aa20826e8e92c18ede1c0af7fc668cb`. |
 | Lô kết hợp 50 | PASS TEST: 98 reference/99 package/48 sale price; 69 observations | Digest `5b8ae4ee751f63c558471e415ff5408d7e5373ccef39f8591a2cb5e59479d333`. 20 SKU chưa đủ bằng chứng giá. Đây không phải số LIVE. |
 | Backup/restore nghiệp vụ | PASS: custom dump mới, restore fresh TEST; mọi bảng retail khớp trước thử | Bỏ data hai bảng historical lớn; không thay thế backup đầy đủ UCI/n8n. Backup local ngoài Git. |
 | Rollback/idempotency | PASS lô46, lô4 và lô50 | Transaction publish rồi abort khôi phục fingerprint; stage/publish replay không đổi dữ liệu; revision cũ/48 giá/tồn/đơn giữ nguyên. |
-| Backend PostgreSQL | PASS188/223,40s →189/206,96s →191/195,97s sau sửa chữ ký; targeted25PASS | DB TEST mới riêng; provider/payment/network mock trong regression, không gọi là provider thật. Code sửa `059be4e`. |
+| Backend PostgreSQL | PASS188→189→191; cuối192/203,85s sau chặn CSV ASCII/full-width; targeted gateway25PASS/kho19PASS | DB TEST mới riêng; provider/payment/network mock trong regression, không gọi là provider thật. Code replay `059be4e`. |
 | Frontend | PASS check/build | Có lazy chunks; chưa benchmark tải production. |
 | QA contracts / formatter | PASS 5/5 và 6/6 | Node contract tests; không thay bằng bằng chứng browser. |
 | Browser kho/giá/COD | PASS 6 nhóm TEST, desktop1440/mobile390, không pageerror, reconciliation `[]` | Duyệt giá → PO nhận CSV → lot/ledger → cart → COD → giao → thu tiền/replay. |

@@ -13,7 +13,7 @@ from retailops.automation.delivery import digest
 from retailops.commerce.auth import DB, Input
 from retailops.store.catalog import Staff, Text, locked_product
 from retailops.store.inventory import (
-    GoodsReceipt, ReceiptLine, required, receive_goods, validate_receipt_line,
+    GoodsReceipt, ReceiptLine, required, receive_goods, validate_receipt_line, validate_stock_unit,
 )
 
 router = APIRouter(prefix='/api/v1/store/staff/inventory/purchases', tags=['receipt import'])
@@ -132,6 +132,10 @@ def template(purchase_id: UUID, db: DB, role: Staff):
     writer.writerow(COLUMNS)
     for line in purchase_lines(db, purchase_id):
         if line['received'] < line['ordered']:
+            try:
+                validate_stock_unit(line['stock_unit'])
+            except ValueError:
+                raise HTTPException(409, 'Đơn vị SKU không an toàn cho bảng tính; kiểm tra chính sách trước khi tải mẫu') from None
             writer.writerow([line['sku'], line['barcode'] or '', line['stock_unit'], '', '', '', '', '', '', ''])
     return Response('\ufeff'+content.getvalue(), media_type='text/csv; charset=utf-8',
                     headers={'Content-Disposition': 'attachment; filename="receipt-template.csv"'})

@@ -24,6 +24,23 @@ def csv_body(po, product_sku, product_barcode, **changes):
 
 
 @pytest.mark.anyio
+async def test_receipt_template_blocks_spreadsheet_formula_units(operating):
+    async with client() as c:
+        pid, po = await setup_purchase(c)
+        base = ROOT+f"purchases/{po['id']}/receipt-import/"
+        for unit in ('=1+1', '+1+1', '-1+1', '@SUM(1)', 'pack\n=1+1',
+                     '＝1+1', '＋1+1', '－1+1', '＠SUM(1)'):
+            result = await c.put(ROOT+f'products/{pid}/policy', headers=ADMIN, json={
+                'expiry_required':True,'stock_unit':unit,'minimum_stock':3,'evidence':'TEST unsafe spreadsheet unit'})
+            assert result.status_code == 422, 'Unsafe text must not reach downloadable CSV cells'
+        # Imported/legacy data may bypass the request model; export must fail closed.
+        with operating() as db:
+            db.execute('UPDATE retail.products SET stock_unit=%s WHERE id=%s', ('=1+1',pid))
+        response = await c.get(base+'template',headers=ADMIN)
+        assert response.status_code == 409 and '=1+1' not in response.text
+
+
+@pytest.mark.anyio
 async def test_csv_preview_confirm_replay_permissions_and_stale(operating):
     async with client() as c:
         pid, po = await setup_purchase(c)
