@@ -4,7 +4,7 @@ Nền tảng bán lẻ local-first cho siêu thị mini Việt Nam: khách tìm 
 
 [Release V2 audit/checklist](docs/RELEASE_AUDIT_V2.md) · [Handoff](docs/PROGRESS.md) · [BRD](docs/BUSINESS_REQUIREMENTS.md) · [Roadmap](docs/ROADMAP.md) · [Release V1](docs/RELEASE_AUDIT.md)
 
-Giá ngày11/12/2026: [46SKU có hồ sơ nguồn, nháp giá bán và24blocker](docs/VIETNAM_PRICE_COVERAGE_2026-12-11.md). LIVE vẫn48giá tham chiếu/48giá bán tại lần đo gần nhất; TEST đã kiểm chứng lô44. Publication lô cuối và nghiệm thu runtime đang chờ xử lý dung lượng ổ C/Docker. Không coi giá nháp là giá bán đã duyệt.
+[Nghiệm thu ngày 12/12/2026](docs/SYSTEM_ACCEPTANCE_2026-12-12.md): lô 46 đã được chủ dự án phê duyệt và công bố LIVE, đạt **94/118 giá tham chiếu, 99/118 quy cách**, giữ nguyên **48 giá bán đã duyệt**. SQL/API khớp 118 SKU; 46 giá bán mới chờ Admin, mọi SKU vẫn chờ chứng từ tồn kho. Bốn hồ sơ giá bổ sung mới chỉ đạt TEST; còn 20 SKU chưa đủ bằng chứng giá. Không coi nháp hoặc giá tham chiếu là giá bán.
 
 ![Storefront DEMO chụp bằng Edge trên Release V2](docs/release-v2/storefront.png)
 
@@ -101,14 +101,15 @@ if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 docker compose -p retailops_ai up -d db
 ```
 
-Tại checkout nhánh release, `$root` chứa `.venv` và `.env`; với worktree, trỏ về workspace chính:
+Tại checkout cần chạy, chọn đúng commit hiện tại; `$root` chứa `.venv` và `.env`. Với worktree, trỏ `$root` về workspace chính:
 
 ```powershell
 $root = (Get-Location).Path
-./scripts/demo.ps1 -Action init -Root $root -Revision release/portfolio-v2
-./scripts/demo.ps1 -Action bootstrap -Root $root -Revision release/portfolio-v2
-./scripts/demo.ps1 -Action start -Root $root -Revision release/portfolio-v2 -NoBrowser
-./scripts/demo.ps1 -Action status -Root $root -Revision release/portfolio-v2
+$revision = git rev-parse HEAD
+./scripts/demo.ps1 -Action init -Root $root -Revision $revision
+./scripts/demo.ps1 -Action bootstrap -Root $root -Revision $revision
+./scripts/demo.ps1 -Action start -Root $root -Revision $revision -NoBrowser
+./scripts/demo.ps1 -Action status -Root $root -Revision $revision
 ```
 
 Bootstrap hỏi mật khẩu ẩn cho `demo-admin`, không password mặc định. Máy mới có catalog trống; repo không chứa dataset/dump. Nhập và duyệt nguồn theo [catalog runbook](docs/OPERATING_CATALOG.md), rồi seed theo [DEMO runbook](docs/DEMO_ENVIRONMENT.md). Không tự tái tạo snapshot 118 SKU nếu nguồn chưa được nhập. [TEST fixture](docs/OPENCLAW_OPERATIONS.md#runbook) cho phép thử checkout riêng.
@@ -124,6 +125,12 @@ Bootstrap hỏi mật khẩu ẩn cho `demo-admin`, không password mặc địn
 Launcher không tự cài n8n/LLM. Môi trường mới theo [Master](docs/WORKFLOW_AUTOMATION.md) và [OpenClaw](docs/OPENCLAW_OPERATIONS.md) runbook với volume/credential riêng. Ba script cá nhân start/stop/status không nằm trong Git. Launcher `-Action stop` chỉ dừng DEMO API/frontend; không reset owner hoặc xóa volume để chạy demo.
 
 ## Kết quả kiểm thử
+
+**Nghiệm thu local 12/12/2026: 191/191 backend PASS trong 195,97 giây** trên PostgreSQL TEST riêng; frontend check/build, QA contracts5/5 và formatters6/6 đạt. Browser: Storefront DEMO26/26, Backoffice34/34, Automation10/10, historical6/6, TEST toàn app9/9 và luồng kho/giá/COD6nhóm đạt. Chuỗi DEMO cùng SKU đi từ supplier/PO/receipt tới Shopping, COD, ledger và báo cáo; Master73 tạo3nháp và Admin duyệt v1; OpenClaw QA/replay cùng drill lỗi TEST→incident→duyệt→retest đạt. Các tiền/giá vốn/tồn DEMO là mô phỏng; doanh thu kế toán giữ null khi thiếu chính sách. [Bảng nghiệm thu và blocker thực tế](docs/SYSTEM_ACCEPTANCE_2026-12-12.md).
+
+[Review bảo mật](docs/SECURITY_ACCEPTANCE_2026-12-12.md): npm audit frontend/qa và OSV40package Python không có advisory match tại lượt chạy. Role API LIVE còn quyền DB rộng; phương án giới hạn đã thử trên TEST/rollback, chưa triển khai. Gemini native n8n thật đạt, Groq–OpenClaw đạt; bản sửa replay OpenClaw–Gemini đã qua regression, probe thật sau sửa còn chờ quota. Không coi đây là chứng nhận production.
+
+Các số dưới đây giữ checkpoint Release V2 trước đó:
 
 **Local Release V2: 122/122 backend PASS trong 215,15 giây** trên PostgreSQL TEST mới. Frontend typecheck/build và QA syntax/contract đạt. Edge thật: Storefront DEMO **26/26** không ghi dữ liệu; Backoffice **34/34**; AI Automation DEMO **10/10**, TEST **11/11**; lịch sử UCI Sales/RFM/forecast/quality **6/6** desktop/mobile; TEST kho browser **7/7** từ supplier tới receipt/ledger; QA runner TEST **9/9** sau fault và retest. Checkout, COD và nhân viên ghi chứng từ chỉ chạy TEST. Đây là phép đo kỹ thuật theo fixture, không phải kết quả vận hành cửa hàng.
 

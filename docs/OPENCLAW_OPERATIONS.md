@@ -1,5 +1,7 @@
 # OpenClaw, Browser QA và Incident · 08/12/2026
 
+**Cập nhật 12/12/2026:** Gateway2026.12.5 đã phục hồi, valid QA/replay và incident drill qua Master đạt; Groq2lượt thật đạt. OpenClaw–Gemini còn lỗi lượt2 HTTP400; code `059be4e` chuẩn hóa chữ ký generic replay sang envelope Google, targeted25/full191PASS, chưa re-probe thật sau sửa do giữ cap4request/giờ. Native n8n–Gemini execution73 đã đạt riêng. [Nghiệm thu mới](SYSTEM_ACCEPTANCE_2026-12-12.md) và [bằng chứng/giới hạn sửa](SECURITY_ACCEPTANCE_2026-12-12.md). Không xóa reservation, đổi key/model hoặc nới tool để vượt gate.
+
 ## Decision card và Definition of Done
 
 IT Operations và quản lý cửa hàng là persona giả định. Vấn đề: phải ghép health, browser, execution và báo cáo để quyết định tái hiện, ưu tiên hoặc giao sửa. Dữ liệu cần có: revision, môi trường, run/execution ID, HTTP status, ảnh đã che dữ liệu, bước tái hiện, log đã lọc và approval version. Chưa có incident/customer validation thật để đo MTTR hoặc tiết kiệm.

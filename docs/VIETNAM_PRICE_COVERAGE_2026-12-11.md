@@ -1,5 +1,7 @@
 # Giá bán lẻ Việt Nam · 11/12/2026
 
+**Cập nhật 12/12/2026:** runtime đã phục hồi, full regression PostgreSQL 189 PASS tại cổng publication. Chủ dự án đã phê duyệt đúng digest lô 46; backup/restore mới đạt rồi công bố LIVE thành công: **94 giá tham chiếu/99 quy cách/48 giá bán**, SQL/API khớp 118 SKU. Mọi revision cũ và giá/tồn/đơn được bảo toàn. Có thêm 4 hồ sơ riêng đã đạt TEST; lô kết hợp 50 đạt 98 reference/99 package trên TEST, chưa được công bố cả lô này. [Bằng chứng, owner, nháp Admin và bảng nghiệm thu mới](SYSTEM_ACCEPTANCE_2026-12-12.md). Các phần bên dưới giữ nguyên checkpoint ngày 11/12, không phải trạng thái hiện tại.
+
 ## Quyết định và trạng thái
 
 Ưu tiên của chủ dự án là hoàn thiện giá cho 118 SKU, tạm dừng mở rộng chức năng khác. Admin catalog cần giá tham chiếu đúng mặt hàng/đơn vị; Admin giá quyết định giá bán qua preview lô hiện có. Baseline dùng HTTPX, PostgreSQL, GTIN, đối chiếu tên thương mại/nhãn và review thủ công. Không dùng LLM để tạo giá, chia giá thùng hoặc suy tồn/lợi nhuận.
