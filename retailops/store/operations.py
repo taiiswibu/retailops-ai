@@ -24,7 +24,8 @@ def mode(db: DB):
     test = db.info.dbname.startswith('retailops_test_')
     return {"operating": operating_store(), "test_environment": test,
             "demo": demo, "environment": "TEST" if test else "DEMO" if demo else "LIVE", "database": db.info.dbname if demo or test else None,
-            "revision": os.getenv("RETAILOPS_REVISION")}
+            "revision": os.getenv("RETAILOPS_REVISION"),
+            "portfolio_simulation": os.getenv('RETAILOPS_PORTFOLIO_MODE') == '1'}
 
 
 def browser_write(request: Request):

@@ -2,6 +2,8 @@
 
 ## Quyết định bắt buộc: LIVE ONLY
 
+- **Đính chính 12/12/2026 của Võ Văn Tài:** RetailOps AI là dự án cá nhân phục vụ portfolio/profile/ứng tuyển Data Engineering và AI Engineering, không phải siêu thị kinh doanh thật. LIVE là phiên bản chính thức duy nhất tại 4173, không đồng nghĩa hàng hóa hoặc giao dịch thật. Chủ dự án cho phép dữ liệu giá, giá vốn, nhà cung cấp, PO, phiếu nhận, tồn và đơn hàng **mô phỏng** trên LIVE; mọi nguồn/ảnh/nội dung phải gắn nhãn `PORTFOLIO · MÔ PHỎNG`, phân biệt 98 giá đã duyệt có nguồn với 20 giá giả định. Không yêu cầu chứng từ thật hoặc xác nhận từng SKU cho lô portfolio đã được chủ dự án cho phép. Giữ tài khoản, mật khẩu, database và dữ liệu hiện có; idempotent để không nhân đôi tồn. Không thanh toán/giao hàng thật hoặc gửi thông báo ra ngoài. Quyết định này thay thế các câu cấm fixture/giao dịch giả trên LIVE bên dưới trong phạm vi dữ liệu portfolio có nhãn.
+
 - Chủ dự án Võ Văn Tài quyết định chỉ một workspace chính, một runtime LIVE, một PostgreSQL instance vận hành, một n8n instance và một Master Workflow. Không phát triển, khởi động lại hoặc duy trì DEMO. Historical GBP là phân hệ của hệ thống chính, không làm giá bán VND.
 - LIVE dùng loopback: frontend 4173, API 8000, PostgreSQL 55432, n8n 5678, native OpenClaw 18789. TEST chỉ tạm thời, cô lập khi cần; lưu bằng chứng ngắn rồi dừng/dọn đúng tài nguyên phiên tạo. Không nhập fixture, giá/tồn/chứng từ/giao dịch giả vào LIVE hoặc sao chép database DEMO sang LIVE.
 - Giữ modular monolith/local-first và stack hiện có; tận dụng venv/dependency/container đã có. Không thêm dịch vụ, model nặng, worktree, bản sao, ZIP, database, báo cáo hoặc agent trùng chức năng. Chỉ đọc phần liên quan/checkpoint/diff; targeted tests khi sửa, full regression một lần tại release gate.
