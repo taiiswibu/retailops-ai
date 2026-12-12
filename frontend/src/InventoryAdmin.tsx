@@ -6,6 +6,7 @@ import { Load, Photo } from "./RetailStore";
 import { store, useStore, json, type Result, type Product } from "./storeApi";
 import { Drawer, TableRegion } from './ui';
 import { RecordDetails, RecordValue, isTechnicalField } from './BackofficeRecord';
+import { BulkReceiving } from './BulkReceiving';
 
 export type InventoryProps = { token: string; revision: number; action: (path: string, init: RequestInit) => Promise<boolean> };
 type PurchaseItem = { id: string; product_id: string; sku: string; ordered: number; received: number; unit_cost_vnd: number; expiry_required: boolean };
@@ -74,7 +75,7 @@ export function PurchasePage(props: InventoryProps) {
   const [supplierQuery,setSupplierQuery]=useState("");
   const suppliers = useStore<Result<Supplier>>(`staff/inventory/suppliers?active=true&limit=100&q=${encodeURIComponent(supplierQuery)}`, token, revision);
   const detail = useStore<Purchase>(selected ? `staff/inventory/purchases/${selected}` : "", token, revision);
-  return <><Panel title="Đơn nhập hàng"><div className="admin-actions"><label>Tìm đơn hoặc nhà cung cấp<input value={q} onChange={e => { setQ(e.target.value); setOffset(0); }} /></label>
+  return <><BulkReceiving {...props}/><Panel title="Đơn nhập hàng"><div className="admin-actions"><label>Tìm đơn hoặc nhà cung cấp<input value={q} onChange={e => { setQ(e.target.value); setOffset(0); }} /></label>
     <label>Trạng thái<select value={status} onChange={e => { setStatus(e.target.value); setOffset(0); }}><option value="">Tất cả</option>{["draft", "submitted", "approved", "partially_received", "received", "rejected", "cancelled"].map(s => <option key={s}>{s}</option>)}</select></label></div>
     <Load result={records}>{d => <><InventoryTable rows={d.items} select={r => setSelected(String(r.id))} /><Pager offset={offset} more={d.has_more} set={setOffset} /></>}</Load></Panel>
     <Panel title="Tạo đơn nhập"><p>Liên kết SKU với nhà cung cấp bằng chứng xác nhận trước. Duyệt đơn chưa làm tăng tồn. Xác nhận chính sách hạn dùng tại Cài đặt trước khi nhận hàng.</p><a href="#/admin/settings">Xác nhận chính sách SKU</a>

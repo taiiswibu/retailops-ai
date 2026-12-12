@@ -1,3 +1,9 @@
+## LIVE ONLY · Admin nhập kho hàng loạt · 12/12/2026
+
+- **DONE — UI/API:** Admin → Kho → Đơn nhập có nút tải mẫu Excel trực tiếp từ catalog LIVE, upload Excel/CSV UTF-8 tối đa1MB/500dòng, chỉnh từng dòng hoặc áp dụng trường chung, lỗi theo dòng, chọn tất cả hợp lệ, tạo PO chia tối đa100SKU, trình/duyệt và xem trước/xác nhận thực nhận. Backend mới chỉ đọc/tạo mẫu và parse tệp bằng openpyxl hiện có; các bước ghi gọi API supplier/product policy/PO/receipt-import hiện hành, không ghi thẳng stock balance. Dòng thiếu supplier, bằng chứng liên kết, cost, qty, lot, expiry, document hoặc sai SKU/barcode/revision bị khóa; mẫu/mô phỏng bị chặn.
+- **Tests:** PostgreSQL TEST tạm `-k "bulk_receiving or receipt_import"` 5 passed/192 deselected/15,66s; 2 lượt harness trước lỗi fixture import và thiếu fixture catalog, đã sửa; DB mỗi lượt được dọn. Frontend type check/build đạt; ổ C kiểm trước build còn khoảng2,28GB. Chưa nhập chứng từ/tồn vào LIVE vì chưa có dữ liệu thật. Kiểm browser LIVE và đồng bộ runtime ghi ở checkpoint triển khai tiếp theo.
+- **BLOCKED nghiệp vụ:** 118 SKU chưa có chứng từ nhập thật, 20 SKU chưa có giá bán duyệt. Admin có thể mở UI và nhập một lô sau khi có đầu vào; nút mua chỉ bật cho SKU có giá và tồn sellable. Không gắn nhãn kết quả TEST là tồn thực tế.
+
 ## LIVE ONLY · chuẩn bị nhập kho 118 SKU · 12/12/2026
 
 - **DONE — baseline:** branch `feature/live-only` từ `e265631`, worktree sạch trước sửa. C còn 2,14 GiB; không rebuild Docker/full regression. API LIVE/SQL: 118 SKU, 98 giá bán, 0 supplier, 0 liên kết SKU, 0 chính sách hạn dùng xác nhận, 0 PO/receipt/order, 0 SKU bán được. Không có chứng từ, giá vốn hoặc tồn thật.

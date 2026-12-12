@@ -47,7 +47,7 @@ Modular monolith Python/FastAPI/Pydantic, PostgreSQL; React/TypeScript/Vite/Tail
 
 Admin mở **Kho → Nhà cung cấp/Đơn nhập**: lập supplier/mapping và PO từ chứng từ thật, trình/duyệt, tải mẫu CSV của PO, nhập mã lô/hạn/số nhận/giá vốn đúng đơn vị, preview rồi xác nhận. Kiểm ledger và số khả dụng sau nhận. Duyệt giá không tạo tồn. [Hướng dẫn CSV và giá lô](docs/CATALOG_SALES_READINESS.md).
 
-Nhập hàng loạt: chạy `.\.venv\Scripts\python.exe -m scripts.prepare_live_receiving` để tạo workbook local `output/live-catalog-audit/live-receiving-118.xlsx` từ LIVE. Điền sheet **Chứng từ thật - điền**, rồi chạy `.\.venv\Scripts\python.exe -m scripts.import_live_receiving output/live-catalog-audit/live-receiving-118.xlsx` để kiểm trước. Sau khi chủ dự án duyệt đúng SHA workbook đã điền, Admin có thể chạy lại với `--apply --approved-sha256 <SHA> --username <tài khoản Admin>`; mật khẩu nhập kín khi lệnh hỏi. Script dùng lại API supplier/PO/CSV receipt và chia mỗi PO tối đa 100 dòng. Không nhập giá vốn, tồn, lô hoặc chứng từ giả vào LIVE.
+Nhập hàng loạt trực tiếp trên **Admin → Kho → Đơn nhập** (`http://127.0.0.1:4173/#/admin/purchases`): tải Excel chứa SKU LIVE, upload Excel/CSV hoặc sửa ngay trên bảng; điền hàng thật và chứng từ, chọn các dòng hợp lệ, tạo PO (tự chia tối đa 100 SKU), trình/duyệt, nhập thực nhận, xem preview từng phiếu rồi xác nhận. Backend dùng lại supplier, chính sách SKU, PO, CSV receipt và ledger hiện có. Dòng thiếu dữ liệu không thể chọn/duyệt/nhận. Giá bán hợp lệ và tồn khả dụng quyết định nút mua; nhập kho không tự duyệt giá. Công cụ dòng lệnh trong `scripts/` chỉ còn là phương án vận hành phụ, không bắt buộc Admin sử dụng.
 
 ## Automation và Browser QA
 
