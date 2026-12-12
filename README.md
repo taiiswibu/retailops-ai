@@ -108,7 +108,55 @@ Bốn schedule đề xuất theo Asia/Ho_Chi_Minh: **08:00** stock snapshot, **1
 
 ## Application Screenshots
 
-Chưa có ảnh LIVE được kiểm tra và làm sạch để đưa vào repository. Các trang Storefront, Admin, n8n và OpenClaw sẽ được bổ sung từ phiên hiện hành sau khi rà soát thông tin nhạy cảm. **PORTFOLIO · MÔ PHỎNG** áp dụng cho mọi dữ liệu nghiệp vụ xuất hiện trong ảnh.
+Ảnh chụp từ hệ thống LIVE ngày 13/12/2026. Số liệu nghiệp vụ trong ảnh thuộc **PORTFOLIO · MÔ PHỎNG** và phản ánh thời điểm chụp.
+
+![Storefront RetailOps AI trên LIVE](docs/images/01-storefront.webp)
+
+*Storefront — danh mục, tìm kiếm và lọc sản phẩm.*
+
+<details>
+<summary>Shopping Assistant và quản trị</summary>
+
+![Giao diện Shopping Assistant](docs/images/03-shopping-assistant.webp)
+
+*Shopping Assistant — giao diện và các gợi ý truy vấn có sẵn.*
+
+![Dashboard quản trị](docs/images/04-admin-dashboard.webp)
+
+*Admin Dashboard — tình hình đơn hàng, catalog và cảnh báo kho.*
+
+![Bảng tồn kho theo SKU](docs/images/05-inventory-management.webp)
+
+*Inventory Management — tồn trong kho, đang giữ, khả dụng và đủ điều kiện bán theo SKU.*
+
+![Giao diện Admin Copilot](docs/images/07-admin-copilot.webp)
+
+*Admin Copilot — các tác vụ trong phạm vi hỗ trợ và bước xác nhận trước khi chạy.*
+
+</details>
+
+<details>
+<summary>Automation, QA và giám sát</summary>
+
+![Canvas của n8n Master Workflow](docs/images/09-n8n-master-workflow.webp)
+
+*n8n Master — tổng quan canvas điều phối các nhánh nghiệp vụ. Ảnh cho thấy bản đang mở trong editor.*
+
+![Tổng quan hoạt động OpenClaw Gateway](docs/images/11-openclaw-gateway.webp)
+
+*OpenClaw Gateway — biểu đồ hoạt động và trạng thái kết nối trong phiên đang mở. Ảnh chỉ lấy phần tổng quan.*
+
+![Lịch sử Browser QA trên LIVE](docs/images/14-browser-qa.webp)
+
+*Browser QA — kết quả đã lưu của lượt 23:19 ngày 12/12/2026. Giao diện hiển thị trạng thái tổng `BLOCKED`, cùng các kiểm tra riêng lẻ `PASS`. Bảng Testing & Validation ghi phạm vi read-only và ngoại lệ COD.*
+
+![Bảng trạng thái dịch vụ LIVE](docs/images/15-system-monitoring.webp)
+
+*System Monitoring — trạng thái PostgreSQL, FastAPI, n8n và cấu hình tích hợp tại thời điểm chụp.*
+
+</details>
+
+Trạng thái giao diện Telegram có trong ảnh giám sát. Delivery receipt vẫn cần đối chiếu riêng trong Approval Center.
 
 ## Database & Repository Structure
 

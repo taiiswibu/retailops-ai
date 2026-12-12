@@ -1,3 +1,9 @@
+## Ảnh minh chứng LIVE · 13/12/2026
+
+- **DONE:** Chụp và rà soát 9 màn hình từ phiên Chrome hiện có bằng Win32, Windows UI Automation và `System.Drawing.CopyFromScreen`. WebP trong [docs/images](images/) có tổng dung lượng 610.370 byte, giảm khoảng 57% so với PNG trung gian. README ghi phạm vi **PORTFOLIO · MÔ PHỎNG** và chú thích từng ảnh. Ảnh Gateway chỉ giữ vùng tổng quan, ngoài danh sách định danh phiên.
+- **BLOCKED:** Chưa tìm được Delivery checkpoint hiển thị để chụp receipt từ ba mã báo cáo execution #45. Lời xác nhận của chủ dự án giữ nguyên trong evidence V4. Ảnh n8n minh họa canvas editor, chưa xác minh bản đã publish hoặc lượt chạy theo giờ.
+- **Phạm vi:** Mở giao diện Shopping Assistant và xem kết quả QA đã lưu. Giữ trạng thái tổng `BLOCKED` trong ảnh QA và dùng evidence V4 cho số kiểm tra read-only đã đạt. Chỉ thay tài liệu và ảnh.
+
 ## Portfolio repository · 12/12/2026
 
 - **DONE:** Viết lại README theo kiến trúc và evidence V4, tách dữ liệu mô phỏng, phạm vi test và các gate còn mở. Giữ source, migrations, tests, workflow, license và tài liệu nghiệm thu; tài liệu checkpoint/lịch sử tiếp tục lưu tại chỗ, không xóa hoặc di chuyển khi chưa xác minh dependency đầy đủ.
