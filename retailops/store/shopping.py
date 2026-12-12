@@ -105,6 +105,11 @@ def budget_and_query(message, maximum=None):
         amount = min(9999999999, amount)
         maximum = min(maximum, amount) if maximum is not None else amount
         q = q[:budget.start()] + ' ' + q[budget.end():]
+    # Preserve a single explicit identity even when conversational words surround it.
+    # Keep leading zeros; do not mistake phone numbers, quantities or UUID fragments for GTINs.
+    identifiers = re.findall(r'(?<![\w-])(?:(?:off-|test-)[\w-]+|\d{14}|\d{13}|\d{12}|\d{8})(?![\w-])', q, re.I)
+    if len(identifiers) == 1:
+        return identifiers[0], maximum
     q = re.sub(r'\b(?:tôi muốn|tui muốn|tìm|gợi ý|sản phẩm|giá|mua|cho tôi|cho tui|bao nhiêu|còn hàng|có sẵn|tồn kho|so sánh|với|và|vnd|đồng)\b', ' ', q)
     return re.sub(r'\s+', ' ', q).strip(' ?.!:₫'), maximum
 

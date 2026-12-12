@@ -24,6 +24,23 @@ def no_network(monkeypatch):
 
 
 @pytest.mark.anyio
+async def test_vietnamese_price_questions_preserve_exact_barcode_and_sku(operating, monkeypatch):
+    async with client() as c:
+        pid = await stock(c, monkeypatch, 3)
+        for question in ('Giá sản phẩm 8076809513739 là bao nhiêu?',
+                         'Cho tôi xem mã vạch 8076809513739',
+                         'Giá SKU TEST-001 là bao nhiêu?'):
+            response = await c.post(ROOT+'support', json={'message':question})
+            assert response.status_code == 200
+            data = response.json()
+            assert data['mode'] == 'local' and data['attempts'] == []
+            assert len(data['items']) == 1 and data['items'][0]['id'] == pid
+            assert (data['items'][0]['sale_vnd'],data['items'][0]['available']) == (15000,3)
+        assert shopping.budget_and_query('Tìm mã 0070074127309 dưới 70k') == ('0070074127309',70000)
+        assert shopping.budget_and_query('Giao đến 0900000000')[0] != '0900000000'
+
+
+@pytest.mark.anyio
 async def test_grounded_price_stock_context_and_private_orders(operating, monkeypatch):
     async with client() as c, client() as other:
         pid = await stock(c, monkeypatch, 3)
