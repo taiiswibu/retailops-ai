@@ -101,7 +101,9 @@ def main():
                 raise ValueError("Workflow changed; reopen and inspect")
             # Existing name/settings and credentials preserved. Never create a workflow.
             payload = {k: updated[k] for k in ("name", "nodes", "connections", "settings")}
-            response = client.put(URL, json=payload)
+            # n8n 2.x may republish an active workflow on PUT by default.
+            # Stage only; do not request publish permission or change live triggers.
+            response = client.put(URL, params={"publishIfActive": "false"}, json=payload)
             response.raise_for_status()
             check = client.get(URL)
             check.raise_for_status()
@@ -117,6 +119,10 @@ def main():
                 raise ValueError("Reporting code verification failed; inspect UI")
             print("SCHEDULES STAGED — review and publish manually in n8n")
     except httpx.HTTPStatusError as error:
+        if error.response.status_code == 403:
+            # A previous PUT may have saved a draft even if publication was refused.
+            print("HTTP 403: check workflow:update scope and project edit permission.")
+            print("The draft may already be saved. Reopen the existing Master or run preview; do not recreate or republish blindly.")
         raise SystemExit(f"n8n HTTP {error.response.status_code}; inspect Master/API permission before retry") from None
     except (httpx.RequestError, ValueError, KeyError, TypeError) as error:
         print("Stopped; inspect current Master before retry. No automatic retry.")
