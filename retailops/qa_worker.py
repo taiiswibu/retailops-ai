@@ -5,6 +5,8 @@ from pathlib import Path
 import shutil
 import subprocess
 from time import sleep
+from threading import Event, Thread
+from retailops.copilot_worker import loop as copilot_loop
 from uuid import UUID
 
 import httpx
@@ -61,6 +63,8 @@ def main():
         if not token:
             raise SystemExit('Dedicated LIVE operations token required')
         (OUTPUT/'worker.pid').write_text(str(os.getpid()),encoding='ascii')
+        copilot_stop = Event()
+        Thread(target=copilot_loop, args=(token, copilot_stop), daemon=True, name='copilot-bridge').start()
         try:
             with httpx.Client(base_url=BASE,trust_env=False,timeout=15,follow_redirects=False,
                               headers={'X-RetailOps-Operations':token}) as client:
@@ -87,6 +91,7 @@ def main():
                         pass  # No raw HTTP bodies, tokens, provider or browser output in logs.
                     sleep(3)
         finally:
+            copilot_stop.set()
             (OUTPUT/'worker.pid').unlink(missing_ok=True)
 
 

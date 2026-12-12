@@ -42,6 +42,7 @@ from retailops.store.reporting import router as reporting_router
 from retailops.store.native_reporting import router as native_reporting_router
 from retailops.store.report_delivery import router as report_delivery_router
 from retailops.store.quality import router as quality_router
+from retailops.store.copilot import router as copilot_router
 from retailops.forecast_contract import ForecastEvaluation, ForecastResult, read_artifact
 
 @asynccontextmanager
@@ -90,6 +91,7 @@ app.include_router(reporting_router)
 app.include_router(native_reporting_router)
 app.include_router(report_delivery_router)
 app.include_router(quality_router)
+app.include_router(copilot_router)
 api = APIRouter(prefix="/api/v1")
 DB = Annotated[psycopg.Connection, Depends(database)]
 logger = logging.getLogger(__name__)

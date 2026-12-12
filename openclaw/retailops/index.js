@@ -12,6 +12,8 @@ const definitions = [
   ['retailops_request_qa','Ask n8n Master to run fixed read-only Playwright QA. Reuse key for replay.','request-qa','POST',
     {type:'object',properties:{key:uuid},required:['key'],additionalProperties:false}],
   ['retailops_results','Read bounded QA/incident evidence and filtered browser logs.','results','GET',empty],
+  ['retailops_copilot_reporting','Create three draft reports through n8n for a claimed Admin Copilot job key. No delivery.','copilot-reporting','POST',
+    {type:'object',properties:{key:uuid},required:['key'],additionalProperties:false}],
   ['retailops_propose_incident','Create an idempotent incident proposal from a completed QA run. Manager approval required before repair.','incidents','POST',
     {type:'object',properties:{run_id:uuid},required:['run_id'],additionalProperties:false}],
 ];
@@ -36,7 +38,7 @@ export default definePluginEntry({
         const token = process.env.RETAILOPS_OPERATIONS_TOKEN;
         if(!token) throw new Error('Operations token not configured');
         const response = await fetch(root + endpoint, {method,redirect:'error',
-          signal:AbortSignal.timeout(method === 'POST' && endpoint === 'request-qa' ? 220000 : 10000),
+          signal:AbortSignal.timeout(method === 'POST' && endpoint === 'request-qa' ? 220000 : endpoint === 'copilot-reporting' ? 120000 : 10000),
           headers:{'Content-Type':'application/json','X-RetailOps-Operations':token},
           ...(method==='POST' ? {body:JSON.stringify(args)} : {})});
         if(!response.ok) throw new Error(`RetailOps ${endpoint}: HTTP ${response.status}`);

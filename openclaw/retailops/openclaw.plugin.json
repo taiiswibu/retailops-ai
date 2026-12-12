@@ -1,9 +1,26 @@
 {
   "id": "retailops-operations",
   "name": "RetailOps Operations",
-  "description": "Six bounded LIVE tools; n8n remains the automation master.",
-  "categories": ["developer-tools"],
-  "contracts": {"tools": ["retailops_health", "retailops_n8n", "retailops_reports", "retailops_request_qa", "retailops_results", "retailops_propose_incident"]},
-  "activation": {"onStartup": true},
-  "configSchema": {"type": "object", "additionalProperties": false}
+  "description": "Seven bounded LIVE tools; n8n remains the automation master.",
+  "categories": [
+    "developer-tools"
+  ],
+  "contracts": {
+    "tools": [
+      "retailops_health",
+      "retailops_n8n",
+      "retailops_reports",
+      "retailops_request_qa",
+      "retailops_results",
+      "retailops_propose_incident",
+      "retailops_copilot_reporting"
+    ]
+  },
+  "activation": {
+    "onStartup": true
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false
+  }
 }

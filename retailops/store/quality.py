@@ -368,7 +368,7 @@ async def operations_model(provider: Literal['groq', 'gemini'], request: Request
             schema_reason = 'tool_allowlist'
             if tool.get('type') != 'function' or tool.get('function', {}).get('name') not in {
                 'retailops_health','retailops_n8n','retailops_reports','retailops_request_qa',
-                'retailops_results','retailops_propose_incident'}:
+                'retailops_results','retailops_propose_incident','retailops_copilot_reporting'}:
                 raise ValueError()
         for message in body['messages']:
             schema_reason = 'message_role_or_content'
