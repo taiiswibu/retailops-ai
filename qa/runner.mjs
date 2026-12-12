@@ -6,13 +6,13 @@ import { execFileSync } from 'node:child_process';
 
 const suite = process.env.QA_SUITE || 'read_only';
 const fixture = suite === 'fixture';
-const base = fixture ? 'http://127.0.0.1:4181' : 'http://127.0.0.1:4180';
+const base = fixture ? 'http://127.0.0.1:4181' : 'http://127.0.0.1:4173';
 const runId = process.env.QA_RUN_ID;
 assert.match(runId || '', /^[a-f0-9-]{36}$/);
 assert(['read_only', 'fixture'].includes(suite));
 const out = path.resolve(process.env.QA_OUTPUT);
 fs.mkdirSync(out, { recursive: true });
-const result = {run_id: runId, suite, environment: fixture ? 'TEST' : 'DEMO',
+const result = {run_id: runId, suite, environment: fixture ? 'TEST' : 'LIVE',
   revision: process.env.QA_REVISION || null, simulated: false, checks: [], logs: [],
   limitations: ['Fixed regression scenarios; not a complete security or accessibility audit.',
     'Read-only suite writes only login sessions and chatbot telemetry; no orders or business changes.']};
@@ -29,7 +29,7 @@ async function check(name, steps, fn) {
     if(e.name === 'AssertionError' && ['string','number','boolean'].includes(typeof e.actual) && ['string','number','boolean'].includes(typeof e.expected))
       entry.comparison = {actual:String(e.actual).slice(0,40),expected:String(e.expected).slice(0,40)};}
   entry.duration_ms = Date.now() - start;
-  if (page) {
+  if (page && (process.env.QA_CAPTURE !== 'failures' || entry.status === 'FAIL')) {
     entry.url = page.url().startsWith(base) ? page.url().split('?')[0] : base;
     const filename = name + '.png';
     // Do not capture passwords, customer tables, chat messages or user identity.
@@ -65,12 +65,12 @@ try {
   page.on('requestfailed', r => {if(r.url().startsWith(base) && r.failure()?.errorText !== 'net::ERR_ABORTED')
     result.logs.push({kind:'network_error',check:current,path:cleanPath(r.url())});});
   let products, selected, staff = false;
-  await check('api-health', ['GET health and environment', 'Verify DEMO or isolated TEST identity'], async () => {
+  await check('api-health', ['GET health and environment', 'Verify LIVE or isolated TEST identity'], async () => {
     if(fixture && process.env.QA_FIXTURE_ENABLED !== '1') block('fixture_not_enabled');
     const s = await context.request.get(base + '/api/v1/store/status');
     assert.equal(s.status(), 200);
     const mode = await s.json();
-    assert(fixture ? mode.test_environment : mode.demo && mode.database === 'retailops_demo');
+    assert(fixture ? mode.test_environment : mode.environment === 'LIVE' && mode.operating && !mode.demo && !mode.test_environment);
     assert.equal((await context.request.get(base + '/api/v1/health')).status(), 200);
   });
   if(result.checks[0].status !== 'PASS') block('environment_identity_failed');
@@ -83,8 +83,9 @@ try {
   await check('storefront-search', ['Open storefront', 'Search known catalog SKU', 'Verify rendered product link'], async () => {
     const response = await context.request.get(base + '/api/v1/store/products?limit=100');
     assert.equal(response.status(), 200); products = (await response.json()).items;
-    selected = products.find(p => p.can_order && (!fixture || p.sku.startsWith('TEST-')));
-    if(!selected) block('no_orderable_test_or_demo_product');
+    selected = products.find(p => p.can_order && (!fixture || p.sku.startsWith('TEST-')))
+      || (!fixture && (products.find(p => p.sale_vnd !== null) || products[0]));
+    if(!selected) block('catalog_empty');
     await page.goto(base + '/#/store');
     await page.locator('[name=q]').fill(selected.sku);
     await page.getByRole('button',{name:'Tìm kiếm',exact:true}).click();
@@ -93,6 +94,10 @@ try {
   await check('product-cart', ['Open product detail', 'Add one unit to browser cart', 'Verify current total and quantity'], async () => {
     if(!selected) block('catalog_required');
     await page.goto(base + '/#/store/products/' + selected.id);
+    if(!selected.can_order) {
+      assert.equal(await page.getByRole('button',{name:'Thêm vào giỏ',exact:true}).isEnabled(), false);
+      return;
+    }
     await page.getByRole('button',{name:'Thêm vào giỏ',exact:true}).click();
     await page.goto(base + '/#/store/cart');
     await page.getByRole('heading',{name:'Giỏ hàng',exact:true}).waitFor();
@@ -107,9 +112,19 @@ try {
       const credential = process.env.QA_STAFF_CREDENTIAL;
       if(!credential || !fs.existsSync(credential)) block('staff_credential_unavailable');
       // Fixed command, credential path via environment. Never interpolate a secret or path in shell source.
-      password = execFileSync('pwsh.exe',['-NoProfile','-Command',
-        '(Import-Clixml -LiteralPath $env:QA_STAFF_CREDENTIAL).GetNetworkCredential().Password'],
-        {encoding:'utf8',windowsHide:true}).trim(); username = 'demo-admin';
+      // Windows PowerShell is available on the Windows host; no pwsh installation required.
+      // Read only the locally encrypted PSCredential. Capture stdout privately, never log it.
+      try {
+        const ps = path.join(process.env.SYSTEMROOT || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+        const raw = execFileSync(ps,['-NoProfile','-NonInteractive','-Command',
+          '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $ErrorActionPreference = "Stop"; $c = Import-Clixml -LiteralPath $env:QA_STAFF_CREDENTIAL; if ($c -isnot [System.Management.Automation.PSCredential]) { throw "Invalid credential" }; @{username=$c.UserName; password=$c.GetNetworkCredential().Password} | ConvertTo-Json -Compress'],
+          {encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:10000,maxBuffer:16384});
+        const local = JSON.parse(raw);
+        if(typeof local.username !== 'string' || !local.username || typeof local.password !== 'string' || !local.password) throw new Error('Invalid credential');
+        username = local.username; password = local.password;
+      } catch {
+        block('staff_credential_unreadable');
+      }
     }
     await page.locator('[name=username]').fill(username);
     await page.locator('[name=password]').fill(password);

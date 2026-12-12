@@ -24,7 +24,8 @@ def mode(db: DB):
     test = db.info.dbname.startswith('retailops_test_')
     return {"operating": operating_store(), "test_environment": test,
             "demo": demo, "environment": "TEST" if test else "DEMO" if demo else "LIVE", "database": db.info.dbname if demo or test else None,
-            "revision": os.getenv("RETAILOPS_REVISION")}
+            "revision": os.getenv("RETAILOPS_REVISION"),
+            "portfolio_simulation": os.getenv('RETAILOPS_PORTFOLIO_MODE') == '1'}
 
 
 def browser_write(request: Request):
@@ -213,7 +214,8 @@ def ask(body: Question, request: Request, response: Response, db: DB):
                     sum(token_counts) if token_counts else None,result['fallback'],','.join(errors) or None,
                     max(0,len(attempts)-1),Jsonb({'matches':len(result['items']),'evidence':'retail published + policy v1',
                     'tool_calls':len(result['tools']),'tools':result['tools'],'attempts':attempts,
-                    'intent':result.get('intent'),'provider_requests':len(attempts),'agent_status':result.get('agent_status'),'skills':result.get('skills',[])}),run['id']))
+                    'intent':result.get('intent'),'provider_requests':len(attempts),'agent_status':result.get('agent_status'),'skills':result.get('skills',[]),
+                    'retrieval':result.get('retrieval',[])}),run['id']))
         return result
     except Exception:
         db.execute("UPDATE retail.agent_runs SET state='failed',finished_at=now(),error='support_failed',duration_ms=%s WHERE id=%s",

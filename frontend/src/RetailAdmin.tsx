@@ -208,13 +208,18 @@ export function CatalogPanel({ token, revision, action, facets, sources, admin }
   const [query, setQuery] = useState({ params: "", offset: 0 })
   const [expanded, setExpanded] = useState("")
   const [selected, select] = useState<Record<string, number>>({})
-  const [selectedPrices, setSelectedPrices] = useState<Record<string, { sku: string; label: string; version: number; amount: string; reference_vnd: number | null }>>({})
+  const [selectedPrices, setSelectedPrices] = useState<Record<string, { sku: string; label: string; version: number; amount: string; reference_vnd: number | null; package: string | null; stock_unit: string; reference_url: string | null; price_observed_on: string | null }>>({})
   const [priceEvidence, setPriceEvidence] = useState("")
+  const [priceReason, setPriceReason] = useState("")
+  const [pricePreview, setPricePreview] = useState("")
+  const priceSignature = JSON.stringify({selectedPrices,priceEvidence,priceReason})
+  const pricePreviewReady = pricePreview === priceSignature
   const referencePending = new URLSearchParams(query.params).get("reference_pending") === "true"
   const pageSize = referencePending ? 100 : 20
   const rows = useStore<Result<Product>>(`staff/products?${query.params}&limit=${pageSize}&offset=${query.offset}`, token, revision)
   function priceDraft(item: Product) {
-    return { sku: item.sku, label: label(item), version: item.published_version!, amount: "", reference_vnd: item.reference_vnd }
+    return { sku: item.sku, label: label(item), version: item.published_version!, amount: "", reference_vnd: item.reference_vnd,
+      package:item.package,stock_unit:item.stock_unit,reference_url:item.reference_url,price_observed_on:item.price_observed_on }
   }
   function filter(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -230,15 +235,16 @@ export function CatalogPanel({ token, revision, action, facets, sources, admin }
   }
   async function approvePrices(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const evidence = priceEvidence.trim()
+    const evidence = `${priceEvidence.trim()}; Lý do: ${priceReason.trim()}`
     const items = Object.entries(selectedPrices).map(([product_id, item]) => ({
       product_id, version: item.version, amount_vnd: Number(item.amount),
     }))
-    if (!evidence || items.some(item => !Number.isInteger(item.amount_vnd) || item.amount_vnd <= 0)) return
-    if (!window.confirm(`Xác nhận duyệt ${items.length} giá bán VND đã kiểm tra? Giá tham chiếu chỉ là nguồn đối chiếu.`)) return
+    if (!priceEvidence.trim() || !priceReason.trim() || evidence.length > 240 || items.some(item => !Number.isInteger(item.amount_vnd) || item.amount_vnd <= 0 || item.amount_vnd > 9999999999)) return
+    if (!pricePreviewReady) {setPricePreview(priceSignature); return}
     if (await action("staff/prices/bulk", json({ items, evidence }))) {
       setSelectedPrices({})
       setPriceEvidence("")
+      setPriceReason(""); setPricePreview("")
     }
   }
   return <div className="retail-admin">
@@ -253,13 +259,14 @@ export function CatalogPanel({ token, revision, action, facets, sources, admin }
         <Select label="Trạng thái" name="state"><option value="">Tất cả</option><option value="draft">Nháp</option>
           <option value="published">Đã công bố</option><option value="retired">Ngừng bán</option></Select>
         {admin && <label><input type="checkbox" name="reference_pending" value="true" /> Có giá tham chiếu, chờ duyệt giá bán</label>}
+        {admin && <label><input type="checkbox" name="sale_missing" value="true" /> Chưa có giá bán, kể cả thiếu tham chiếu</label>}
         <button className="button primary">Lọc</button>
       </FilterBar>
       {Object.keys(selected).length > 0 && <form className="retail-form" onSubmit={release}>
         <label>Bằng chứng duyệt lô<input name="evidence" required maxLength={240} /></label>
         <button className="button primary">Công bố {Object.keys(selected).length} mục đã chọn</button>
       </form>}
-      {admin && Object.keys(selectedPrices).length > 0 && <form className="retail-form" onSubmit={approvePrices}>
+      {admin && Object.keys(selectedPrices).length > 0 && <form className="retail-form catalog-price-approval" onSubmit={approvePrices}>
         <h3>Duyệt giá bán hàng loạt</h3>
         <button type="button" className="button secondary" onClick={() => setSelectedPrices({})}>Bỏ chọn tất cả giá</button>
         <p>Admin nhập giá VND theo từng SKU. Giá tham chiếu chỉ là bằng chứng, không được tự chuyển thành giá bán.</p>
@@ -269,12 +276,19 @@ export function CatalogPanel({ token, revision, action, facets, sources, admin }
           }]))
         )}>Điền giá tham chiếu vào bản nháp để chỉnh sửa</button>
         {Object.entries(selectedPrices).map(([id, item]) => <label key={id}>{item.label} · {item.sku} · phiên bản {item.version}
-          {item.reference_vnd !== null && <small>Giá tham chiếu {vnd(item.reference_vnd)} · chỉ là gợi ý nháp</small>}
+          <small>Quy cách {item.package || "Chưa có bằng chứng"} · đơn vị bán/tồn: {item.stock_unit}</small>
+          {item.reference_vnd !== null && <small>Giá tham chiếu {vnd(item.reference_vnd)} · {item.price_observed_on || "Chưa rõ ngày"} · chỉ là gợi ý nháp</small>}
+          {item.reference_url && <a href={item.reference_url} target="_blank" rel="noreferrer">Nguồn giá tham chiếu</a>}
           <input type="number" min={1} max={9999999999} required value={item.amount}
             onChange={event => setSelectedPrices(current => ({ ...current, [id]: { ...current[id], amount: event.target.value } }))} />
         </label>)}
-        <label>Bằng chứng duyệt chung<input required maxLength={240} value={priceEvidence} onChange={event => setPriceEvidence(event.target.value)} placeholder="Mã bảng giá / chứng từ / URL đã đối chiếu" /></label>
-        <button className="button primary">Duyệt {Object.keys(selectedPrices).length} giá bán</button>
+        <label>Bằng chứng duyệt chung<input required maxLength={120} value={priceEvidence} onChange={event => setPriceEvidence(event.target.value)} placeholder="Mã bảng giá / chứng từ / URL đã đối chiếu" /></label>
+        <label>Lý do duyệt giá<input required maxLength={100} value={priceReason} onChange={event => setPriceReason(event.target.value)} /></label>
+        {pricePreviewReady && <section aria-label="Xem trước lô giá bán"><h4>Kiểm tra toàn bộ lô trước khi xác nhận</h4>
+          <ul>{Object.entries(selectedPrices).map(([id,item])=><li key={id}>{item.sku} · {item.label} · {item.package || "Chưa rõ quy cách"} · {item.stock_unit} · v{item.version}: <strong>{vnd(Number(item.amount))}</strong></li>)}</ul>
+          <p>{priceEvidence} · Lý do: {priceReason}. Chỉnh sửa bất kỳ trường nào sẽ yêu cầu xem trước lại.</p>
+        </section>}
+        <button className="button primary">{pricePreviewReady ? "Xác nhận duyệt" : "Xem trước"} {Object.keys(selectedPrices).length} giá bán</button>
       </form>}
       <Load result={rows}>{page => <>
         {admin && referencePending && page.items.length > 0 && <button type="button" className="button secondary"

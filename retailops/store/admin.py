@@ -332,6 +332,10 @@ def workflows(db: DB, role: Staff):
 
 @router.get("/staff/system")
 def system(db: DB, role: Staff):
+    try:
+        telegram_configured = delivery.destination()[0] == 'telegram'
+    except HTTPException:
+        telegram_configured = False
     url=os.getenv("RETAILOPS_N8N_HEALTH_URL","http://n8n:5678/healthz/readiness")
     try:
         with httpx.Client(timeout=2,trust_env=False,follow_redirects=False) as client:
@@ -343,5 +347,5 @@ def system(db: DB, role: Staff):
       "Data Collection": "enabled" if os.getenv("RETAILOPS_CATALOG_WORKER")=="1" else "disabled",
       "Agent Runtime":"SQL/rules + provider gateway có giới hạn; xem attempts để biết lượt thực tế","Telegram":os.getenv("RETAILOPS_DELIVERY","mock"),
       "Reservation expiry worker":"enabled (30s)" if os.getenv('RETAILOPS_EXPIRATION_WORKER')=='1' else 'disabled; manual API available',
-      "telegram_configured":bool(os.getenv("TELEGRAM_BOT_TOKEN") and os.getenv("TELEGRAM_CHAT_ID")),
+      "telegram_configured":telegram_configured,
       "telegram_probe":"Chưa gửi tin để kiểm tra","incidents":"Evidence QA → đề xuất có phiên bản → quản lý duyệt; không tự sửa/deploy"}

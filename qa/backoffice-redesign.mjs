@@ -83,12 +83,12 @@ try{
     });
     await check('guest-denied-staff-data',async()=>{const guest=await browser.newContext();try{assert.equal((await guest.request.get(base+'/api/v1/store/staff/bi')).status(),401)}finally{await guest.close()}});
     await check('storefront-catalog-search-detail-cart-regression',async()=>{
-      const baseline=JSON.parse(fs.readFileSync('output/catalog-standardization/public-before.json','utf8'));
+      const baseline=JSON.parse(fs.readFileSync(process.env.QA_BACKOFFICE_BASELINE || 'output/catalog-standardization/public-before.json','utf8'));
       const products=[];for(const offset of [0,100])products.push(...(await(await context.request.get(`${base}/api/v1/store/products?limit=100&offset=${offset}`)).json()).items);
       assert.equal(products.length,baseline.length);
       for(const item of products){const old=baseline.find(p=>p.id===item.id);assert(old);for(const key of ['sku','barcode','name','name_vi','brand','package','image_url','sale_vnd','available','can_order'])assert.equal(item[key],old[key],key)}
       await page.setViewportSize({width:390,height:896});await page.goto(base+'/#/store',{waitUntil:'domcontentloaded'});await page.locator('.retail-card').first().waitFor();await fits();
-      const p=products.find(p=>p.can_order);await page.getByRole('searchbox',{name:'Sản phẩm',exact:true}).fill(p.barcode);await page.getByRole('button',{name:'Tìm kiếm',exact:true}).click();
+      const p=products.find(p=>p.can_order);await page.getByRole('searchbox',{name:'Sản phẩm',exact:true}).fill(p.barcode || p.sku);await page.getByRole('button',{name:'Tìm kiếm',exact:true}).click();
       await page.waitForFunction(()=>document.querySelectorAll('.retail-card').length===1);await page.locator('.retail-card > a').click();
       await page.getByRole('button',{name:'Thêm vào giỏ',exact:true}).click();await page.goto(base+'/#/store/cart',{waitUntil:'domcontentloaded'});await page.locator('.retail-cart-line').waitFor();await fits();await capture('storefront-cart-390');
     });

@@ -131,15 +131,22 @@
 .store-mobile-nav > a { display: none; }
 .storefront .shopping-widget { position: static; }
 .storefront .shopping-launcher { position: fixed; bottom: 24px; right: 24px; margin: 0; box-shadow: var(--ds-shadow); }
-.storefront .shopping-widget .ds-dialog { width: min(480px, calc(100% - 32px)); padding: 0; }
+.storefront .shopping-widget .ds-dialog { width: min(560px, calc(100% - 32px)); padding: 0; }
+.storefront .shopping-widget .ds-dialog > header { padding: 10px 16px; }
+.storefront .shopping-widget .ds-dialog > header h2 { font-size: 18px; margin: 0; }
 .storefront .shopping-widget .ds-dialog-body { padding: 0; }
-.storefront .shopping-chat { width: 100%; height: min(560px, calc(100dvh - 160px)); margin: 0; border: 0; border-radius: 0; box-shadow: none; }
-.storefront .shopping-messages { padding: 20px; }
-.storefront .shopping-question { background: var(--ds-subtle); padding: 12px; margin-left: 32px; }
+.storefront .shopping-chat { width: 100%; height: min(680px, calc(100dvh - 112px)); margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+.storefront .shopping-messages { padding: 16px; display: flex; flex-direction: column; }
+.storefront .shopping-question { align-self: flex-end; background: #17634b; color: #fff; margin: 12px 0 12px auto; padding: 10px 14px; max-width: 86%; width: fit-content; border-radius: 16px 16px 4px 16px; line-height: 1.5; font-weight: 500; overflow-wrap: anywhere; }
+.storefront .shopping-turn { display: flex; flex-direction: column; gap: 6px; padding-bottom: 16px; margin-bottom: 10px; scroll-margin-top: 8px; }
+.storefront .shopping-turn .shopping-answer { margin: 0; padding: 12px; color: var(--ds-text); }
 .storefront .shopping-note, .storefront .shopping-mode { color: var(--ds-muted); font-size: 13px; }
-.storefront .shopping-mode { margin-bottom: 16px; }
+.storefront .shopping-mode { margin: 0 0 5px; padding: 4px 0; }
+.storefront .shopping-mode summary { cursor: pointer; color: #365b4d; font-weight: 500; }
+.storefront .shopping-mode p { margin: 4px 0; }
 .storefront .shopping-product { padding: 12px; gap: 12px; }
-.storefront .shopping-chat form { padding: 16px; }
+.storefront .shopping-chat form { flex-shrink: 0; padding: 10px 14px 14px; }
+.storefront .shopping-chat form label { font-size: 12px; color: #365b4d; }
 .storefront .shopping-chat form > div { gap: 8px; margin-top: 8px; }
 .storefront .shopping-chat form input { width: 100%; }
 @media (max-width: 1100px) {
@@ -224,8 +231,15 @@
 
 /* Compact, explicit customer-controlled actions inside the shopping chat. */
 .storefront .shopping-suggestions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 16px; }
+.storefront .shopping-suggestions.shopping-quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.storefront .shopping-welcome { flex-shrink: 0; }
 .storefront .shopping-suggestions .button { font-size: 13px; min-height: 44px; max-width: 100%; white-space: normal; text-align: left; }
-.storefront .shopping-product-card { border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); overflow: hidden; }
-.storefront .shopping-product-card .shopping-product { border: 0; border-radius: 0; }
-.storefront .shopping-product-card .shopping-add { display: flex; gap: 6px; align-items: center; justify-content: center; width: calc(100% - 24px); min-height: 44px; margin: 0 12px 12px; white-space: normal; }
+.storefront .shopping-products { display: grid; gap: 8px; }
+.storefront .shopping-product-card { border: 1px solid var(--ds-border); border-radius: 12px; overflow: hidden; padding: 10px; margin: 0; }
+.storefront .shopping-product-card .shopping-product { border: 0; border-radius: 0; padding: 0; margin: 0 0 8px; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: center; }
+.storefront .shopping-product-card .shopping-product img { width: 64px; height: 72px; object-fit: contain; }
+.storefront .shopping-product-card .shopping-product div { gap: 2px; }
+.storefront .shopping-product-card .shopping-product b { font-size: 17px; }
+.storefront .shopping-product-card .shopping-add.button.primary { display: flex; gap: 6px; align-items: center; justify-content: center; width: 100%; min-height: 40px; margin: 0; padding: 8px 10px; white-space: normal; background: #17634b; color: #fff; border-color: #17634b; }
+.storefront .shopping-product-card .shopping-add.button.primary:hover:not(:disabled) { background: #104d3a; border-color: #104d3a; }
 .storefront .shopping-turn p { overflow-wrap: anywhere; }

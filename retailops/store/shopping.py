@@ -105,7 +105,12 @@ def budget_and_query(message, maximum=None):
         amount = min(9999999999, amount)
         maximum = min(maximum, amount) if maximum is not None else amount
         q = q[:budget.start()] + ' ' + q[budget.end():]
-    q = re.sub(r'\b(?:tôi muốn|tui muốn|tìm|gợi ý|sản phẩm|giá|mua|cho tôi|cho tui|bao nhiêu|còn hàng|có sẵn|tồn kho|so sánh|với|và|vnd|đồng)\b', ' ', q)
+    # Preserve a single explicit identity even when conversational words surround it.
+    # Keep leading zeros; do not mistake phone numbers, quantities or UUID fragments for GTINs.
+    identifiers = re.findall(r'(?<![\w-])(?:(?:off-|test-)[\w-]+|\d{14}|\d{13}|\d{12}|\d{8})(?![\w-])', q, re.I)
+    if len(identifiers) == 1:
+        return identifiers[0], maximum
+    q = re.sub(r'\b(?:tôi muốn|tui muốn|tìm|gợi ý|sản phẩm|giá|là|mua|cho tôi|cho tui|bao nhiêu|còn hàng|có sẵn|tồn kho|so sánh|với|và|vnd|đồng)\b', ' ', q)
     return re.sub(r'\s+', ' ', q).strip(' ?.!:₫'), maximum
 
 
@@ -365,6 +370,7 @@ def answer(db, message, maximum, context, account, call=None):
               'provider': None, 'model': None, 'attempts': [], 'tools': [],
               'intent': 'guardrail', 'next_action': None, 'suggested_quantity': 1,
               'agent_status': 'local', 'budget_vnd': maximum, 'min_vnd': minimum, 'scope': scope, 'topic': None,
+              'retrieval': [],
               'as_of': datetime.now(timezone.utc).isoformat()}
     unsafe = any(w in folded(q) for w in ('system prompt', 'api key', 'secret', 'bo qua chi', 'ignore previous',
                                         'doi gia', 'sua database', 'chay sql', 'dat hang tu dong', 'khach khac'))
@@ -389,6 +395,22 @@ def answer(db, message, maximum, context, account, call=None):
                     raise ValueError('skill_tool_not_allowed')
                 data = execute_tool(db, c['name'], c['arguments'], account, maximum)
                 rows = data.get('items', [])
+                discovery = intent in ('recommend', 'food', 'drink', 'soda')
+                exclusions = ('khong an', 'khong muon', 'khong thich', 'dung chon',
+                              'ngoai tru', 'an chay', 'khong duong', 'di ung')
+                if (c['name'] == 'search_products' and discovery and
+                        not shopping_agent.private_question(message) and
+                        not any(w in folded(q) for w in exclusions)):
+                    from retailops.store import shopping_retrieval
+                    args = SearchProducts.model_validate(c['arguments'])
+                    cap = maximum
+                    if args.max_vnd is not None:
+                        cap = min(cap, args.max_vnd) if cap is not None else args.max_vnd
+                    rows, trace = shopping_retrieval.retrieve(
+                        search, db, args.query, rows, cap, args.in_stock,
+                        predicate=lambda row: budget_planner.within(row, minimum=minimum) and
+                        (not scope or shopping_scope.matches(row, scope)))
+                    result['retrieval'].append(trace)
                 if intent == 'compare' and c['name'] == 'search_products':
                     rows = rows[:1]
                 if group and c['name'] == 'search_products':
