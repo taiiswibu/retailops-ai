@@ -34,12 +34,17 @@ export function ShoppingChat({ onAdd }: { onAdd: (item: Product, quantity: numbe
   const cartLock = useRef(false)
   const input = useRef<HTMLInputElement>(null)
   const end = useRef<HTMLDivElement>(null)
+  const latestTurn = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const close = () => setOpen(false)
     window.addEventListener("hashchange", close)
     return () => window.removeEventListener("hashchange", close)
   }, [])
-  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }) }, [turns, busy])
+  useEffect(() => {
+    if (!open) return
+    if (busy) end.current?.scrollIntoView({ block: "nearest" })
+    else latestTurn.current?.scrollIntoView({ block: "start" })
+  }, [open, turns, busy])
   async function send(question: string) {
     question = question.trim()
     if (!question || requestLock.current) return
@@ -68,12 +73,12 @@ export function ShoppingChat({ onAdd }: { onAdd: (item: Product, quantity: numbe
   }
   const actions = { cart: { href: "#/store/cart", label: "Kiểm tra giỏ và đặt hàng" }, orders: { href: "#/store/orders", label: "Xem đơn của tôi" }, account: { href: "#/store/account", label: "Đăng nhập" } }
   return <aside className="shopping-widget" aria-label="Trợ lý mua hàng">
-    <Dialog open={open} title="Trợ lý mua hàng" onClose={() => setOpen(false)}><section className="shopping-chat" aria-label="Cửa sổ trợ lý mua hàng">
+    <Dialog open={open} title="RetailOps Copilot" onClose={() => setOpen(false)}><section className="shopping-chat" aria-label="Cửa sổ trợ lý mua hàng">
       <div className="shopping-messages" role="log" aria-live="polite">
-        <div className="shopping-welcome">
+        {!turns.length && !pending && <div className="shopping-welcome">
           <span className="shopping-avatar"><Sparkles size={22} aria-hidden /></span>
           <div><strong>RetailOps Copilot</strong><span>Hôm nay bạn muốn mua gì?</span></div>
-        </div>
+        </div>}
         {!turns.length && !pending && <div className="shopping-suggestions shopping-quick-grid" aria-label="Gợi ý câu hỏi">
           {[
             { icon: Search, title: "Tìm món phù hợp", question: "Gợi ý đồ ăn nhẹ khi xem phim" },
@@ -83,11 +88,11 @@ export function ShoppingChat({ onAdd }: { onAdd: (item: Product, quantity: numbe
           ].map(({ icon: Icon, title, question }) =>
             <button key={question} type="button" disabled={busy} onClick={() => void send(question)}><Icon size={19} aria-hidden /><span>{title}</span></button>)}
         </div>}
-        {turns.map(({ question, reply }, index) => <div className="shopping-turn" key={index}>
+        {turns.map(({ question, reply }, index) => <div className="shopping-turn" key={index} ref={index === turns.length - 1 ? latestTurn : undefined}>
           <p className="shopping-question">{question}</p>
           <div className="shopping-assistant-label"><Sparkles size={16} aria-hidden /> RetailOps</div>
           <p className="shopping-answer">{reply.answer}</p>
-          {(reply.items.length > 0 || reply.orders.length > 0 || reply.citations.length > 0 || reply.mode === "llm_tools" || reply.agent_status === "limited") && <details className="shopping-mode"><summary>Thông tin tra cứu · {formatDate(reply.as_of)}</summary>{reply.mode === "llm_tools" ? `${reply.provider} · ${reply.model} · ${reply.agent_status === "reviewed" ? "Lập kế hoạch và đánh giá kết quả" : "Lập kế hoạch theo ngữ cảnh"}` : reply.agent_status === "limited" ? "AI chưa sẵn sàng; tra cứu cơ bản" : "Xử lý local từ dữ liệu"}
+          {(reply.items.length > 0 || reply.orders.length > 0 || reply.citations.length > 0 || reply.mode === "llm_tools" || reply.agent_status === "limited") && <details className="shopping-mode"><summary>Thông tin tra cứu · {reply.retrieval?.some(trace => trace.mode === "hybrid") ? "Hybrid RAG" : reply.mode === "llm_tools" ? "AI + Catalog" : "Catalog"} · {formatDate(reply.as_of)}</summary>{reply.mode === "llm_tools" ? `${reply.provider} · ${reply.model} · ${reply.agent_status === "reviewed" ? "Lập kế hoạch và đánh giá kết quả" : "Lập kế hoạch theo ngữ cảnh"}` : reply.agent_status === "limited" ? "AI chưa sẵn sàng; tra cứu cơ bản" : "Xử lý local từ dữ liệu"}
             {reply.fallback === "groq" && " · Dự phòng Groq"}
             {!!reply.skills?.length && <p>Kỹ năng: {reply.skills.map(skill => skillLabels[skill] || skill).join(" · ")}</p>}
             {reply.retrieval?.map((trace, index) => <p key={index}>{trace.mode === "hybrid" ? `Hybrid RAG · ${trace.semantic_matches ?? 0} kết quả ngữ nghĩa · ${trace.retrieval_ms ?? 0} ms · Cache ${trace.query_cache_hit ? "hit" : "miss"}` : "Tra cứu từ khóa PostgreSQL"}</p>)}
@@ -102,7 +107,7 @@ export function ShoppingChat({ onAdd }: { onAdd: (item: Product, quantity: numbe
                   <span>{item.can_order ? `Còn ${item.available} ${item.stock_unit || "sản phẩm"}` : "Chưa thể mua"}</span>
                   <span>Xem chi tiết →</span></div>
               </a>
-              {item.can_order && <button type="button" className="button secondary shopping-add" disabled={adding || quantity > item.available}
+              {item.can_order && <button type="button" className="button primary shopping-add" disabled={adding || quantity > item.available}
                 onClick={() => void addItem(item, quantity)} aria-label={`Thêm ${quantity} vào giỏ: ${label(item)}`}>
                 <ShoppingBasket size={16} aria-hidden />Thêm {quantity} vào giỏ</button>}
             </div>
