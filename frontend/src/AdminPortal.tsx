@@ -1,4 +1,5 @@
 import { BackofficeHome } from "./BackofficeHome";
+import { AdminCopilot } from "./AdminCopilot";
 import { BackofficeCustomers } from './BackofficeCustomers';
 import { RecordDetails, RecordValue, isTechnicalField } from './BackofficeRecord';
 import { backofficeGroups as groups } from "./backofficeNavigation";
@@ -315,6 +316,9 @@ function Approval({
 }) {
   const reports = useStore<Report[]>("staff/reports", token, revision);
   const mode = useStore<{ demo?: boolean; test_environment?: boolean }>("status");
+  const deliveryMode = useStore<{ Telegram?: string; telegram_configured?: boolean }>("staff/system", token, revision);
+  const mockDelivery = deliveryMode.data?.Telegram === "mock" || mode.data?.demo || mode.data?.test_environment;
+  const deliveryReady = mockDelivery || (deliveryMode.data?.Telegram === "telegram" && deliveryMode.data?.telegram_configured);
   const [reportQuery,setReportQuery] = useState("");
   const [reportState,setReportState] = useState("all");
   const requestedId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reportId) ? reportId : "";
@@ -356,7 +360,7 @@ function Approval({
         <Load result={detail}>
           {(r) => (
             <Panel title={`Nội dung cần quyết định · Phiên bản ${r.version}`}>
-              <p><StatusBadge domain="workflow" value={r.state}/> · {mode.data?.demo||mode.data?.test_environment?"Đích mô phỏng qua n8n, không Telegram thật":"Đích Telegram theo cấu hình đã duyệt"}</p>
+              <p><StatusBadge domain="workflow" value={r.state}/> · {mockDelivery ? "Đích mô phỏng qua n8n" : deliveryReady ? "Đích Telegram riêng đã cấu hình; nội dung portfolio" : "Chưa xác nhận cấu hình gửi"}</p>
               <p>Kiểm nội dung, nguồn, kỳ dữ liệu và hành động đề xuất bên dưới. Duyệt chỉ có hiệu lực với phiên bản này; gửi là bước riêng.</p>
               <h3 ref={resultHeading} tabIndex={-1} className="report-result-heading">Kết quả báo cáo · Phiên bản {r.version}</h3>
               <pre className="admin-report">{r.content}</pre>
@@ -444,11 +448,11 @@ function Approval({
                   <button
                     className="button primary"
                     onClick={() => {
-                      if (confirm(mode.data?.demo || mode.data?.test_environment ? "Gửi mô phỏng, không gửi Telegram thật?" : "Gửi báo cáo này đến Telegram đã cấu hình?"))
+                      if (deliveryReady && confirm(mockDelivery ? "Gửi mô phỏng, không gửi Telegram thật?" : "Gửi báo cáo portfolio này đến Telegram riêng đã cấu hình?"))
                         void review("send", r.version);
                     }}
                   >
-                    {mode.data?.demo || mode.data?.test_environment ? "Xếp hàng gửi mô phỏng qua n8n" : "Xếp hàng gửi Telegram qua n8n"}
+                    {mockDelivery ? "Xếp hàng gửi mô phỏng qua n8n" : "Xếp hàng gửi Telegram qua n8n"}
                   </button>
                 )}
               </div>
@@ -761,6 +765,7 @@ export function AdminPortal({ environment }: { environment?: EnvironmentStatus }
       />
     );
   else if (page === "approvals") content = <Approval {...shared} reportId={new URLSearchParams(routeQuery).get("report") || ""} />;
+  else if (page === "copilot") content = <AdminCopilot token={token} />;
   else if (page === "agents") content = <Agents {...shared} />;
   else if (page === "qa") content = <Quality {...shared} />;
   else if (page === "workflows") content = <Workflows {...shared} />;

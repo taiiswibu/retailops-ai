@@ -300,3 +300,29 @@
 .catalog-price-approval label { display: flex; flex-direction: column; gap: 6px; }
 .catalog-price-approval section { padding: 16px; background: var(--surface-subtle, #f4f7fa); border-radius: 12px; }
 .catalog-price-approval li { margin-block: 12px; overflow-wrap: anywhere; }
+
+/* Admin Copilot: scoped operations console. */
+.admin-copilot { display: grid; gap: 16px; max-width: 1040px; margin: 0 auto; color: #18332b; }
+.admin-copilot .copilot-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; background: #165b48; color: white; padding: 20px; border-radius: 16px; }
+.admin-copilot .copilot-hero h2 { margin: 0; color: white; font-size: 22px; }
+.admin-copilot .copilot-hero p { margin: 4px 0 0; color: #d9eee5; }
+.admin-copilot .copilot-hero a { margin-left: auto; display: flex; align-items: center; gap: 6px; color: white; }
+.admin-copilot .copilot-intro { margin: 0; line-height: 1.6; }
+.admin-copilot .copilot-actions { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(190px,100%),1fr)); gap: 10px; }
+.admin-copilot .copilot-actions > :is(button,a) { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; border: 1px solid #ceded4; border-radius: 12px; padding: 15px; background: white; color: #165b48; text-align: left; text-decoration: none; font: inherit; cursor: pointer; }
+.admin-copilot .copilot-actions > :is(button,a):hover:not(:disabled) { background: #edf6f1; border-color: #165b48; }
+.admin-copilot .copilot-actions button:disabled { opacity: .6; cursor: default; }
+.admin-copilot small { font-size: 12px; color: #4c6458; }
+.admin-copilot .copilot-compose { display: grid; gap: 6px; padding: 14px; border: 1px solid #ceded4; background: white; border-radius: 12px; }
+.admin-copilot .copilot-compose > div { display: flex; gap: 8px; }
+.admin-copilot .copilot-compose input { flex: 1; min-width: 0; }
+.admin-copilot .copilot-history { display: grid; gap: 12px; }
+.admin-copilot .copilot-job { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 14px; border: 1px solid #ceded4; background: white; overflow-wrap: anywhere; }
+.admin-copilot .copilot-query { align-self: flex-end; max-width: 88%; padding: 10px 14px; border-radius: 14px 14px 4px 14px; background: #17634b; color: white; }
+.admin-copilot .copilot-job-head,.admin-copilot .copilot-step { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.admin-copilot .copilot-step { padding: 8px 0; border-bottom: 1px solid #e0eae3; }
+.admin-copilot .copilot-step small { display: block; margin-top: 3px; }
+.admin-copilot .copilot-step b { font-size: 12px; color: #365b4d; }
+.admin-copilot .copilot-step b[data-state="FAIL"] { color: #b42318; }
+.admin-copilot .copilot-step b[data-state="BLOCKED"] { color: #8a5600; }
+.admin-copilot .copilot-id { overflow-wrap: anywhere; }
