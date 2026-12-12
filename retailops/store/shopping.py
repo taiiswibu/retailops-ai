@@ -110,7 +110,7 @@ def budget_and_query(message, maximum=None):
     identifiers = re.findall(r'(?<![\w-])(?:(?:off-|test-)[\w-]+|\d{14}|\d{13}|\d{12}|\d{8})(?![\w-])', q, re.I)
     if len(identifiers) == 1:
         return identifiers[0], maximum
-    q = re.sub(r'\b(?:tôi muốn|tui muốn|tìm|gợi ý|sản phẩm|giá|mua|cho tôi|cho tui|bao nhiêu|còn hàng|có sẵn|tồn kho|so sánh|với|và|vnd|đồng)\b', ' ', q)
+    q = re.sub(r'\b(?:tôi muốn|tui muốn|tìm|gợi ý|sản phẩm|giá|là|mua|cho tôi|cho tui|bao nhiêu|còn hàng|có sẵn|tồn kho|so sánh|với|và|vnd|đồng)\b', ' ', q)
     return re.sub(r'\s+', ' ', q).strip(' ?.!:₫'), maximum
 
 

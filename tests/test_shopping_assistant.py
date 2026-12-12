@@ -29,7 +29,8 @@ async def test_vietnamese_price_questions_preserve_exact_barcode_and_sku(operati
         pid = await stock(c, monkeypatch, 3)
         for question in ('Giá sản phẩm 8076809513739 là bao nhiêu?',
                          'Cho tôi xem mã vạch 8076809513739',
-                         'Giá SKU TEST-001 là bao nhiêu?'):
+                         'Giá SKU TEST-001 là bao nhiêu?',
+                         'Giá Basilico là bao nhiêu?'):
             response = await c.post(ROOT+'support', json={'message':question})
             assert response.status_code == 200
             data = response.json()
