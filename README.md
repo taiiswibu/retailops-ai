@@ -47,7 +47,7 @@ Modular monolith Python/FastAPI/Pydantic, PostgreSQL; React/TypeScript/Vite/Tail
 
 Admin mở **Kho → Nhà cung cấp/Đơn nhập**: lập supplier/mapping và PO từ chứng từ thật, trình/duyệt, tải mẫu CSV của PO, nhập mã lô/hạn/số nhận/giá vốn đúng đơn vị, preview rồi xác nhận. Kiểm ledger và số khả dụng sau nhận. Duyệt giá không tạo tồn. [Hướng dẫn CSV và giá lô](docs/CATALOG_SALES_READINESS.md).
 
-Nhập hàng loạt: chạy `.\.venv\Scripts\python.exe -m scripts.prepare_live_receiving` để tạo workbook local `output/live-catalog-audit/live-receiving-118.xlsx` từ LIVE. Điền sheet **Chứng từ thật - điền**, rồi chạy `.\.venv\Scripts\python.exe -m scripts.import_live_receiving output/live-catalog-audit/live-receiving-118.xlsx` để kiểm trước. Sau khi chủ dự án duyệt đúng SHA workbook đã điền, Admin có thể chạy lại với `--apply --approved-sha256 <SHA> --username <tài khoản Admin>`; mật khẩu nhập kín khi lệnh hỏi. Script dùng lại API supplier/PO/CSV receipt và chia mỗi PO tối đa 100 dòng. Sheet mô phỏng trong workbook chỉ phục vụ review, bị chặn khỏi lệnh nhập LIVE.
+Nhập hàng loạt: chạy `.\.venv\Scripts\python.exe -m scripts.prepare_live_receiving` để tạo workbook local `output/live-catalog-audit/live-receiving-118.xlsx` từ LIVE. Điền sheet **Chứng từ thật - điền**, rồi chạy `.\.venv\Scripts\python.exe -m scripts.import_live_receiving output/live-catalog-audit/live-receiving-118.xlsx` để kiểm trước. Sau khi chủ dự án duyệt đúng SHA workbook đã điền, Admin có thể chạy lại với `--apply --approved-sha256 <SHA> --username <tài khoản Admin>`; mật khẩu nhập kín khi lệnh hỏi. Script dùng lại API supplier/PO/CSV receipt và chia mỗi PO tối đa 100 dòng. Không nhập giá vốn, tồn, lô hoặc chứng từ giả vào LIVE.
 
 ## Automation và Browser QA
 

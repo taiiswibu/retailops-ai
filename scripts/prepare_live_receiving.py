@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import os
-from datetime import date, timedelta
 from pathlib import Path
 
 import httpx
@@ -76,11 +75,11 @@ def live_products():
     return sorted(items, key=lambda item: item["sku"]), counts
 
 
-def add_sheet(workbook, title, products, simulated=False):
+def add_sheet(workbook, title, products):
     sheet = workbook.create_sheet(title)
     sheet.append(HEADERS)
-    for index, item in enumerate(products, 1):
-        note = "MÔ PHỎNG; KHÔNG PHẢI HÀNG THẬT" if simulated else "Cần chứng từ nhập hàng thật"
+    for item in products:
+        note = "Cần chứng từ nhập hàng thật"
         if item["sale_vnd"] is None:
             note += "; thiếu giá bán, chưa thể mở bán"
         if not item["expiry_policy_confirmed"]:
@@ -88,21 +87,17 @@ def add_sheet(workbook, title, products, simulated=False):
         row = (
             item["sku"], item["barcode"] or "", item["name_vi"] or item["name"],
             item["package"] or "", item["stock_unit"], item["sale_vnd"],
-            "SIM-PORTFOLIO" if simulated else "", 1000 if simulated else None,
-            3 if simulated else None, f"SIM-{index:03d}" if simulated else "",
-            (date.today() + timedelta(days=30)).isoformat() if simulated else "",
-            "SIMULATED PORTFOLIO ONLY - NOT REAL RECEIPT" if simulated else "",
+            "", None, None, "", "", "",
             item["id"], item["published_version"], item["expiry_required"],
             item["expiry_policy_confirmed"], "APPROVED" if item["sale_vnd"] else "MISSING", note,
-            "NHÀ CUNG CẤP MÔ PHỎNG" if simulated else "",
-            "SIMULATED PORTFOLIO ONLY" if simulated else "",
+            "", "",
         )
         sheet.append([safe_cell(value) for value in row])
     sheet.freeze_panes = "C2"
     sheet.auto_filter.ref = f"A1:T{sheet.max_row}"
     for cell in sheet[1]:
         cell.font = Font(bold=True, color="FFFFFF")
-        cell.fill = PatternFill("solid", fgColor="9C3A19" if simulated else "164E63")
+        cell.fill = PatternFill("solid", fgColor="164E63")
     for row in sheet.iter_rows(min_row=2):
         row[1].number_format = "@"  # Keep barcode leading zeros in Excel.
         row[12].number_format = "@"
@@ -121,7 +116,6 @@ def main():
     for row in (
         ("LIVE · bảng kiểm 118 SKU", "Dữ liệu catalog đọc từ API8000 và PostgreSQL retailops."),
         ("Hàng thật", "Điền nhà cung cấp, giá nhập, số lượng, mã lô, hạn dùng, chứng từ đúng đơn vị bán/tồn."),
-        ("Mô phỏng", "Giá nhập 1.000 VND, số lượng 3, lô SIM và hạn +30 ngày là GIẢ ĐỊNH, không phải chứng từ."),
         ("Chặn ghi LIVE", "Chưa tạo supplier, policy, PO, receipt, lot, ledger, balance hoặc đơn hàng."),
         ("Giới hạn nghiệp vụ", "PO/CSV hiện tối đa 100 dòng; 118 SKU cần ít nhất hai PO sau khi duyệt."),
         ("Mở bán", "Chỉ khi có giá duyệt, chính sách SKU, receipt hợp lệ và tồn khả dụng; 20 SKU vẫn thiếu giá."),
@@ -130,11 +124,10 @@ def main():
     guide.column_dimensions["A"].width = 25
     guide.column_dimensions["B"].width = 110
     add_sheet(workbook, "Chứng từ thật - điền", products)
-    add_sheet(workbook, "MÔ PHỎNG - CHƯA DUYỆT", products, simulated=True)
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     workbook.save(OUTPUT)
     loaded = load_workbook(OUTPUT, read_only=True, data_only=True)
-    assert all(loaded[name].max_row == 119 for name in ("Chứng từ thật - điền", "MÔ PHỎNG - CHƯA DUYỆT"))
+    assert loaded["Chứng từ thật - điền"].max_row == 119
     loaded.close()
     print({"path": str(OUTPUT), "sha256": hashlib.sha256(OUTPUT.read_bytes()).hexdigest(),
            "sku": len(products), "priced": sum(item["sale_vnd"] is not None for item in products),

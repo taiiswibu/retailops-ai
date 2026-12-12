@@ -82,9 +82,9 @@ def preflight(rows):
             missing["Mã lô quá dài"] += 1
         if row["Chứng từ"] and len(str(row["Chứng từ"])) > 240:
             missing["Chứng từ quá dài"] += 1
-        if any(str(row[field]).upper().startswith(("SIM-", "SIMULATED", "NHÀ CUNG CẤP MÔ PHỎNG"))
-               for field in ("Nhà cung cấp", "Tên nhà cung cấp", "Mã lô", "Chứng từ")):
-            missing["Dữ liệu mô phỏng trên sheet hàng thật"] += 1
+        if any(re.match(r"^(SIM(?:ULATED)?|TEST|DEMO|MOCK|FIXTURE|EXAMPLE)(?:\b|[-_])", str(row[field]).strip(), re.I)
+               for field in ("Nhà cung cấp", "Tên nhà cung cấp", "Bằng chứng liên kết SKU", "Mã lô", "Chứng từ")):
+            missing["Dữ liệu giả trên sheet hàng thật"] += 1
     return missing
 
 
