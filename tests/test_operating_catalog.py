@@ -134,6 +134,8 @@ async def test_admin_bulk_sale_price_approval_is_atomic_and_replay_safe(operatin
         release = {"items": [{"id": row["id"], "version": 1} for row in rows],
                    "evidence": "Đối chiếu catalog fixture"}
         assert (await api.post(root + "staff/release", headers=MANAGER, json=release)).status_code == 200
+        missing = (await api.get(root + "staff/products?sale_missing=true", headers=ADMIN)).json()['items']
+        assert len(missing) == 2
         items = [{"product_id": by_sku[ITEM["sku"]]["id"], "version": 1, "amount_vnd": 15000},
                  {"product_id": by_sku[ITEM_2["sku"]]["id"], "version": 2, "amount_vnd": 16000}]
         denied = await api.post(root + "staff/prices/bulk", headers=MANAGER,
@@ -148,6 +150,7 @@ async def test_admin_bulk_sale_price_approval_is_atomic_and_replay_safe(operatin
         approved = await api.post(root + "staff/prices/bulk", headers=ADMIN,
                                   json={"items": items, "evidence": "Bảng giá fixture"})
         assert approved.status_code == 201 and approved.json()["approved"] == 2
+        assert (await api.get(root + "staff/products?sale_missing=true", headers=ADMIN)).json()['items'] == []
         replay = await api.post(root + "staff/prices/bulk", headers=ADMIN,
                                 json={"items": items, "evidence": "Bảng giá fixture"})
         assert replay.status_code == 201 and replay.json()["approved"] == 0 and replay.json()["replayed"] == 2

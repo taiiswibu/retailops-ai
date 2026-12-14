@@ -20,7 +20,7 @@ def main():
     state=out/'state'
     env={k:v for k,v in os.environ.items() if k.upper() in {'PATH','SYSTEMROOT','WINDIR','TEMP','TMP','LOCALAPPDATA','USERPROFILE','PROGRAMFILES','PROGRAMFILES(X86)'}}
     env.update(OPENCLAW_STATE_DIR=str(state),OPENCLAW_CONFIG_PATH=str(state/'openclaw.json'),OPENCLAW_LOAD_SHELL_ENV='0')
-    for f in [state/'.env.gateway',Path(args.root)/'.env.demo-operations']:
+    for f in [state/'.env.gateway',Path(args.root)/'.env']:
         for line in f.read_text(encoding='utf-8').splitlines():
             key,sep,value=line.partition('=')
             if sep and key in {'OPENCLAW_GATEWAY_TOKEN','RETAILOPS_OPERATIONS_TOKEN'}:env[key]=value
@@ -51,7 +51,7 @@ def main():
     evidence={}
     with httpx.Client(base_url='http://127.0.0.1:18789',trust_env=False,timeout=230,
                       headers={'Authorization':'Bearer '+env['OPENCLAW_GATEWAY_TOKEN']}) as client:
-        for tool in ['retailops_health','retailops_n8n','retailops_reports','retailops_results','retailops_propose_incident','retailops_request_qa']:
+        for tool in ['retailops_health','retailops_n8n','retailops_reports','retailops_results']:
             arguments={}
             if tool=='retailops_propose_incident':arguments={'run_id':json.loads((out/'incident-drill-fail.json').read_text())['id']}
             if tool=='retailops_request_qa':arguments={'key':str(uuid4())}

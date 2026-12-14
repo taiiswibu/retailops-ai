@@ -11,7 +11,7 @@ export type Product = {
   image_url: string | null; image_checked_at: string | null
   source_id: string; source: string; source_url: string; source_item_url: string | null
   license: string; observed_at: string; price_observed_on: string | null; reference_url: string | null
-  reference_vnd: number | null; sale_vnd: number | null; available: number; active: boolean; can_order: boolean
+  reference_vnd: number | null; sale_vnd: number | null; price_kind?: "portfolio_assumed" | "approved_sourced" | null; available: number; active: boolean; can_order: boolean
 }
 export type Term = { id: string; name: string; parent_id?: string | null }
 export type Facets = { categories: Term[]; brands: Term[] }

@@ -42,7 +42,7 @@ export function Photo({ item }: { item: Product }) {
 
 function Price({ item }: { item: Product }) {
   return <div className="retail-price">
-    {item.sale_vnd ? <><strong>{vnd(item.sale_vnd)}</strong><small>/ {item.stock_unit || "sản phẩm"}</small></> : <span>Chưa có giá bán</span>}
+    {item.sale_vnd ? <><strong>{vnd(item.sale_vnd)}</strong><small>/ {item.stock_unit || "sản phẩm"}</small>{item.price_kind === "portfolio_assumed" && <small> · Giá giả định PORTFOLIO</small>}</> : <span>Chưa có giá bán</span>}
   </div>
 }
 

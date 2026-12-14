@@ -20,6 +20,8 @@ def destination():
     chat = os.getenv("TELEGRAM_CHAT_ID", "")
     if mode == "mock":
         return mode, "", "local-test"
+    if os.getenv("RETAILOPS_PORTFOLIO_MODE") == "1" and os.getenv("RETAILOPS_PORTFOLIO_TELEGRAM_ENABLED") != "1":
+        raise HTTPException(503, "Chưa bật gửi Telegram quản trị portfolio")
     if mode != "telegram" or not token or not chat.isascii() or not chat.isdecimal() or int(chat) <= 0:
         raise HTTPException(503, "Cần cấu hình chat Telegram riêng trước khi duyệt hoặc gửi")
     return mode, token, chat

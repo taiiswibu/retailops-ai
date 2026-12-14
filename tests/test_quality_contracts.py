@@ -32,7 +32,7 @@ def request(token):
     return Request({'type':'http','headers':[(b'x-retailops-operations',token.encode())]})
 
 
-def test_operations_token_never_grants_live_access(monkeypatch):
+def test_operations_token_is_required_in_live_and_test(monkeypatch):
     monkeypatch.setenv('RETAILOPS_OPERATIONS_TOKEN','fixture-operations')
     monkeypatch.setenv('RETAILOPS_DEMO','1')
     for token in ('','fixture-service','fixture-manager'):
@@ -41,9 +41,28 @@ def test_operations_token_never_grants_live_access(monkeypatch):
         assert e.value.status_code == 401
     operations_auth(request('fixture-operations'))
     monkeypatch.setenv('RETAILOPS_DEMO','0')
-    with pytest.raises(HTTPException) as e:
-        operations_auth(request('fixture-operations'))
-    assert e.value.status_code == 403
+    operations_auth(request('fixture-operations'))
+
+
+def test_live_fixture_qa_is_denied_before_any_write(monkeypatch):
+    from types import SimpleNamespace
+    from uuid import uuid4
+    from retailops.store.quality import browser_run, dispatch
+    body = QARequest(key=uuid4(), suite='fixture')
+    with pytest.raises(HTTPException) as error:
+        browser_run(SimpleNamespace(info=SimpleNamespace(dbname='retailops')), body)
+    assert error.value.status_code == 403
+    monkeypatch.setenv('RETAILOPS_OPERATIONS_TOKEN', 'fixture-operations')
+    with pytest.raises(HTTPException) as error:
+        dispatch(body)
+    assert error.value.status_code == 403
+
+
+def test_host_worker_never_executes_fixture_jobs():
+    from retailops.qa_worker import run_job
+    from uuid import uuid4
+    with pytest.raises(ValueError):
+        run_job({'id':str(uuid4()),'suite':'fixture','environment':'TEST'})
 
 
 def test_qa_contract_rejects_code_urls_and_unknown_suites():

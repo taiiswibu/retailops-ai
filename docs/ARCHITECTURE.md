@@ -1,5 +1,38 @@
 # Kiến trúc và thiết kế giao dịch
 
+## Kiến trúc V4 (LIVE ONLY)
+
+```mermaid
+flowchart TD
+  Src["Catalog sources / UCI historical"] --> ETL["Python / SQL ingestion"]
+  ETL --> PG[("PostgreSQL · catalog, retail, historical")]
+  Shop["React Storefront"] --> API["FastAPI modular monolith"]
+  Admin["React Admin Portal"] --> API
+  API --> PG
+  API --> RAG["Hybrid RAG · lexical + E5 ONNX + RRF"]
+  RAG --> PG
+  RAG -. "bounded provider" .-> LLM["Groq / Gemini"]
+  Admin --> Plan["Admin Copilot · task proposal"]
+  Plan -. "one bounded request" .-> LLM
+  Plan --> Confirm["Staff confirmation"]
+  Confirm --> Jobs[("agent_runs")]
+  Jobs --> Worker["Existing Windows worker"]
+  Worker --> OC["OpenClaw · seven allowlisted tools"]
+  OC --> API
+  OC --> Master["n8n Master"]
+  Master --> API
+  Master --> QA["Fixed Playwright / Edge QA"]
+  QA --> Worker
+  Clock["Four schedule triggers · pending verification"] --> Master
+  API --> Draft["Evidence / report draft"]
+  Draft --> Approve["Approval Center · version + destination"]
+  Approve --> Outbox["Delivery outbox"]
+  Outbox --> Master
+  Master --> TG["Private Telegram · approved report only"]
+```
+
+Một PostgreSQL, một API, một frontend, một n8n và một native OpenClaw; không có vector DB/service hoặc bản DEMO đang chạy. Các giới hạn và evidence hiện tại ở [Release V4](RELEASE_V4.md). Sơ đồ bên dưới là thiết kế nghiệp vụ nền; nhánh thanh toán sandbox không phải vận hành thật.
+
 ## Quyết định kiến trúc
 
 Giữ modular monolith vì cửa hàng đầu tiên có một phạm vi dữ liệu và hạn chế RAM. FastAPI sở hữu hợp đồng và transaction. PostgreSQL là nguồn chuẩn của tồn, đơn và tiền. n8n điều phối bất đồng bộ, LLM chỉ đề xuất có nguồn. Giữ Redis, vector service, microservice và Kubernetes ngoài MVP. Tách service khi phép đo cho thấy contention hoặc nhu cầu scale/ràng buộc an toàn khác nhau.

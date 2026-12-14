@@ -1,4 +1,10 @@
-# OpenClaw, Browser QA và Incident · 08/12/2026
+# OpenClaw, Browser QA và Incident
+
+**LIVE ONLY · 12/12/2026:** một Gateway18789, API8000, frontend4173 và n8n5678. Token operations trong `.env` local; provider qua namespace `RETAILOPS_REPORTING_`, Gemini → Groq. Worker `retailops.qa_worker` chạy runner cố định trên Windows, không mở cổng, claim/complete có xác thực và revision. Docker chỉ đọc artifact qua bind mount. Fixture bị chặn trên LIVE; TEST tạm chạy độc lập. Ba launcher local quản lý worker/gateway cùng hệ thống. Không dùng lại các lệnh DEMO lịch sử bên dưới. Thiếu staff credential thì nhóm admin QA phải BLOCKED; không tự tạo/reset tài khoản.
+
+## Checkpoint lịch sử trước LIVE ONLY
+
+**Cập nhật 12/12/2026:** Gateway2026.12.5 ready; valid QA/replay và incident qua Master đạt. Groq thật2lượt/5.362token; Gemini sau sửa replay signature đã probe thật14:02 đạt2lượt/2HTTP200/5.170token với retailops_health. Giữ cap4request/giờ, đợi quota tự hồi phục; không đổi key/model hoặc mở tool. Các checkpoint bên dưới là lịch sử trước sửa. [Nghiệm thu mới](SYSTEM_ACCEPTANCE_2026-12-12.md) và [bằng chứng sửa](SECURITY_ACCEPTANCE_2026-12-12.md).
 
 ## Decision card và Definition of Done
 

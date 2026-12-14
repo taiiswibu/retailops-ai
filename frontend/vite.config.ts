@@ -8,7 +8,7 @@ const proxy = { "/api": apiTarget, "/docs": apiTarget, "/openapi.json": apiTarge
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: { host: "127.0.0.1", port: 5173, strictPort: true, proxy },
-  preview: { host: "127.0.0.1", port: 4173, strictPort: true, proxy },
+  preview: { host: "127.0.0.1", port: 4173, strictPort: true, allowedHosts: ["host.docker.internal"], proxy },
   build: {
     rolldownOptions: {
       output: { codeSplitting: { groups: [

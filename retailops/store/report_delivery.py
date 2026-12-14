@@ -25,6 +25,12 @@ def chunks(text):
     return [f'[{i+1}/{len(result)}]\n'+part for i,part in enumerate(result)]
 
 
+def message_parts(text, target):
+    if target[0] == 'telegram' and os.getenv('RETAILOPS_PORTFOLIO_MODE') == '1':
+        text = 'PORTFOLIO · Dữ liệu nghiệp vụ mô phỏng — báo cáo quản trị nội bộ\n' + text
+    return chunks(text)
+
+
 def recover(db):
     with db.transaction():
         rows = db.execute("""UPDATE retail.delivery_outbox SET state='unknown',error='interrupted_sending',finished_at=now()
@@ -48,7 +54,7 @@ def queue(db, report_id, version, actor):
             raise HTTPException(409,'Phiên bản đã có delivery checkpoint')
         db.execute("""INSERT INTO retail.delivery_outbox(report_id,version,digest,destination_hash,state)
             VALUES (%s,%s,%s,%s,'queued')""",(report_id,version,fingerprint,delivery.digest(target)))
-        for index,part in enumerate(chunks(row['content'])):
+        for index,part in enumerate(message_parts(row['content'],target)):
             db.execute("INSERT INTO retail.delivery_parts(report_id,version,part,payload_hash,state) VALUES (%s,%s,%s,%s,'pending')",(report_id,version,index,delivery.digest(part)))
         record_audit(db,actor,'report_queued',detail=f'{report_id};v{version}')
     payload = dict(report_id=str(report_id),version=version,digest=fingerprint)
@@ -88,7 +94,7 @@ def dispatch(db, body, actor):
         if out['state']=='sent': return {'state':'sent','replay':True,'report_id':str(body.report_id)}
         if out['state']!='queued' or row['state']!='approved':
             raise HTTPException(409,'Delivery đã claim hoặc cần đối soát; không retry tự động')
-        parts = chunks(row['content'])
+        parts = message_parts(row['content'],target)
         saved = db.execute('SELECT * FROM retail.delivery_parts WHERE report_id=%s AND version=%s ORDER BY part',(body.report_id,body.version)).fetchall()
         if len(parts)!=len(saved) or any(delivery.digest(p)!=s['payload_hash'] or s['state']!='pending' for p,s in zip(parts,saved)):
             raise HTTPException(409,'Delivery checkpoint không khớp')

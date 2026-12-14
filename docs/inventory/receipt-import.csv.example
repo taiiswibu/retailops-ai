@@ -1,0 +1,2 @@
+sku,barcode,stock_unit,received,accepted,rejected,supplier_lot,manufactured_on,expires_on,unit_cost_vnd
+TEST-ONLY-SKU,,pack,3,2,1,TEST-ONLY-LOT,,,10000

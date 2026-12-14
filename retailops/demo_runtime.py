@@ -83,6 +83,8 @@ def initialize():
 
 
 def main():
+    raise SystemExit('DEMO runtime retired: use LIVE start.ps1; use isolated TEST for fixtures')
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('init', 'serve', 'bootstrap', 'verify', 'seed'))
     parser.add_argument('--root', required=True, help='Main workspace containing local .env')

@@ -1,5 +1,7 @@
 # Thu thập dữ liệu · DEMO, 07/12/2026
 
+Cập nhật11/12/2026: [collector giá Việt Nam,46hồ sơ/65observation, review có digest và cổng runtime](VIETNAM_PRICE_COVERAGE_2026-12-11.md). CLI collector không ghi catalog; publication dùng catalog.automation.review hiện có. Chưa cấp quyền thu thập định kỳ cho nguồn mới, không sửa Master hoặc bật lịch. TEST đã kiểm chứng44SKU; LIVE chưa cập nhật đợt này.
+
 ## Decision card và phạm vi
 
 Admin catalog (persona giả định) cần thay thao tác tra barcode, kiểm ảnh và nhập tay bằng đề xuất có nguồn để quyết định duyệt/từ chối. Owner là quản lý catalog; sau duyệt, khách/Support đọc catalog hiện có. Dữ liệu cần GTIN đúng checksum, tên gốc/tên Việt, danh mục, quy cách, ảnh có quyền và giá quan sát đúng GTIN/VND/VN/ngày. Feed nhà cung cấp có quyền vẫn thiếu; không suy ra tồn, giá vốn hoặc giá bán từ crawl.

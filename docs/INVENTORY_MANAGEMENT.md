@@ -1,5 +1,9 @@
 # Quản lý kho và nhà cung cấp
 
+Cập nhật nghiệm thu12/12/2026: [supplier→PO→receipt/lot/ledger→COD DEMO và các gate LIVE](SYSTEM_ACCEPTANCE_2026-12-12.md). Đơn vị tồn là nhãn văn bản; không nhập công thức bảng tính hoặc ký tự điều khiển. Mẫu CSV sẽ từ chối xuất nếu gặp đơn vị cũ không an toàn; cần sửa chính sách SKU qua quyền và điều kiện hiện có trước khi tải lại, không tự quy đổi đơn vị.
+
+Cập nhật 11/12/2026: [nhập CSV theo PO đã duyệt, mô tả cột, preview/digest/replay, kiểm thử và blocker chứng từ LIVE](CATALOG_SALES_READINESS.md). Tải mẫu của chính PO trong giao diện trước khi nhập; không tự tạo dữ liệu nhập hàng từ catalog.
+
 ## Decision card và giới hạn dữ liệu
 
 Personas quản lý, nhập hàng, kho và bán hàng là giả thuyết chưa xác nhận khách hàng.
