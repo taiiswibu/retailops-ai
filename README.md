@@ -538,5 +538,5 @@ compose*.yaml       Cấu hình dịch vụ
 - Chưa nghiệm thu đầy đủ lịch tự động theo giờ, đối chiếu message ID/outbox Telegram độc lập, Gemini fallback thực tế của Copilot V4 và toàn bộ bộ kiểm thử PostgreSQL V4.
 - Chưa đo ROI, năng suất thực tế tại doanh nghiệp hoặc chứng nhận triển khai production.
 
-**Tác giả:** Võ Văn Tài — Data Engineering & AI Engineering  
+**Tác giả:** Vỏ Văn Tài — Data Engineering & AI Engineering  
 [GitHub](https://github.com/taiiswibu) · [License](LICENSE)
