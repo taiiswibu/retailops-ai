@@ -450,7 +450,10 @@ Cấu hình `.env` theo file mẫu trước khi chạy: mật khẩu PostgreSQL,
 
 ### 3. Khởi động cơ sở dữ liệu, backend và n8n
 
+Trước khi build, đặt revision để worker có thể đối chiếu đúng phiên bản. Nếu cần tìm kiếm ngữ nghĩa, chuẩn bị model theo [Shopping V3](docs/SHOPPING_COPILOT_V3.md), đặt `RETAILOPS_RAG_ONNX=1` và `RETAILOPS_RAG_MODEL_DIR=/app/data/processed/models/e5-small` trong môi trường Compose trước khi build. Nếu chưa có model, hệ thống dùng tìm kiếm từ khóa.
+
 ```powershell
+$env:RETAILOPS_REVISION = (git rev-parse HEAD).Trim()
 docker compose -p retailops_ai -f compose.yaml -f compose.automation.yaml up -d --build --wait db automation-api n8n
 ```
 
