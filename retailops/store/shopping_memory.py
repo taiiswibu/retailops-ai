@@ -144,7 +144,8 @@ def refresh_embeddings(db, index):
     prior = {row["product_id"]: row["content_hash"] for row in db.execute(
         "SELECT product_id,content_hash FROM retail.shopping_product_embeddings WHERE model_key=%s",
         (MODEL_KEY,)).fetchall()}
-    changed = [(row, fingerprint(row)) for row in rows if prior.get(row["id"]) != fingerprint(row)]
+    documents = [(row, fingerprint(row)) for row in rows]
+    changed = [(row, digest) for row, digest in documents if prior.get(row["id"]) != digest]
     for start in range(0, len(changed), 16):
         batch = changed[start:start+16]
         with index.lock:
@@ -161,51 +162,50 @@ def refresh_embeddings(db, index):
 
 def semantic_scores(db, candidates, favorites):
     """Load only valid shared embeddings for the bounded candidate/favorite sets."""
-    expected = {row["id"]: fingerprint(row) for row in candidates + favorites}
-    if not expected:
-        return {}, "metadata"
-    meta = db.execute("""SELECT product_id, content_hash
-        FROM retail.shopping_product_embeddings WHERE model_key=%s AND product_id=ANY(%s::uuid[])""",
-        (MODEL_KEY, list(expected))).fetchall()
-    valid = {r["product_id"] for r in meta if expected[r["product_id"]] == r["content_hash"]}
-    left = [r["id"] for r in candidates if r["id"] in valid]
-    right = [r["id"] for r in favorites if r["id"] in valid]
+    candidate_hashes = {row["id"]: fingerprint(row) for row in candidates}
+    favorite_hashes = {row["id"]: fingerprint(row) for row in favorites}
+    # A publish between the two catalog reads can yield two revisions of one SKU.
+    # Skip that SKU for semantic scoring until both reads see the same revision.
+    for pid in candidate_hashes.keys() & favorite_hashes.keys():
+        if candidate_hashes[pid] != favorite_hashes[pid]:
+            del candidate_hashes[pid]
+            del favorite_hashes[pid]
+    left, right = list(candidate_hashes), list(favorite_hashes)
     if not left or not right:
         return {}, "metadata"
+    expected = candidate_hashes | favorite_hashes
+    matching = """SELECT e.product_id, e.embedding
+        FROM retail.shopping_product_embeddings e
+        JOIN unnest(%s::uuid[],%s::text[]) AS x(id,h)
+          ON x.id=e.product_id AND x.h=e.content_hash
+        WHERE e.model_key=%s"""
+    parameters = (list(expected), list(expected.values()), MODEL_KEY)
     # pgvector is optional and must be installed by the operator in public.
     has_vector = db.execute("""SELECT 1 FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace
         WHERE e.extname='vector' AND n.nspname='public'""").fetchone()
     if has_vector:
-        # Join the expected content hashes inside the query as well, to reject
-        # a concurrent refresh that replaced an embedding after the metadata read.
-        ids = list(valid)
-        hashes = [expected[i] for i in ids]
-        scores = db.execute("""WITH valid AS (
-            SELECT e.product_id, e.embedding::public.vector(384) AS v
-            FROM retail.shopping_product_embeddings e
-            JOIN unnest(%s::uuid[],%s::text[]) AS x(id,h)
-              ON x.id=e.product_id AND x.h=e.content_hash
-            WHERE e.model_key=%s
+        scores = db.execute(f"""WITH valid AS (
+            SELECT product_id, embedding::public.vector(384) AS v FROM ({matching}) AS matched
         )
         SELECT a.product_id, max(1-public.cosine_distance(a.v,b.v)) AS score
         FROM valid a CROSS JOIN valid b
         WHERE a.product_id=ANY(%s::uuid[]) AND b.product_id=ANY(%s::uuid[])
-        GROUP BY a.product_id""", (ids, hashes, MODEL_KEY, left, right)).fetchall()
-        return {r["product_id"]: float(r["score"]) for r in scores if r["score"] is not None}, "pgvector"
-    rows = db.execute("""SELECT product_id,content_hash,embedding FROM retail.shopping_product_embeddings
-        WHERE model_key=%s AND product_id=ANY(%s::uuid[])""", (MODEL_KEY, list(valid))).fetchall()
+        GROUP BY a.product_id""", (*parameters, left, right)).fetchall()
+        scores = {r["product_id"]: float(r["score"]) for r in scores if r["score"] is not None}
+        return scores, "pgvector" if scores else "metadata"
+    rows = db.execute(matching, parameters).fetchall()
     vectors = {}
     for row in rows:
-        if expected[row["product_id"]] != row["content_hash"]:
-            continue
         v = np.asarray(row["embedding"], dtype=np.float32)
-        if v.shape == (retrieval.DIMENSION,) and np.isfinite(v).all() and np.linalg.norm(v)>0:
-            vectors[row["product_id"]] = v / np.linalg.norm(v)
-    right = [vectors[i] for i in right if i in vectors]
-    if not right:
+        norm = np.linalg.norm(v)
+        if v.shape == (retrieval.DIMENSION,) and np.isfinite(norm) and norm > 0:
+            vectors[row["product_id"]] = v / norm
+    left = [pid for pid in left if pid in vectors]
+    right_vectors = [vectors[pid] for pid in right if pid in vectors]
+    if not left or not right_vectors:
         return {}, "metadata"
-    matrix = np.stack(right)
-    return {i: float(np.max(matrix @ vectors[i])) for i in left if i in vectors}, "numpy"
+    matrix = np.stack(right_vectors)
+    return {pid: float(np.max(matrix @ vectors[pid])) for pid in left}, "numpy"
 
 
 def rank(candidates, favorites, semantic):

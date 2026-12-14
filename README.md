@@ -227,7 +227,7 @@ Mã nguồn: [Shopping retrieval](retailops/store/shopping_retrieval.py) · [Tà
 
 </details>
 
-### 3.1. Cá nhân hóa trợ lý và tối ưu bộ nhớ (nhánh phát triển)
+### 3.1. Cá nhân hóa trợ lý và tối ưu bộ nhớ (TEST)
 
 **Vấn đề:** nếu tạo vector cho mọi tin nhắn của mọi khách hàng, càng nhiều tài khoản thì CPU, RAM, dung lượng database và thời gian tìm kiếm càng tăng. Mục tiêu là ghi nhớ điều khách muốn lưu mà không nhân bản dữ liệu sản phẩm hoặc lưu toàn bộ hội thoại.
 
@@ -258,11 +258,9 @@ flowchart TD
 | Bảo mật | Lấy customer ID từ session xác thực; không nhận ID khách từ client; bật tự nguyện, xóa được. |
 | Chi phí hạ tầng | PostgreSQL hiện có lưu real[]; nếu pgvector được cài trong schema public thì tính cosine trong SQL, nếu không dùng NumPy. Chưa thay image database hoặc tạo container mới. |
 
-**Ước tính thiết kế:** nếu có 10.000 người, mỗi người lưu 500 vector tin nhắn thì phần vector thô là 7,68 GB. Giới hạn 10 vector riêng/người còn 153,6 MB (giảm 98%). Thiết kế tham chiếu dùng chung còn tránh nhân bản vector: 118 sản phẩm × 384 chiều × 4 byte = khoảng 181 KB vector thô, cộng các hàng liên kết tài khoản, index và metadata. Đây là tính toán lý thuyết, không phải benchmark hay dung lượng database thực.
+**Nghiệm thu TEST.** Kiểm tra trên PostgreSQL 16.16 và Chrome ở viewport 390×600 đã qua luồng phiên khách, hai tài khoản, giới hạn 20 mục, xóa bộ nhớ và gợi ý theo ngân sách/tồn. Khi metadata đổi, hệ thống bỏ vector có hash cũ. Khi thiếu vector hợp lệ, xếp hạng tiếp bằng sản phẩm, thương hiệu và danh mục. Nhánh này dùng NumPy trên môi trường hiện tại. pgvector chờ nghiệm thu trên môi trường có extension. LIVE chưa áp dụng migration 020. [Kết quả nghiệm thu, cấu hình và giới hạn](docs/PERSONALIZED_MEMORY.md).
 
-**Trạng thái:** đã viết migration, API, giao diện và test cho nhánh phát triển; chưa triển khai lên LIVE. Chỉ ưu tiên các sản phẩm đã lưu và sản phẩm gần nghĩa/cùng thương hiệu, danh mục. Không tự suy đoán thông tin sức khỏe, sở thích nhạy cảm hoặc ngân sách từ lịch sử chat. Chưa có benchmark tải; chưa nghiệm thu pgvector thật. Khi catalog hoặc tải tăng, đo p95, CPU, RAM, truy vấn/giây và độ chính xác trước khi bổ sung index vector, cache phân tán hay dịch vụ riêng.
-
-[Thiết kế và cách kiểm thử](docs/PERSONALIZED_MEMORY.md).
+**Số đo TEST.** Tại 1.000 SKU, bảng vector dùng 2.138.112 byte gồm index và TOAST, dùng chung cho 40 liên kết của 8 tài khoản. Refresh thêm 500 vector trong 5,940 giây và lần chạy lại cập nhật 0 vector trong 0,033 giây. Với một request đồng thời, P50/P95 gợi ý là 213,67/253,54 ms. Với 8 request đồng thời, P50/P95 là 898,21/1.208,67 ms. Không có request LLM hoặc lượt encode trên đường gợi ý trong benchmark.
 
 ### 4. Admin Copilot — trợ lý quản trị bằng AI
 

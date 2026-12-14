@@ -1,3 +1,10 @@
+## Personalized Shopping Memory · 15/12/2026
+
+- **DONE — TEST:** PR #29 từ `b6401e2`. Migration 020 chạy trong fixture PostgreSQL 16.16. `python scripts/test_suite.py` PASS 229 test. Chrome 390×600 PASS phiên khách, opt-in, hai tài khoản, đăng nhập lại, giới hạn giao diện 20 mục, xóa và tắt bộ nhớ. Build TypeScript/Vite PASS, 6 formatter và 9 QA contract PASS.
+- **DONE — sửa lỗi:** Đối chiếu hash khi SKU đổi phiên bản giữa hai lần đọc, lấy embedding hợp lệ trong một truy vấn và cho vùng bộ nhớ cuộn riêng trên mobile. [Nghiệm thu và cách đo](PERSONALIZED_MEMORY.md).
+- **DONE — benchmark TEST:** 118 → 500 → 1.000 SKU và 1 → 4 → 8 request đồng thời. Tại 1.000 SKU, P50/P95 là 213,67/253,54 ms với 1 request và 898,21/1.208,67 ms với 8 request. 1.000 vector dùng chung chiếm 2.138.112 byte trên đĩa. Refresh lại cập nhật 0 vector trong 0,033 giây. 0 request LLM hoặc encode ở đường gợi ý. [Chi tiết CPU, RAM, throughput và dung lượng](PERSONALIZED_MEMORY.md#benchmark-test).
+- **BLOCKED — pgvector và LIVE:** Image hiện tại không có extension `vector`. Gate TEST dùng NumPy. Kiểm tra chỉ đọc xác nhận LIVE chưa có bảng 020. Bước phát hành cần backup/restore cách ly và kế hoạch rollback được chốt trước khi áp dụng migration.
+
 ## Ảnh minh chứng LIVE · 13/12/2026
 
 - **DONE:** Chụp và rà soát 9 màn hình từ phiên Chrome hiện có bằng Win32, Windows UI Automation và `System.Drawing.CopyFromScreen`. WebP trong [docs/images](images/) có tổng dung lượng 610.370 byte, giảm khoảng 57% so với PNG trung gian. README ghi phạm vi **PORTFOLIO · MÔ PHỎNG** và chú thích từng ảnh. Ảnh Gateway chỉ giữ vùng tổng quan, ngoài danh sách định danh phiên.
