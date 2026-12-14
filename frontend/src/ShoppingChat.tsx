@@ -6,6 +6,7 @@ import { Dialog } from "./ui"
 import { formatDate } from "./ui/formatters"
 
 type Reply = {
+  personalization?: { engine: string; memories_used: number }
   answer: string; items: Product[]; mode: "local" | "llm_tools"; provider: string | null; model: string | null
   as_of: string; fallback: string | null
   intent?: string; next_action?: "cart" | "orders" | "account" | null; suggested_quantity?: number
@@ -22,7 +23,9 @@ const skillLabels: Record<string, string> = {
   order_support: "Đơn hàng", store_policy: "Chính sách cửa hàng",
 }
 
-export function ShoppingChat({ onAdd }: { onAdd: (item: Product, quantity: number) => Promise<void> }) {
+type Memory = { enabled: boolean; limit: number; items: { id: string; name: string | null; name_vi: string | null }[] }
+
+export function ShoppingChat({ onAdd, signedIn }: { onAdd: (item: Product, quantity: number) => Promise<void>; signedIn: boolean }) {
   const [open, setOpen] = useState(false)
   const [turns, setTurns] = useState<Turn[]>([])
   const [busy, setBusy] = useState(false)
@@ -30,6 +33,10 @@ export function ShoppingChat({ onAdd }: { onAdd: (item: Product, quantity: numbe
   const [pending, setPending] = useState("")
   const [adding, setAdding] = useState(false)
   const [cartNotice, setCartNotice] = useState("")
+  const [memory, setMemory] = useState<Memory | null>(null)
+  const [memoryBusy, setMemoryBusy] = useState(false)
+  const [budget, setBudget] = useState("")
+  const memoryLock = useRef(false)
   const requestLock = useRef(false)
   const cartLock = useRef(false)
   const input = useRef<HTMLInputElement>(null)
@@ -45,13 +52,28 @@ export function ShoppingChat({ onAdd }: { onAdd: (item: Product, quantity: numbe
     if (busy) end.current?.scrollIntoView({ block: "nearest" })
     else latestTurn.current?.scrollIntoView({ block: "start" })
   }, [open, turns, busy])
-  async function send(question: string) {
+  useEffect(() => {
+    if (!open || !signedIn) return
+    const signal = new AbortController()
+    store<Memory>("memory", { signal: signal.signal }).then(value => { if (!signal.signal.aborted) setMemory(value) }, failure => { if (!signal.signal.aborted) setError(failure.message) })
+    return () => signal.abort()
+  }, [open, signedIn])
+  async function changeMemory(path: string, options: RequestInit) {
+    if (memoryLock.current || requestLock.current) return
+    memoryLock.current = true; setMemoryBusy(true); setError("")
+    try { setMemory(await store<Memory>(path, options)) }
+    catch (e) { setError((e as Error).message) }
+    finally { memoryLock.current = false; setMemoryBusy(false) }
+  }
+  async function send(question: string, personalized = false) {
     question = question.trim()
-    if (!question || requestLock.current) return
+    if (!question || requestLock.current || memoryLock.current) return
     requestLock.current = true
     setBusy(true); setPending(question); setError(""); setCartNotice("")
     try {
-      const reply = await store<Reply>("support", json({ message: question }))
+      const reply = personalized
+        ? await store<Reply>("memory/recommendations", json({ max_vnd: budget.trim() ? Number(budget) : null }))
+        : await store<Reply>("support", json({ message: question }))
       setTurns(current => [...current, { question, reply }].slice(-6))
       if (input.current) input.current.value = ""
     } catch (e) { setError((e as Error).message) }
@@ -74,6 +96,15 @@ export function ShoppingChat({ onAdd }: { onAdd: (item: Product, quantity: numbe
   const actions = { cart: { href: "#/store/cart", label: "Kiểm tra giỏ và đặt hàng" }, orders: { href: "#/store/orders", label: "Xem đơn của tôi" }, account: { href: "#/store/account", label: "Đăng nhập" } }
   return <aside className="shopping-widget" aria-label="Trợ lý mua hàng">
     <Dialog open={open} title="RetailOps Copilot" onClose={() => setOpen(false)}><section className="shopping-chat" aria-label="Cửa sổ trợ lý mua hàng">
+      {signedIn && <details className="shopping-memory"><summary>Bộ nhớ cá nhân {memory?.enabled ? `· ${memory.items.length}/${memory.limit}` : ""}</summary>
+        <p>Chỉ lưu sản phẩm bạn chủ động chọn. Không lưu nội dung chat hoặc lịch sử đơn để cá nhân hóa.</p>
+        {memory && <><button type="button" className="button secondary" disabled={busy || memoryBusy} onClick={() => { if (memory.enabled && !window.confirm("Tắt và xóa toàn bộ sở thích đã lưu?")) return; void changeMemory("memory", json({ enabled: !memory.enabled }, "PUT")) }}>{memory.enabled ? "Tắt và xóa bộ nhớ" : "Bật bộ nhớ cá nhân"}</button>
+          {memory.enabled && <><ul>{memory.items.map(item => <li key={item.id}>{item.name_vi || item.name || "Sản phẩm không còn công bố"} <button type="button" disabled={busy || memoryBusy} onClick={() => void changeMemory(`memory/preferences/${item.id}`, { method: "DELETE" })}>Xóa</button></li>)}</ul>
+            <button type="button" disabled={busy || memoryBusy || !memory.items.length} onClick={() => { if (window.confirm("Xóa tất cả sở thích?")) void changeMemory("memory/preferences", { method: "DELETE" }) }}>Xóa tất cả</button>
+            <label>Ngân sách tối đa (VND) <input type="number" min="0" max="9999999999" step="1" value={budget} onChange={e => setBudget(e.target.value)} /></label>
+            <button type="button" className="button secondary" disabled={busy || memoryBusy || !memory.items.length || (!!budget && (!Number.isSafeInteger(Number(budget)) || Number(budget)<0 || Number(budget)>9999999999))} onClick={() => void send("Gợi ý theo sở thích đã lưu" + (budget ? ` dưới ${budget} VND` : ""), true)}>Gợi ý theo sở thích</button></>}
+        </>}
+      </details>}
       <div className="shopping-messages" role="log" aria-live="polite">
         {!turns.length && !pending && <div className="shopping-welcome">
           <span className="shopping-avatar"><Sparkles size={22} aria-hidden /></span>
@@ -92,6 +123,7 @@ export function ShoppingChat({ onAdd }: { onAdd: (item: Product, quantity: numbe
           <p className="shopping-question">{question}</p>
           <div className="shopping-assistant-label"><Sparkles size={16} aria-hidden /> RetailOps</div>
           <p className="shopping-answer">{reply.answer}</p>
+          {reply.personalization && <small>Gợi ý cá nhân · {reply.personalization.memories_used} sở thích · {reply.personalization.engine}</small>}
           {(reply.items.length > 0 || reply.orders.length > 0 || reply.citations.length > 0 || reply.mode === "llm_tools" || reply.agent_status === "limited") && <details className="shopping-mode"><summary>Thông tin tra cứu · {reply.retrieval?.some(trace => trace.mode === "hybrid") ? "Hybrid RAG" : reply.mode === "llm_tools" ? "AI + Catalog" : "Catalog"} · {formatDate(reply.as_of)}</summary>{reply.mode === "llm_tools" ? `${reply.provider} · ${reply.model} · ${reply.agent_status === "reviewed" ? "Lập kế hoạch và đánh giá kết quả" : "Lập kế hoạch theo ngữ cảnh"}` : reply.agent_status === "limited" ? "AI chưa sẵn sàng; tra cứu cơ bản" : "Xử lý local từ dữ liệu"}
             {reply.fallback === "groq" && " · Dự phòng Groq"}
             {!!reply.skills?.length && <p>Kỹ năng: {reply.skills.map(skill => skillLabels[skill] || skill).join(" · ")}</p>}
@@ -107,6 +139,7 @@ export function ShoppingChat({ onAdd }: { onAdd: (item: Product, quantity: numbe
                   <span>{item.can_order ? `Còn ${item.available} ${item.stock_unit || "sản phẩm"}` : "Chưa thể mua"}</span>
                   <span>Xem chi tiết →</span></div>
               </a>
+              {memory?.enabled && <button type="button" className="button secondary" disabled={busy || memoryBusy || memory.items.some(pref => pref.id === item.id)} onClick={() => void changeMemory("memory/preferences", json({ product_id: item.id }))}>{memory.items.some(pref => pref.id === item.id) ? "Đã lưu sở thích" : "Lưu sở thích"}</button>}
               {item.can_order && <button type="button" className="button primary shopping-add" disabled={adding || quantity > item.available}
                 onClick={() => void addItem(item, quantity)} aria-label={`Thêm ${quantity} vào giỏ: ${label(item)}`}>
                 <ShoppingBasket size={16} aria-hidden />Thêm {quantity} vào giỏ</button>}

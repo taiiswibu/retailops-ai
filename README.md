@@ -227,6 +227,43 @@ Mã nguồn: [Shopping retrieval](retailops/store/shopping_retrieval.py) · [Tà
 
 </details>
 
+### 3.1. Cá nhân hóa trợ lý và tối ưu bộ nhớ (nhánh phát triển)
+
+**Vấn đề:** nếu tạo vector cho mọi tin nhắn của mọi khách hàng, càng nhiều tài khoản thì CPU, RAM, dung lượng database và thời gian tìm kiếm càng tăng. Mục tiêu là ghi nhớ điều khách muốn lưu mà không nhân bản dữ liệu sản phẩm hoặc lưu toàn bộ hội thoại.
+
+```mermaid
+flowchart TD
+    A["Khách dùng trợ lý"] --> B{"Đăng nhập và bật bộ nhớ?"}
+    B -->|Không| C["Bộ nhớ phiên RAM - 30 phút"]
+    B -->|Có| D["Lưu tối đa 20 sản phẩm yêu thích"]
+    D --> E["Đọc 5 sở thích gần đây"]
+    F[("Vector sản phẩm dùng chung - PostgreSQL")] --> G["So sánh độ phù hợp"]
+    E --> G
+    C --> H["Hybrid RAG hiện có"]
+    G --> I["Kiểm tra giá và tồn từ SQL"]
+    H --> I
+    I --> J["Trả kết quả phù hợp"]
+```
+
+**Giải pháp giai đoạn đầu:** khách chưa đăng nhập vẫn dùng cache phiên. Khách đăng nhập có thể bật bộ nhớ, lưu sản phẩm yêu thích ngay trên thẻ gợi ý, xem/xóa từng mục hoặc tắt và xóa toàn bộ. Không tự lưu câu chat, lịch sử đơn hoặc tạo hồ sơ ngầm. Nhánh gợi ý cá nhân chỉ chạy khi khách bấm yêu cầu; không thay đổi câu trả lời tra giá, so sánh hoặc đơn hàng.
+
+| Khó khăn | Quyết định tối ưu |
+|---|---|
+| Bộ nhớ tăng theo số tin nhắn | Chỉ lưu lựa chọn rõ ràng; tối đa 20 liên kết/tài khoản, không lưu raw chat. |
+| Vector bị nhân bản theo khách | Một vector 384 chiều cho mỗi sản phẩm; sở thích chỉ chứa khóa sản phẩm. |
+| Tốn CPU khi nhiều khách hỏi | Tạo vector theo lô 16 bằng công việc refresh riêng, chỉ xử lý nội dung thay đổi; không encode khi gợi ý cá nhân. |
+| Truy xuất quá nhiều | Lấy tối đa 5 sở thích gần đây, tối đa 1.000 ứng viên catalog, trả tối đa 5 sản phẩm. |
+| Giá/tồn thay đổi | Luôn lọc giá/ngân sách/tồn hiện hành trước khi xếp hạng; bỏ vector metadata đã cũ. |
+| Chi phí LLM | Gợi ý cá nhân xử lý local, không gọi LLM. |
+| Bảo mật | Lấy customer ID từ session xác thực; không nhận ID khách từ client; bật tự nguyện, xóa được. |
+| Chi phí hạ tầng | PostgreSQL hiện có lưu real[]; nếu pgvector được cài trong schema public thì tính cosine trong SQL, nếu không dùng NumPy. Chưa thay image database hoặc tạo container mới. |
+
+**Ước tính thiết kế:** nếu có 10.000 người, mỗi người lưu 500 vector tin nhắn thì phần vector thô là 7,68 GB. Giới hạn 10 vector riêng/người còn 153,6 MB (giảm 98%). Thiết kế tham chiếu dùng chung còn tránh nhân bản vector: 118 sản phẩm × 384 chiều × 4 byte = khoảng 181 KB vector thô, cộng các hàng liên kết tài khoản, index và metadata. Đây là tính toán lý thuyết, không phải benchmark hay dung lượng database thực.
+
+**Trạng thái:** đã viết migration, API, giao diện và test cho nhánh phát triển; chưa triển khai lên LIVE. Chỉ ưu tiên các sản phẩm đã lưu và sản phẩm gần nghĩa/cùng thương hiệu, danh mục. Không tự suy đoán thông tin sức khỏe, sở thích nhạy cảm hoặc ngân sách từ lịch sử chat. Chưa có benchmark tải; chưa nghiệm thu pgvector thật. Khi catalog hoặc tải tăng, đo p95, CPU, RAM, truy vấn/giây và độ chính xác trước khi bổ sung index vector, cache phân tán hay dịch vụ riêng.
+
+[Thiết kế và cách kiểm thử](docs/PERSONALIZED_MEMORY.md).
+
 ### 4. Admin Copilot — trợ lý quản trị bằng AI
 
 Thay vì phải mở nhiều trang để kiểm tra website hoặc theo dõi báo cáo, nhân viên có thể nhập yêu cầu như **"Thử xem trang mua sắm có hoạt động bình thường không?"**
