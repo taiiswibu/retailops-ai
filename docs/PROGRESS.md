@@ -3,6 +3,8 @@
 - **DONE — chức năng và dữ liệu:** Migration 021 tách sở thích hội thoại khỏi sản phẩm yêu thích. `/support` nhận đề xuất, xác nhận và gợi ý theo phiên/tài khoản, với giá/tồn từ catalog. Dashboard và storefront chuyển ghi chú portfolio xuống footer.
 - **DONE — benchmark TEST:** Cùng fixture 1.000 SKU, ở 8 request đồng thời P50/P95 giảm từ 877,56/1.114,76 xuống 494,99/563,16 ms, throughput 7,12 → 14,83 request/giây. Thứ tự gợi ý khớp, 0 lần gọi LLM hoặc encode. [Phương pháp, CPU/RAM và giới hạn](PERSONALIZED_MEMORY.md#đo-so-sánh-issue-30).
 - **DONE — backup và phục hồi thử:** `pg_dump -Fc` và `pg_restore --single-transaction --exit-on-error` PASS. Khôi phục trong fixture tạm, áp dụng thử 021, hash dữ liệu bảo vệ khớp qua cả hai bước. [Chi tiết và rollback](PERSONALIZED_MEMORY.md#vận-hành-và-rollback-issue-30).
+- **DONE — gate:** Hồi quy local `python scripts/test_suite.py` PASS 231 bài. CI backend/frontend PASS trên mã triển khai `43d3fce`. TypeScript/Vite, 6 formatter và 9 QA contract PASS. [PR #31](https://github.com/taiiswibu/retailops-ai/pull/31).
+- **DONE — LIVE:** Áp dụng 021 và cập nhật API/frontend. Chrome desktop/mobile xác nhận từ chối, lưu sau khi xác nhận, truy xuất sau đăng nhập lại, ưu tiên cà phê dưới 20.000đ, cách ly tài khoản, xóa/tắt và ô nhập còn thao tác được. Dọn hai tài khoản thử, 10 bảng bảo vệ khớp hash, 1 Master với 4 lịch đều tắt. [Kịch bản và ảnh LIVE](PERSONALIZED_MEMORY.md#nghiệm-thu-live-issue-30).
 
 ## Personalized Shopping Memory · 15/12/2026
 

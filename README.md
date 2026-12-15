@@ -263,6 +263,10 @@ Mức giảm 98% minh họa giả định 500 xuống 10 vector mỗi khách. T�
 
 Trên fixture 1.000 SKU ở 8 request đồng thời, P95 giảm từ **1.114,76 ms** xuống **563,16 ms**, throughput tăng từ **7,12** lên **14,83 request/giây**. Hai phiên bản trả cùng danh sách gợi ý trong bộ đo. [Cấu hình, P50/P95, CPU/RAM và giới hạn tải](docs/PERSONALIZED_MEMORY.md#đo-so-sánh-issue-30).
 
+![Trợ lý gợi ý trà ô long từ sở thích đã lưu sau khi khách đăng nhập lại](docs/images/31-conversation-recall.webp)
+
+Trên LIVE, sau khi đăng nhập lại, trợ lý gợi ý ba SKU ô long còn hàng từ **10.600–17.600đ**. Khi khách hỏi cà phê với giới hạn **20.000đ**, catalog không có kết quả phù hợp và trợ lý giữ yêu cầu cà phê. [Đề xuất và xác nhận](docs/images/30-conversation-confirm.webp) · [Thao tác trên mobile](docs/images/32-conversation-mobile.webp) · [Câu hỏi mới về cà phê](docs/images/33-conversation-priority.webp).
+
 <details>
 <summary>Bộ nhớ phiên khách</summary>
 
