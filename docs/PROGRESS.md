@@ -3,7 +3,10 @@
 - **DONE — TEST:** PR #29 từ `b6401e2`. Migration 020 chạy trong fixture PostgreSQL 16.16. `python scripts/test_suite.py` PASS 229 test. Chrome 390×600 PASS phiên khách, opt-in, hai tài khoản, đăng nhập lại, giới hạn giao diện 20 mục, xóa và tắt bộ nhớ. Build TypeScript/Vite PASS, 6 formatter và 9 QA contract PASS.
 - **DONE — sửa lỗi:** Đối chiếu hash khi SKU đổi phiên bản giữa hai lần đọc, lấy embedding hợp lệ trong một truy vấn và cho vùng bộ nhớ cuộn riêng trên mobile. [Nghiệm thu và cách đo](PERSONALIZED_MEMORY.md).
 - **DONE — benchmark TEST:** 118 → 500 → 1.000 SKU và 1 → 4 → 8 request đồng thời. Tại 1.000 SKU, P50/P95 là 213,67/253,54 ms với 1 request và 898,21/1.208,67 ms với 8 request. 1.000 vector dùng chung chiếm 2.138.112 byte trên đĩa. Refresh lại cập nhật 0 vector trong 0,033 giây. 0 request LLM hoặc encode ở đường gợi ý. [Chi tiết CPU, RAM, throughput và dung lượng](PERSONALIZED_MEMORY.md#benchmark-test).
-- **BLOCKED — pgvector và LIVE:** Image hiện tại không có extension `vector`. Gate TEST dùng NumPy. Kiểm tra chỉ đọc xác nhận LIVE chưa có bảng 020. Bước phát hành cần backup/restore cách ly và kế hoạch rollback được chốt trước khi áp dụng migration.
+- **DONE — LIVE · PORTFOLIO · MÔ PHỎNG:** API mã `45ea083`, build frontend khớp từng byte với bản phục vụ ở 4173. Chạy lại migration 020 idempotent. `pg_dump -Fc`, `pg_restore --list` và giải nén toàn archive PASS. Backup 24.155.854 byte, 399 mục. Kế hoạch rollback ứng dụng giữ bảng 020. Chưa restore vào PostgreSQL.
+- **DONE — vector LIVE:** 118 vector E5 ONNX, 384 chiều, bảng dùng 294.912 byte. Refresh 118 mục qua 8 lô trong 4,254 giây sau nạp model. Lượt lại 0 cập nhật và 0 lần encode trong 0,026 giây. NumPy xử lý gợi ý local.
+- **DONE — smoke LIVE:** Chrome 1280×900 và 390×600 xác nhận phiên khách, hai tài khoản tách biệt, opt-in, lưu qua đăng nhập lại, xóa và giới hạn 20/5/5. Năm lượt gợi ý qua proxy mất 68–87 ms, `provider=null`. Hash catalog, revisions, giá, biến động kho và đơn hàng khớp. Giữ 8 tài khoản tổng hợp từ các lượt thử, đã tắt bộ nhớ và đăng xuất. [Kết quả, ảnh và rollback](PERSONALIZED_MEMORY.md#phát-hành-live-ngày-15122026).
+- **Giới hạn:** Runtime hiện dùng NumPy. pgvector có thể đánh giá khi quy mô catalog hoặc tải đồng thời tăng.
 
 ## Ảnh minh chứng LIVE · 13/12/2026
 

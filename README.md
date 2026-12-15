@@ -227,7 +227,7 @@ Mã nguồn: [Shopping retrieval](retailops/store/shopping_retrieval.py) · [Tà
 
 </details>
 
-### 3.1. Cá nhân hóa trợ lý và tối ưu bộ nhớ (TEST)
+### 3.1. Cá nhân hóa trợ lý và tối ưu bộ nhớ
 
 **Vấn đề:** nếu tạo vector cho mọi tin nhắn của mọi khách hàng, càng nhiều tài khoản thì CPU, RAM, dung lượng database và thời gian tìm kiếm càng tăng. Mục tiêu là ghi nhớ điều khách muốn lưu mà không nhân bản dữ liệu sản phẩm hoặc lưu toàn bộ hội thoại.
 
@@ -256,9 +256,44 @@ flowchart TD
 | Giá/tồn thay đổi | Luôn lọc giá/ngân sách/tồn hiện hành trước khi xếp hạng; bỏ vector metadata đã cũ. |
 | Chi phí LLM | Gợi ý cá nhân xử lý local, không gọi LLM. |
 | Bảo mật | Lấy customer ID từ session xác thực; không nhận ID khách từ client; bật tự nguyện, xóa được. |
-| Chi phí hạ tầng | PostgreSQL hiện có lưu real[]; nếu pgvector được cài trong schema public thì tính cosine trong SQL, nếu không dùng NumPy. Chưa thay image database hoặc tạo container mới. |
+| Chi phí hạ tầng | LIVE dùng PostgreSQL `real[]` và NumPy để tính cosine. Có thể đánh giá pgvector khi catalog hoặc tải đồng thời tăng. |
 
-**Nghiệm thu TEST.** Kiểm tra trên PostgreSQL 16.16 và Chrome ở viewport 390×600 đã qua luồng phiên khách, hai tài khoản, giới hạn 20 mục, xóa bộ nhớ và gợi ý theo ngân sách/tồn. Khi metadata đổi, hệ thống bỏ vector có hash cũ. Khi thiếu vector hợp lệ, xếp hạng tiếp bằng sản phẩm, thương hiệu và danh mục. Nhánh này dùng NumPy trên môi trường hiện tại. pgvector chờ nghiệm thu trên môi trường có extension. LIVE chưa áp dụng migration 020. [Kết quả nghiệm thu, cấu hình và giới hạn](docs/PERSONALIZED_MEMORY.md).
+**LIVE · PORTFOLIO · MÔ PHỎNG.** Migration 020 hoạt động trên PostgreSQL 16.16. E5 ONNX tạo 118 vector catalog, chiếm 294.912 byte gồm bảng, index và TOAST. Lượt đầu xử lý 118 mục trong 8 lô và 4,254 giây sau khi nạp model. Lượt tiếp theo quét 118 mục trong 0,026 giây và cập nhật 0 vector. Khi metadata đổi, hệ thống bỏ vector có hash cũ. Nếu thiếu vector hợp lệ, gợi ý tiếp bằng sản phẩm, thương hiệu và danh mục. [Vận hành, nghiệm thu và giới hạn](docs/PERSONALIZED_MEMORY.md).
+
+<details>
+<summary>Bộ nhớ phiên khách · PORTFOLIO · MÔ PHỎNG</summary>
+
+![Khách hỏi tiếp về tồn của sản phẩm vừa tra trong cùng phiên](docs/images/25-guest-memory.webp)
+
+</details>
+
+<details>
+<summary>Bật bộ nhớ cá nhân · PORTFOLIO · MÔ PHỎNG</summary>
+
+![Tài khoản đăng nhập có thể chủ động bật bộ nhớ cá nhân](docs/images/26-personalized-memory.webp)
+
+</details>
+
+<details>
+<summary>Gợi ý theo sở thích · PORTFOLIO · MÔ PHỎNG</summary>
+
+![Gợi ý cá nhân hóa trong ngân sách 30.000 VND với giá và tồn từ catalog LIVE](docs/images/27-personalized-recommendation.webp)
+
+</details>
+
+<details>
+<summary>Quản lý sở thích trên mobile · PORTFOLIO · MÔ PHỎNG</summary>
+
+![Danh sách 20 sở thích cuộn riêng và ô nhập chat còn thấy trên mobile](docs/images/28-memory-management.webp)
+
+</details>
+
+<details>
+<summary>Thông tin truy xuất · PORTFOLIO · MÔ PHỎNG</summary>
+
+![Thông tin tra cứu hiển thị số sở thích đã đọc, NumPy và chế độ xử lý local](docs/images/29-memory-retrieval-evidence.webp)
+
+</details>
 
 **Số đo TEST.** Tại 1.000 SKU, bảng vector dùng 2.138.112 byte gồm index và TOAST, dùng chung cho 40 liên kết của 8 tài khoản. Refresh thêm 500 vector trong 5,940 giây và lần chạy lại cập nhật 0 vector trong 0,033 giây. Với một request đồng thời, P50/P95 gợi ý là 213,67/253,54 ms. Với 8 request đồng thời, P50/P95 là 898,21/1.208,67 ms. Không có request LLM hoặc lượt encode trên đường gợi ý trong benchmark.
 
