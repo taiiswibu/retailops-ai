@@ -193,114 +193,208 @@ Hệ thống có thêm phân hệ phân tích dữ liệu lịch sử, nhưng kh
 
 ### 3. Shopping Assistant — trợ lý tư vấn sản phẩm
 
-**Ví dụ:** khách hàng hỏi "Tìm nước uống dưới 20.000 đồng".
+**Bài toán:** Khi catalog có nhiều sản phẩm, khách hàng không phải lúc nào cũng biết chính xác tên, thương hiệu hoặc từ khóa để tìm kiếm. Một chatbot chỉ dựa vào mô hình ngôn ngữ cũng có thể đưa ra sản phẩm, giá hoặc thông tin tồn kho không đúng với cửa hàng.
 
-Nếu chỉ dùng một chatbot thông thường, câu trả lời có thể không khớp sản phẩm hoặc giá trong cửa hàng. RetailOps AI tìm dữ liệu liên quan trước, kiểm tra điều kiện rồi trả kết quả từ catalog. Cách này được gọi là RAG; tìm cả từ khóa và ý nghĩa được gọi là Hybrid RAG.
+**Giải pháp:** Xây dựng trợ lý mua sắm kết nối trực tiếp với catalog do hệ thống thu thập và quản lý. Khách hỏi bằng tiếng Việt, trợ lý hiểu nhu cầu, truy xuất sản phẩm phù hợp và trả lời dựa trên dữ liệu hiện hành thay vì để AI tự tạo thông tin.
+
+| Yêu cầu của khách hàng | Cách hệ thống xử lý |
+|---|---|
+| “Tea+ giá bao nhiêu?” | Tra tên, thương hiệu hoặc mã sản phẩm; đọc giá hiện tại. |
+| “Tìm nước uống dưới 20.000đ” | Xác định nhóm đồ uống, giới hạn ngân sách và tìm sản phẩm phù hợp. |
+| “Món đó còn hàng không?” | Sử dụng ngữ cảnh của câu hỏi trước và kiểm tra lại tồn khả dụng. |
+| “Tôi thường mua trà ô long dưới 30.000đ, hãy nhớ” | Đề xuất lưu thông tin mua sắm nếu tài khoản đã bật bộ nhớ; chỉ lưu khi khách xác nhận. |
+
+#### Kiến trúc xử lý yêu cầu
 
 ```mermaid
 flowchart TD
-    A["Khách hỏi bằng tiếng Việt"] --> B["Hiểu nhu cầu và ngân sách"]
-    B --> C["Tìm theo từ khóa"]
-    B --> D["Tìm theo ý nghĩa"]
-    C --> E["Kết hợp kết quả phù hợp"]
-    D --> E
-    E --> F["Kiểm tra giá và tồn trong PostgreSQL"]
-    F --> G["Trả lời và gợi ý sản phẩm"]
+    A["Tin nhắn tiếng Việt"] --> B["FastAPI: hiểu yêu cầu và ngữ cảnh"]
+    B --> C{"Loại yêu cầu"}
+    C -->|Tra cứu đơn giản| D["SQL và quy tắc nghiệp vụ"]
+    C -->|Tìm kiếm theo nhu cầu| E["Hybrid RAG"]
+    C -->|Ghi nhớ hoặc gợi ý cá nhân| F["Bộ nhớ tài khoản và xử lý local"]
+    E --> G["Từ khóa + ngữ nghĩa"]
+    D --> H["Dữ liệu catalog hiện hành"]
+    G --> H
+    F --> H
+    H --> I["Kiểm tra điều kiện giá, tồn và quyền"]
+    I --> J["Phản hồi và thẻ sản phẩm phù hợp"]
 ```
 
-- Tìm từ khóa giúp nhận diện tên, thương hiệu và mã sản phẩm.
-- Tìm theo ý nghĩa giúp tìm thông tin gần với nhu cầu dù cách diễn đạt khác nhau.
-- Giá và tồn được đọc lại từ nguồn dữ liệu hiện hành. Nếu mô hình tìm theo ý nghĩa không khả dụng, hệ thống có thể dùng tìm từ khóa.
+Sơ đồ thể hiện các đường xử lý theo loại yêu cầu, không phải mọi câu hỏi đều chạy qua mô hình ngôn ngữ hoặc Hybrid RAG. Các câu hỏi về đơn hàng và chính sách có đường nghiệp vụ riêng, kiểm tra quyền trước khi trả lời.
 
-<p align="center"><img src="docs/images/22-shopping-assistant-rag.webp" width="520" alt="Trợ lý tư vấn nước uống dưới 20000 đồng"></p>
+#### Vì sao sử dụng Hybrid RAG?
 
-*Minh chứng: trợ lý trả danh sách nước uống theo ngân sách, kèm giá và tồn từ catalog. Ảnh không cho biết chắc chắn lượt này đã sử dụng cả hai phương pháp tìm kiếm hay provider LLM nào.*
+Hybrid RAG (Retrieval-Augmented Generation) kết hợp hai cách tìm thông tin trước khi tạo câu trả lời:
+
+- **Tìm theo từ khóa:** phù hợp với tên chính xác, thương hiệu và SKU.
+- **Tìm theo ngữ nghĩa:** tìm những sản phẩm có nội dung gần với ý định của khách, ngay cả khi cách diễn đạt khác tên trong catalog.
+- **Kết hợp kết quả:** hợp nhất thứ hạng bằng RRF (Reciprocal Rank Fusion), thay vì phụ thuộc duy nhất vào một phương pháp.
+
+Hệ thống lấy ứng viên từ catalog theo điều kiện phù hợp, xếp hạng rồi trả các sản phẩm liên quan. Giá, tồn và quyền nghiệp vụ do backend kiểm soát; vector chỉ biểu diễn nội dung sản phẩm, không phải nguồn xác nhận giá hoặc tồn. Khi mô hình ngữ nghĩa không khả dụng, hệ thống có thể quay về tìm từ khóa.
+
+<p align="center"><img src="docs/images/22-shopping-assistant-rag.webp" width="520" alt="Shopping Assistant tư vấn nước uống theo ngân sách"></p>
+
+*Minh chứng giao diện trả sản phẩm theo ngân sách. Ảnh này xác nhận kết quả tư vấn, không xác nhận riêng phương pháp truy xuất hoặc provider của lượt hỏi.*
 
 <details>
-<summary>Chi tiết kỹ thuật Hybrid RAG và giao diện trợ lý</summary>
+<summary><b>Chi tiết kỹ thuật — mô hình, truy xuất và giới hạn tài nguyên</b></summary>
 
-Hệ thống dùng multilingual-e5-small để chuyển văn bản thành vector 384 chiều, ONNX Runtime để chạy mô hình trên CPU, cosine similarity để so sánh độ gần nghĩa và RRF để kết hợp thứ hạng từ khóa/ngữ nghĩa. Vector tìm kiếm Hybrid RAG được cache trong RAM; vector catalog cho gợi ý cá nhân được lưu chung trong PostgreSQL, không cần vector database riêng. Groq/Gemini hỗ trợ theo cấu hình; các câu hỏi phù hợp có đường trả lời local.
+| Thành phần | Quyết định thiết kế |
+|---|---|
+| Embedding | multilingual-e5-small, 384 chiều Float32; chuẩn hóa vector để tính cosine. |
+| Inference | ONNX Runtime trên CPU, tokenizer giới hạn 128 token, cấu hình 2 intra-op và 1 inter-op thread. |
+| Hybrid Retrieval | Cosine similarity, ngưỡng mặc định 0,80; RRF với k=60; tối đa 5 kết quả ở đường HybridIndex. |
+| Cache | Vector tài liệu theo hash metadata, giới hạn 1.000 mục; cache vector truy vấn tối đa 256 mục, TTL 300 giây. |
+| LLM | Groq/Gemini theo cấu hình; local fast path và quy tắc nghiệp vụ xử lý yêu cầu phù hợp mà không cần gọi LLM. |
+| Nguồn dữ liệu | PostgreSQL là nguồn giá, tồn và catalog; không cache giá hoặc đơn hàng trong chỉ mục vector. |
+
+Các giới hạn trên thuộc lớp truy xuất Hybrid RAG hiện có. Đường gợi ý cá nhân sử dụng bảng vector catalog lưu bền vững trong PostgreSQL, được trình bày riêng ở mục 3.1.
 
 ![Giao diện Shopping Assistant](docs/images/03-shopping-assistant.webp)
 
-Mã nguồn: [Shopping retrieval](retailops/store/shopping_retrieval.py) · [Tài liệu AI Shopping](docs/SHOPPING_COPILOT_V3.md).
+Mã nguồn: [Shopping retrieval](retailops/store/shopping_retrieval.py) · [Shopping agent](retailops/store/shopping_agent.py) · [Tài liệu AI Shopping](docs/SHOPPING_COPILOT_V3.md).
 
 </details>
 
 ### 3.1. Cá nhân hóa trợ lý và tối ưu bộ nhớ
 
-Khi khách hỏi tiếp “Món đó còn hàng không?”, trợ lý cần nhớ sản phẩm vừa tra. Khi khách quay lại sau lần đăng xuất, trợ lý chỉ cần những sở thích họ đã chọn lưu. RetailOps hỗ trợ cả hai tình huống để khách bớt phải nhắc lại, đồng thời giữ quyền kiểm soát dữ liệu mua sắm.
+#### Bài toán thiết kế
 
-![Hai tầng bộ nhớ của trợ lý](docs/images/memory-flow.svg)
+Trợ lý cần hiểu cả **nhu cầu hiện tại** và **sở thích khách đã đồng ý lưu từ trước**. Tuy nhiên, nếu lưu toàn bộ tin nhắn hoặc xây dựng một kho vector riêng cho mỗi tài khoản, chi phí lưu trữ và xử lý sẽ tăng theo số khách hàng lẫn số lượt hội thoại.
 
-| Theo phiên | Theo tài khoản |
+Mục tiêu của kiến trúc là cá nhân hóa có chọn lọc, kiểm soát lượng dữ liệu mỗi request và tận dụng hạ tầng PostgreSQL/CPU hiện có.
+
+#### Giải pháp 1 — Tách bộ nhớ ngắn hạn và dài hạn
+
+![Kiến trúc hai tầng bộ nhớ](docs/images/memory-flow.svg)
+
+| | Bộ nhớ ngắn hạn | Bộ nhớ dài hạn |
+|---|---|---|
+| Đối tượng | Khách vãng lai và thành viên | Thành viên đã bật bộ nhớ |
+| Nơi lưu | RAM Cache | PostgreSQL |
+| Nội dung | Sản phẩm vừa tra, chủ đề, ngân sách và ngữ cảnh cần thiết | Sản phẩm yêu thích, sở thích từ hội thoại và ngân sách đã xác nhận |
+| Giới hạn | 256 phiên, hết hạn sau 30 phút không hoạt động | 20 sản phẩm yêu thích + 20 mục từ hội thoại mỗi tài khoản |
+| Truy xuất | Theo phiên hiện tại | Theo tài khoản đã xác thực, chọn số mục cần thiết |
+
+Không cần tải lại toàn bộ lịch sử để trả lời mỗi câu hỏi. Phiên đăng nhập thay đổi thì ngữ cảnh RAM được tách riêng; bộ nhớ dài hạn vẫn tồn tại cho chính tài khoản đó.
+
+#### Giải pháp 2 — Cá nhân hóa từ sản phẩm yêu thích và tin nhắn
+
+![Luồng ghi nhớ từ hội thoại qua nhiều phiên](docs/images/memory-conversation-roadmap.svg)
+
+Bộ nhớ dài hạn có hai nguồn. Khách có thể chọn lưu sản phẩm yêu thích, hoặc nói rõ nhu cầu thường dùng trong hội thoại. Với tin nhắn, hệ thống nhận diện theo quy tắc tiếng Việt, đối chiếu danh mục, thương hiệu hoặc SKU trong catalog, tạo đề xuất và chỉ lưu sau khi khách xác nhận.
+
+**Kịch bản đã nghiệm thu trên LIVE:**
+
+| Bước | Khách hàng | Hệ thống |
+|---|---|---|
+| 1. Ghi nhớ | “Tôi thường mua trà ô long dưới 30.000đ, hãy nhớ.” | Đề xuất thông tin cần lưu; khách xác nhận. |
+| 2. Quay lại | Đăng nhập lại và hỏi “Gợi ý đồ uống.” | Dùng sở thích đã lưu, trả 3 SKU ô long còn hàng trong khoảng 10.600–17.600đ tại checkpoint. |
+| 3. Đổi nhu cầu | “Tìm cà phê dưới 20.000đ.” | Ưu tiên cà phê và ngân sách mới; trả rỗng nếu không có sản phẩm phù hợp, không ép gợi ý trà. |
+
+![Gợi ý theo sở thích hội thoại sau khi đăng nhập lại](docs/images/31-conversation-recall.webp)
+
+**Nguyên tắc:** sở thích cũ là thông tin hỗ trợ, không thay thế yêu cầu hiện tại. Bộ nhớ không tự học từ mọi tin nhắn, không lưu toàn bộ chat hoặc suy diễn thông tin nhạy cảm. Quy tắc nhận diện hiện có phạm vi hữu hạn; chưa phải một hệ thống học hành vi tự động.
+
+#### Giải pháp 3 — Một kho vector sản phẩm dùng chung
+
+![Nhiều tài khoản dùng chung kho vector sản phẩm](docs/images/memory-shared-vectors.svg)
+
+Thay vì tạo embedding riêng cho từng tài khoản, mỗi SKU có một vector dùng chung. Sở thích sản phẩm chỉ lưu liên kết đến SKU; sở thích hội thoại được biểu diễn bằng dữ liệu có cấu trúc (định danh catalog và giới hạn ngân sách), không cần vector hóa.
+
+Vì vậy, số vector sản phẩm tăng theo quy mô catalog, không tăng theo số tài khoản. Lượng dữ liệu cá nhân vẫn tăng theo số khách bật bộ nhớ nhưng được giới hạn theo số mục mỗi tài khoản.
+
+<details>
+<summary><b>Minh họa quy mô: 10.000 người dùng</b></summary>
+
+![So sánh dung lượng vector theo giả định thiết kế](docs/images/memory-storage-comparison.svg)
+
+Một vector Float32 384 chiều cần 1.536 byte dữ liệu thô. Với 10.000 khách, nếu lưu 500 vector tin nhắn mỗi người thì cần 7,68 GB; nếu chỉ lưu 10 vector hữu ích mỗi người thì còn 153,6 MB, giảm 98%.
+
+Đây là **giả định lý thuyết** để giải thích vì sao phải giới hạn bộ nhớ, không phải số đo tiết kiệm thực tế. Kiến trúc đang chạy không cần vector riêng cho từng sở thích: 118 vector catalog dùng chung chiếm 288 KiB trên PostgreSQL tại checkpoint LIVE (gồm index và TOAST, không gồm bảng liên kết tài khoản hay toàn bộ database).
+
+</details>
+
+#### Giải pháp 4 — Giới hạn chi phí mỗi yêu cầu
+
+| Vấn đề | Cách tối ưu đã triển khai |
 |---|---|
-| RAM giữ ngữ cảnh ngắn hạn cho khách vãng lai và thành viên. | Khách bật bộ nhớ để lưu tối đa 20 sản phẩm yêu thích và 20 sở thích từ hội thoại. |
-| Hết hạn sau 30 phút không hoạt động, tối đa 256 phiên. Đăng nhập hoặc đổi tài khoản bắt đầu ngữ cảnh riêng. | PostgreSQL lưu danh mục, sản phẩm, thương hiệu hoặc ngân sách dưới dạng cấu trúc sau khi khách xác nhận. Khách có thể từ chối, xóa từng mục, xóa tất cả hoặc tắt. |
+| Hội thoại dài làm tăng RAM và dữ liệu lưu | TTL/LRU cho phiên; chỉ ghi mục mua sắm rõ ràng đã xác nhận, gộp mục trùng. |
+| Tìm lại quá nhiều thông tin cá nhân | Gợi ý hội thoại dùng tối đa 3 sở thích phù hợp và 1 ngân sách; đường sản phẩm yêu thích đọc 5 mục gần đây, tối đa 1.000 ứng viên và trả 5 kết quả. |
+| Tạo embedding lặp lại | Refresh theo hash nội dung và mã model, chỉ tạo vector mới hoặc đã thay đổi; batch tối đa 16 mục. |
+| Chi phí inference và API LLM | Hai đường gợi ý cá nhân xử lý local; dùng SQL và NumPy, không encode mới hoặc gọi LLM khi gợi ý. |
+| Dữ liệu catalog thay đổi | Loại vector sai hash/model; giá và tồn đọc từ SQL, fallback về metadata hoặc đường chat thông thường khi cần. |
+| Truy cập bộ nhớ trái phép | Xác thực theo phiên tài khoản, xác nhận ghi, khóa giao dịch khi thêm mục; hỗ trợ từ chối, xóa từng mục, xóa tất cả hoặc tắt bộ nhớ. |
 
-![Luồng xác nhận sở thích và sử dụng sau khi đăng nhập lại](docs/images/memory-conversation-roadmap.svg)
+**Kết quả LIVE ngày 15/12/2026:** 118/118 vector catalog, bảng vector 288 KiB. Refresh đầu tiên mất 4,254 giây sau khi nạp E5; lần refresh lại chỉ mất 0,026 giây và cập nhật 0 vector khi metadata không thay đổi.
 
-Ví dụ, khách nhắn “Tôi thường mua trà ô long dưới 30.000đ, hãy nhớ” rồi xác nhận. Sau khi đăng nhập lại, “Gợi ý đồ uống” dùng sở thích đã lưu; “Tìm cà phê dưới 20.000đ” chuyển sang yêu cầu mới. Gợi ý ghi rõ sở thích đã dùng và đọc giá, tồn từ catalog hiện hành.
+#### Giải pháp 5 — Tối ưu đường truy xuất vector bằng profiling
 
-#### Tối ưu truy xuất
+Sau khi giới hạn dữ liệu, vấn đề tiếp theo là độ trễ khi nhiều yêu cầu đến đồng thời. Profiling cho thấy một phần đáng kể thời gian nằm ở việc chuyển và giải mã mảng vector từ PostgreSQL sang Python, không chỉ ở phép tính cosine.
 
-![Một vector dùng chung cho mỗi sản phẩm](docs/images/memory-shared-vectors.svg)
+**Trước tối ưu:** đọc mảng PostgreSQL theo đường thông thường, chuyển sang NumPy và tính điểm cho từng ứng viên.
 
-Trợ lý dùng SQL cho sở thích từ hội thoại. Gợi ý từ sản phẩm yêu thích dùng E5 ONNX và NumPy trên vector catalog chung. Refresh xử lý sản phẩm mới hoặc đổi metadata theo lô 16. Khi gợi ý, PostgreSQL lọc vector theo hash và phiên bản model, API đọc dữ liệu nhị phân và tính cosine theo lô. Hai đường gợi ý chạy local, không gọi LLM hoặc tạo vector mới.
+**Sau tối ưu:** lọc embedding theo hash/model tại PostgreSQL, truyền mảng bằng định dạng nhị phân với `array_send`, đọc bằng `np.frombuffer`, chuẩn hóa cả ma trận và tính cosine theo lô bằng `np.einsum`. Vẫn giữ nguyên tập ứng viên và công thức xếp hạng; không thêm dịch vụ hoặc cache mới chỉ để tăng tốc.
+
+| Công đoạn (profile 1.000 SKU, trung vị 5 lượt) | Trước | Sau |
+|---|---:|---:|
+| Truy vấn vector và truyền kết quả | 60,40 ms | 51,81 ms |
+| Giải mã kết quả trong Python | 44,45 ms | 2,23 ms |
+| Phần còn lại, gồm hash và cosine | 28,74 ms | 12,08 ms |
+| **Tổng đường tính điểm** | **137,22 ms** | **66,16 ms** |
+
+Tổng đường tính điểm giảm khoảng **51,8%**; riêng bước giải mã vector giảm khoảng **95,0%**. Đây là kết quả profiling các công đoạn, khác với độ trễ của toàn API.
+
+#### Hiệu năng trước và sau tối ưu
+
+![Tổng quan giảm độ trễ và tăng thông lượng](docs/images/memory-performance-summary.svg)
+
+![So sánh P50 và P95 trước và sau tối ưu](docs/images/memory-latency-benchmark.svg)
+
+| Tải đồng thời | P50 trước → sau | P95 trước → sau | Request/giây trước → sau |
+|---|---:|---:|---:|
+| 1 request | 205,52 → 133,56 ms | 245,67 → 163,91 ms | 4,84 → 7,37 |
+| 8 request | 877,56 → 494,99 ms | 1.114,76 → 563,16 ms | 7,12 → 14,83 |
+
+P50 là trung vị thời gian phản hồi; P95 là ngưỡng thời gian mà khoảng 95% lượt đo không vượt quá. Throughput là số request hệ thống xử lý mỗi giây.
+
+**Kết quả:** ở 8 request đồng thời, độ trễ P95 giảm 49,5% và throughput tăng 108,3%. Hai phiên bản trả cùng thứ tự năm sản phẩm trong bộ đo; cả hai có 0 lượt gọi LLM hoặc encode mới. Không đánh đổi kết quả truy xuất trong phạm vi fixture đã kiểm tra.
+
+*Điều kiện benchmark A/B:* cùng 1.000 SKU tổng hợp, 8 tài khoản, cùng vector 384 chiều, 24 request đo và 2 lượt làm nóng mỗi cấu hình, cùng máy Windows và PostgreSQL 16.16. Đo qua ASGI, gồm xác thực, kết nối, truy vấn, xếp hạng và JSON; không gồm độ trễ trình duyệt hoặc mạng thật. Đây là benchmark ngắn của đường gợi ý từ sản phẩm yêu thích, không phải số đo chung cho mọi câu chat hoặc SLA production.
+
+#### Quyết định kiến trúc và khả năng mở rộng
+
+Hiện sử dụng PostgreSQL `real[]` và NumPy thay vì thêm vector database độc lập. Với 118 SKU trên LIVE và phạm vi benchmark đã đo, lựa chọn này giảm số dịch vụ phải vận hành, đồng thời cho phép tối ưu ngay điểm nghẽn trong đường truy xuất hiện hữu.
+
+Khi catalog hoặc lưu lượng tăng, cần đo lại P95, throughput, CPU/RAM, chi phí truyền vector, độ bao phủ ứng viên và chất lượng gợi ý. Chỉ đánh giá pgvector, index gần đúng, cache phân tán hoặc connection pooling khi số đo chỉ ra nhu cầu. Chưa triển khai pgvector/Redis trên LIVE; chưa chứng minh khả năng phục vụ hàng nghìn khách đồng thời hoặc chất lượng cá nhân hóa trên tập khách hàng thật.
+
+#### Minh chứng và tài liệu kỹ thuật
 
 <details>
-<summary>Giả định về dung lượng vector</summary>
+<summary><b>Ảnh giao diện và kịch bản nghiệm thu</b></summary>
 
-![Dự toán dung lượng và số đo checkpoint](docs/images/memory-storage-comparison.svg)
+![Bộ nhớ phiên khách](docs/images/25-guest-memory.webp)
 
-Mức giảm 98% minh họa giả định 500 xuống 10 vector mỗi khách. Tại checkpoint LIVE, bảng 118 vector dùng chung chiếm 288 KiB, gồm index và TOAST.
+![Bật bộ nhớ cá nhân](docs/images/26-personalized-memory.webp)
+
+![Gợi ý từ sản phẩm yêu thích](docs/images/27-personalized-recommendation.webp)
+
+![Quản lý sở thích trên mobile](docs/images/28-memory-management.webp)
+
+![Thông tin truy xuất tại checkpoint sản phẩm yêu thích](docs/images/29-memory-retrieval-evidence.webp)
+
+![Xác nhận lưu từ hội thoại](docs/images/30-conversation-confirm.webp)
+
+![Quản lý bộ nhớ hội thoại trên mobile](docs/images/32-conversation-mobile.webp)
+
+![Ưu tiên yêu cầu mới](docs/images/33-conversation-priority.webp)
 
 </details>
 
-#### Kết quả và minh chứng
+**Nghiệm thu:** migration 020/021, kiểm tra ghi nhớ qua đăng nhập lại, từ chối lưu, xóa/tắt, cách ly tài khoản, giới hạn và ưu tiên yêu cầu mới. Backend 231 test PASS, frontend build PASS tại đợt phát hành Issue #30.
 
-![So sánh P95 trước và sau trên cùng fixture](docs/images/memory-latency-benchmark.svg)
-
-Trên fixture 1.000 SKU ở 8 request đồng thời, P95 giảm từ **1.114,76 ms** xuống **563,16 ms**, throughput tăng từ **7,12** lên **14,83 request/giây**. Hai phiên bản trả cùng danh sách gợi ý trong bộ đo. [Cấu hình, P50/P95, CPU/RAM và giới hạn tải](docs/PERSONALIZED_MEMORY.md#đo-so-sánh-issue-30).
-
-![Trợ lý gợi ý trà ô long từ sở thích đã lưu sau khi khách đăng nhập lại](docs/images/31-conversation-recall.webp)
-
-Trên LIVE, sau khi đăng nhập lại, trợ lý gợi ý ba SKU ô long còn hàng từ **10.600–17.600đ**. Khi khách hỏi cà phê với giới hạn **20.000đ**, catalog không có kết quả phù hợp và trợ lý giữ yêu cầu cà phê. [Đề xuất và xác nhận](docs/images/30-conversation-confirm.webp) · [Thao tác trên mobile](docs/images/32-conversation-mobile.webp) · [Câu hỏi mới về cà phê](docs/images/33-conversation-priority.webp).
-
-<details>
-<summary>Bộ nhớ phiên khách</summary>
-
-![Khách hỏi tiếp về tồn của sản phẩm vừa tra trong cùng phiên](docs/images/25-guest-memory.webp)
-
-</details>
-
-<details>
-<summary>Bật bộ nhớ cá nhân</summary>
-
-![Tài khoản đăng nhập chủ động bật bộ nhớ cá nhân](docs/images/26-personalized-memory.webp)
-
-</details>
-
-<details>
-<summary>Gợi ý theo sở thích</summary>
-
-![Gợi ý từ sản phẩm yêu thích trong ngân sách 30.000 VND](docs/images/27-personalized-recommendation.webp)
-
-</details>
-
-<details>
-<summary>Quản lý sở thích trên mobile</summary>
-
-![Vùng quản lý sở thích và ô nhập chat trên mobile](docs/images/28-memory-management.webp)
-
-</details>
-
-<details>
-<summary>Thông tin truy xuất</summary>
-
-![Thông tin tra cứu ở checkpoint sản phẩm yêu thích](docs/images/29-memory-retrieval-evidence.webp)
-
-</details>
+[Thiết kế bộ nhớ, benchmark chi tiết và rollback](docs/PERSONALIZED_MEMORY.md) · [Source Conversation Memory](retailops/store/conversation_memory.py) · [Source Shopping Memory](retailops/store/shopping_memory.py) · [Kết quả CI](https://github.com/taiiswibu/retailops-ai/actions/runs/49506679397).
 
 ### 4. Admin Copilot — trợ lý quản trị bằng AI
 
