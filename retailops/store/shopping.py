@@ -18,6 +18,7 @@ from pydantic import ConfigDict, Field, StringConstraints, ValidationError
 from retailops.automation import providers
 from retailops.commerce.auth import Input, STORE_AUTH, digest, session_account
 from retailops.store.catalog import search
+from retailops.store import shopping_scope
 from retailops.store.shopping_skills import registry
 from retailops.store.shopping_skills.product_search import tools as product_search
 from retailops.store.shopping_skills.budget_planner import tools as budget_planner
@@ -294,6 +295,8 @@ def confident(message, routed, items, maximum, context):
             return True
         if re.fullmatch(r'(?:off-|test-)[\w-]+|\d{8,14}', query, re.I):
             return True
+        if maximum is not None and folded(query) in shopping_scope.DRINK:
+            return True
         return direct_match(query, items) and not any(w in q for w in (
             'nen ', 'phu hop', 'goi y', 'khong muon', 'khong thich', 're nhat',
             'mua gi', 'chon gi', 'hay hon', 'mon nao'))
@@ -344,7 +347,7 @@ def model_route(planned, previous, maximum):
 
 
 def answer(db, message, maximum, context, account, call=None):
-    from retailops.store import shopping_agent, shopping_scope
+    from retailops.store import shopping_agent
 
     start = perf_counter()
     q = normalize(message)
@@ -592,6 +595,9 @@ def answer(db, message, maximum, context, account, call=None):
                 label = {'food':'đồ ăn', 'quick_food':'đồ ăn nhanh hoặc ăn nhẹ', 'drink':'đồ uống', 'soda':'nước ngọt'}[scope]
                 cap = f' trong khoảng {minimum:,}–{maximum:,} đ' if minimum is not None else (f' không quá {maximum:,} đ' if maximum is not None else '')
                 chunks.append(f'Mình chưa tìm thấy {label} đang mua được{cap}. Bạn muốn đổi ngân sách hay mở rộng sang nhóm hàng khác?')
+            elif intent == 'search' and certain and maximum is not None and folded(query) in shopping_scope.DRINK:
+                cap = f'{maximum:,}'.replace(',', '.')
+                chunks.append(f'Mình chưa tìm thấy {query} trong catalog với giá tối đa {cap} đ.')
             else:
                 chunks.append('Mình chưa tìm thấy sản phẩm phù hợp với yêu cầu này. Bạn có thể nói rõ hơn về món, thương hiệu hoặc ngân sách không?')
         if result['agent_status'] == 'limited' and not certain:
@@ -623,11 +629,43 @@ def conversation(request, response, account):
         for k in list(_sessions):
             if _sessions[k][0] < now - 1800 or (k[0] == key[0] and k != key):
                 del _sessions[k]
+                continue
+            proposal = _sessions[k][1].get('proposal')
+            if proposal and proposal['expires'] < now:
+                _sessions[k][1].pop('proposal')
         entry = _sessions.pop(key, None)
         _sessions[key] = (now, entry[1] if entry else {})
         while len(_sessions) > 256:
             _sessions.popitem(last=False)
-        return key, dict(_sessions[key][1])
+        return key, {name: value for name, value in _sessions[key][1].items() if name != 'proposal'}
+
+
+def get_proposal(key, proposal_id):
+    with _lock:
+        entry = _sessions.get(key)
+        proposal = entry[1].get('proposal') if entry else None
+        return proposal if proposal and proposal['id'] == proposal_id else None
+
+
+def set_proposal(key, proposal, *, expected=None):
+    with _lock:
+        entry = _sessions.get(key)
+        if not entry:
+            return False
+        context = entry[1]
+        if expected is not None and (context.get('proposal') or {}).get('id') != expected:
+            return False
+        context.pop('proposal', None)
+        if proposal is not None:
+            context['proposal'] = proposal
+        return True
+
+
+def clear_proposals(customer_id):
+    with _lock:
+        for _, context in _sessions.values():
+            if (context.get('proposal') or {}).get('customer_id') == customer_id:
+                context.pop('proposal')
 
 
 def remember(key, result):
@@ -663,6 +701,8 @@ def remember(key, result):
         elif intent in ('follow_up', 'cart', 'compare', 'clarify') and old.get('goal'):
             context['goal'] = old['goal']
         context.pop('pending_question', None)
+        if old.get('proposal'):
+            context['proposal'] = old['proposal']
         if result.get('pending_question'):
             context['pending_question'] = result['pending_question']
         _sessions[key] = (monotonic(), context)

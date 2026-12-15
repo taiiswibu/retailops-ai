@@ -139,6 +139,8 @@
 .storefront .shopping-memory { flex: 0 0 auto; max-block-size: 50%; overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px; }
 .storefront .shopping-memory summary { cursor: pointer; font-weight: 600; }
 .storefront .shopping-memory label { display: block; margin-block: 8px; }
+.storefront .shopping-memory-proposal { border: 1px solid currentColor; border-radius: 10px; padding: 12px; }
+.storefront .shopping-memory-proposal > div { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 8px; }
 .storefront .shopping-messages { padding: 16px; display: flex; flex-direction: column; }
 .storefront .shopping-question { align-self: flex-end; background: #17634b; color: #fff; margin: 12px 0 12px auto; padding: 10px 14px; max-width: 86%; width: fit-content; border-radius: 16px 16px 4px 16px; line-height: 1.5; font-weight: 500; overflow-wrap: anywhere; }
 .storefront .shopping-turn { display: flex; flex-direction: column; gap: 6px; padding-bottom: 16px; margin-bottom: 10px; scroll-margin-top: 8px; }

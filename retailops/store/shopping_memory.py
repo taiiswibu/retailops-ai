@@ -9,14 +9,14 @@ from hashlib import sha256
 from uuid import UUID
 
 import numpy as np
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request, Response
 from psycopg.rows import dict_row
 from pydantic import Field
 
 from retailops.commerce.auth import DB, Input, STORE_AUTH, rate_limit
 from retailops.store.catalog import search
 from retailops.store.operations import Customer, WRITE
-from retailops.store import shopping_retrieval as retrieval
+from retailops.store import conversation_memory, shopping, shopping_retrieval as retrieval
 
 router = APIRouter(prefix="/api/v1/store/memory", tags=["shopping memory"])
 MAX_PREFS = 20
@@ -36,6 +36,10 @@ class Favorite(Input):
 
 class Recommendation(Input):
     max_vnd: int | None = Field(default=None, strict=True, ge=0, le=9999999999)
+
+
+class Decision(Input):
+    accepted: bool = Field(strict=True)
 
 
 def lock_customer(db, uid):
@@ -64,7 +68,9 @@ def snapshot(db, uid):
     # No account identifier or vector is returned.
     enabled = active(db, uid)
     return {"enabled": enabled, "limit": MAX_PREFS,
-            "items": preferences(db, uid) if enabled else []}
+            "items": preferences(db, uid) if enabled else [],
+            "conversation_limit": conversation_memory.LIMIT,
+            "conversation_items": [conversation_memory.describe(row) for row in conversation_memory.saved(db, uid)] if enabled else []}
 
 
 @router.get("")
@@ -84,6 +90,7 @@ def settings(body: Settings, db: DB, account: Customer):
         else:
             # Cascade removes personal product links, not shared public vectors.
             db.execute("DELETE FROM retail.shopping_memory_settings WHERE customer_id=%s", (uid,))
+            shopping.clear_proposals(uid)
         return snapshot(db, uid)
 
 
@@ -126,6 +133,38 @@ def clear(db: DB, account: Customer):
     with db.transaction():
         lock_customer(db, uid)
         db.execute("DELETE FROM retail.shopping_preferences WHERE customer_id=%s", (uid,))
+        return snapshot(db, uid)
+
+
+@router.post("/conversation/{proposal_id}/decision", dependencies=WRITE)
+def decide(proposal_id: UUID, body: Decision, request: Request, response: Response, db: DB, account: Customer):
+    uid = account["id"]
+    rate_limit(db, f"memory-write:{uid}", 30, scope=STORE_AUTH)
+    key, _ = shopping.conversation(request, response, account)
+    conversation_memory.decide(db, uid, key, proposal_id, body.accepted)
+    return snapshot(db, uid)
+
+
+@router.delete("/conversation/{item_id}", dependencies=WRITE)
+def remove_conversation(item_id: UUID, db: DB, account: Customer):
+    uid = account["id"]
+    rate_limit(db, f"memory-write:{uid}", 30, scope=STORE_AUTH)
+    with db.transaction():
+        lock_customer(db, uid)
+        db.execute("DELETE FROM retail.shopping_conversation_preferences WHERE customer_id=%s AND id=%s", (uid, item_id))
+        return snapshot(db, uid)
+
+
+@router.delete("/items", dependencies=WRITE)
+def clear_all(db: DB, account: Customer):
+    uid = account["id"]
+    rate_limit(db, f"memory-write:{uid}", 30, scope=STORE_AUTH)
+    with db.transaction():
+        lock_customer(db, uid)
+        db.execute("DELETE FROM retail.shopping_preferences WHERE customer_id=%s", (uid,))
+        db.execute("DELETE FROM retail.shopping_conversation_preferences WHERE customer_id=%s", (uid,))
+        db.execute("UPDATE retail.shopping_memory_settings SET enabled_at=clock_timestamp() WHERE customer_id=%s", (uid,))
+        shopping.clear_proposals(uid)
         return snapshot(db, uid)
 
 
@@ -174,8 +213,7 @@ def semantic_scores(db, candidates, favorites):
     if not left or not right:
         return {}, "metadata"
     expected = candidate_hashes | favorite_hashes
-    matching = """SELECT e.product_id, e.embedding
-        FROM retail.shopping_product_embeddings e
+    matching = """FROM retail.shopping_product_embeddings e
         JOIN unnest(%s::uuid[],%s::text[]) AS x(id,h)
           ON x.id=e.product_id AND x.h=e.content_hash
         WHERE e.model_key=%s"""
@@ -185,7 +223,7 @@ def semantic_scores(db, candidates, favorites):
         WHERE e.extname='vector' AND n.nspname='public'""").fetchone()
     if has_vector:
         scores = db.execute(f"""WITH valid AS (
-            SELECT product_id, embedding::public.vector(384) AS v FROM ({matching}) AS matched
+            SELECT e.product_id, e.embedding::public.vector(384) AS v {matching}
         )
         SELECT a.product_id, max(1-public.cosine_distance(a.v,b.v)) AS score
         FROM valid a CROSS JOIN valid b
@@ -193,19 +231,25 @@ def semantic_scores(db, candidates, favorites):
         GROUP BY a.product_id""", (*parameters, left, right)).fetchall()
         scores = {r["product_id"]: float(r["score"]) for r in scores if r["score"] is not None}
         return scores, "pgvector" if scores else "metadata"
-    rows = db.execute(matching, parameters).fetchall()
-    vectors = {}
-    for row in rows:
-        v = np.asarray(row["embedding"], dtype=np.float32)
-        norm = np.linalg.norm(v)
-        if v.shape == (retrieval.DIMENSION,) and np.isfinite(norm) and norm > 0:
-            vectors[row["product_id"]] = v / norm
-    left = [pid for pid in left if pid in vectors]
-    right_vectors = [vectors[pid] for pid in right if pid in vectors]
-    if not left or not right_vectors:
+    rows = db.execute(f"SELECT e.product_id, array_send(e.embedding) AS packed {matching}",
+                      parameters, binary=True).fetchall()
+    if not rows:
         return {}, "metadata"
-    matrix = np.stack(right_vectors)
-    return {pid: float(np.max(matrix @ vectors[pid])) for pid in left}, "numpy"
+    # PostgreSQL binary real[] uses a 20-byte header for a one-dimensional array,
+    # then a four-byte element length before each network-order float. Migration
+    # 020 constrains the shape and rejects null elements.
+    elements = np.dtype([("length", ">i4"), ("value", ">f4")])
+    matrix = np.stack([np.frombuffer(row["packed"], dtype=elements, offset=20,
+                                    count=retrieval.DIMENSION)["value"] for row in rows]).astype(np.float32)
+    norms = np.linalg.norm(matrix, axis=1)
+    usable = {row["product_id"]: i for i, row in enumerate(rows) if np.isfinite(norms[i]) and norms[i] > 0}
+    left = [pid for pid in left if pid in usable]
+    right = [pid for pid in right if pid in usable]
+    if not left or not right:
+        return {}, "metadata"
+    a, b = ([usable[pid] for pid in ids] for ids in (left, right))
+    scores = np.einsum("ij,kj->ik", matrix[a] / norms[a, None], matrix[b] / norms[b, None])
+    return dict(zip(left, scores.max(axis=1).tolist())), "numpy"
 
 
 def rank(candidates, favorites, semantic):

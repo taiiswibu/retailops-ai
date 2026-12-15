@@ -707,6 +707,7 @@ export function AdminPortal({ environment }: { environment?: EnvironmentStatus }
       <div className="retail-shell">
         <main className="retail-main">
           <Login onLogin={setToken} />
+          <footer className="admin-footer"><EnvironmentNote environment={environment} /></footer>
         </main>
       </div>
     );
