@@ -227,6 +227,76 @@ Mã nguồn: [Shopping retrieval](retailops/store/shopping_retrieval.py) · [Tà
 
 </details>
 
+### 3.1. Cá nhân hóa trợ lý và tối ưu bộ nhớ
+
+**Vấn đề:** nếu tạo vector cho mọi tin nhắn của mọi khách hàng, càng nhiều tài khoản thì CPU, RAM, dung lượng database và thời gian tìm kiếm càng tăng. Mục tiêu là ghi nhớ điều khách muốn lưu mà không nhân bản dữ liệu sản phẩm hoặc lưu toàn bộ hội thoại.
+
+```mermaid
+flowchart TD
+    A["Khách dùng trợ lý"] --> B{"Đăng nhập và bật bộ nhớ?"}
+    B -->|Không| C["Bộ nhớ phiên RAM - 30 phút"]
+    B -->|Có| D["Lưu tối đa 20 sản phẩm yêu thích"]
+    D --> E["Đọc 5 sở thích gần đây"]
+    F[("Vector sản phẩm dùng chung - PostgreSQL")] --> G["So sánh độ phù hợp"]
+    E --> G
+    C --> H["Hybrid RAG hiện có"]
+    G --> I["Kiểm tra giá và tồn từ SQL"]
+    H --> I
+    I --> J["Trả kết quả phù hợp"]
+```
+
+**Giải pháp giai đoạn đầu:** khách chưa đăng nhập vẫn dùng cache phiên. Khách đăng nhập có thể bật bộ nhớ, lưu sản phẩm yêu thích ngay trên thẻ gợi ý, xem/xóa từng mục hoặc tắt và xóa toàn bộ. Không tự lưu câu chat, lịch sử đơn hoặc tạo hồ sơ ngầm. Nhánh gợi ý cá nhân chỉ chạy khi khách bấm yêu cầu; không thay đổi câu trả lời tra giá, so sánh hoặc đơn hàng.
+
+| Khó khăn | Quyết định tối ưu |
+|---|---|
+| Bộ nhớ tăng theo số tin nhắn | Chỉ lưu lựa chọn rõ ràng; tối đa 20 liên kết/tài khoản, không lưu raw chat. |
+| Vector bị nhân bản theo khách | Một vector 384 chiều cho mỗi sản phẩm; sở thích chỉ chứa khóa sản phẩm. |
+| Tốn CPU khi nhiều khách hỏi | Tạo vector theo lô 16 bằng công việc refresh riêng, chỉ xử lý nội dung thay đổi; không encode khi gợi ý cá nhân. |
+| Truy xuất quá nhiều | Lấy tối đa 5 sở thích gần đây, tối đa 1.000 ứng viên catalog, trả tối đa 5 sản phẩm. |
+| Giá/tồn thay đổi | Luôn lọc giá/ngân sách/tồn hiện hành trước khi xếp hạng; bỏ vector metadata đã cũ. |
+| Chi phí LLM | Gợi ý cá nhân xử lý local, không gọi LLM. |
+| Bảo mật | Lấy customer ID từ session xác thực; không nhận ID khách từ client; bật tự nguyện, xóa được. |
+| Chi phí hạ tầng | LIVE dùng PostgreSQL `real[]` và NumPy để tính cosine. Có thể đánh giá pgvector khi catalog hoặc tải đồng thời tăng. |
+
+**LIVE · PORTFOLIO · MÔ PHỎNG.** Migration 020 hoạt động trên PostgreSQL 16.16. E5 ONNX tạo 118 vector catalog, chiếm 294.912 byte gồm bảng, index và TOAST. Lượt đầu xử lý 118 mục trong 8 lô và 4,254 giây sau khi nạp model. Lượt tiếp theo quét 118 mục trong 0,026 giây và cập nhật 0 vector. Khi metadata đổi, hệ thống bỏ vector có hash cũ. Nếu thiếu vector hợp lệ, gợi ý tiếp bằng sản phẩm, thương hiệu và danh mục. [Vận hành, nghiệm thu và giới hạn](docs/PERSONALIZED_MEMORY.md).
+
+<details>
+<summary>Bộ nhớ phiên khách · PORTFOLIO · MÔ PHỎNG</summary>
+
+![Khách hỏi tiếp về tồn của sản phẩm vừa tra trong cùng phiên](docs/images/25-guest-memory.webp)
+
+</details>
+
+<details>
+<summary>Bật bộ nhớ cá nhân · PORTFOLIO · MÔ PHỎNG</summary>
+
+![Tài khoản đăng nhập có thể chủ động bật bộ nhớ cá nhân](docs/images/26-personalized-memory.webp)
+
+</details>
+
+<details>
+<summary>Gợi ý theo sở thích · PORTFOLIO · MÔ PHỎNG</summary>
+
+![Gợi ý cá nhân hóa trong ngân sách 30.000 VND với giá và tồn từ catalog LIVE](docs/images/27-personalized-recommendation.webp)
+
+</details>
+
+<details>
+<summary>Quản lý sở thích trên mobile · PORTFOLIO · MÔ PHỎNG</summary>
+
+![Danh sách 20 sở thích cuộn riêng và ô nhập chat còn thấy trên mobile](docs/images/28-memory-management.webp)
+
+</details>
+
+<details>
+<summary>Thông tin truy xuất · PORTFOLIO · MÔ PHỎNG</summary>
+
+![Thông tin tra cứu hiển thị số sở thích đã đọc, NumPy và chế độ xử lý local](docs/images/29-memory-retrieval-evidence.webp)
+
+</details>
+
+**Số đo TEST.** Tại 1.000 SKU, bảng vector dùng 2.138.112 byte gồm index và TOAST, dùng chung cho 40 liên kết của 8 tài khoản. Refresh thêm 500 vector trong 5,940 giây và lần chạy lại cập nhật 0 vector trong 0,033 giây. Với một request đồng thời, P50/P95 gợi ý là 213,67/253,54 ms. Với 8 request đồng thời, P50/P95 là 898,21/1.208,67 ms. Không có request LLM hoặc lượt encode trên đường gợi ý trong benchmark.
+
 ### 4. Admin Copilot — trợ lý quản trị bằng AI
 
 Thay vì phải mở nhiều trang để kiểm tra website hoặc theo dõi báo cáo, nhân viên có thể nhập yêu cầu như **"Thử xem trang mua sắm có hoạt động bình thường không?"**

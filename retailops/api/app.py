@@ -78,6 +78,8 @@ async def lifespan(_app):
 app = FastAPI(title="RetailOps AI", version="0.4.1", lifespan=lifespan)
 from retailops.store.checkout import router as checkout_router
 app.include_router(checkout_router)
+from retailops.store.shopping_memory import router as shopping_memory_router
+app.include_router(shopping_memory_router)
 from retailops.store.payment_routes import router as payment_router
 app.include_router(payment_router)
 app.include_router(staff_router)
