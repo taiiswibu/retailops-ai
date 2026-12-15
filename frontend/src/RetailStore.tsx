@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type FormEvent, type React
 import { ArrowLeft, ArrowRight, Check, ChevronRight, ClipboardList, Package, Search, ShoppingBasket, SlidersHorizontal, Store as StoreIcon, UserRound } from "lucide-react"
 import { store, useStore, vnd, json, label, type Account, type Facets, type Product, type Order, type Result, type Term } from "./storeApi"
 import "./retail.css"
-import { ShoppingChat } from "./ShoppingChat"
+import { MemoryProposal, ShoppingChat, type ShoppingReply } from "./ShoppingChat"
 import { Button, CopyOrderId, Drawer, EmptyState, ErrorState, LoadingState, Pagination, StatusBadge } from "./ui"
 import { formatBusinessId, formatDate, formatError, formatOrderLabel } from "./ui/formatters"
 import { EnvironmentNote, type EnvironmentStatus } from "./EnvironmentNote"
@@ -272,14 +272,23 @@ export type OrderView={id:string;created_at:string;total_vnd:number;status:strin
 export function OrderSummary({order:o}:{order:OrderView}){return <section><h2>Chi tiết đơn hàng</h2><CopyOrderId key={o.id} value={o.id} /><p>Ngày đặt: {orderDate(o.created_at)}</p><p>Thanh toán: {orderLabel(o.payment_method)}</p><p>{orderLabel(o.order_state)} · {orderLabel(o.payment_state)} · {orderLabel(o.shipping_state)}</p><p>{o.fulfillment==="pickup"?"Nhận tại cửa hàng":"Giao đến địa chỉ"} · {Object.values(o.recipient||{}).join(" · ")}</p><ul>{o.items.map(i=><li key={i.sku}>{i.name} × {i.quantity} · {vnd(i.price_vnd*i.quantity)}</li>)}</ul><p>Tiền hàng {vnd(o.total_vnd)} · Phí giao {o.fulfillment==="pickup"?vnd(0):o.shipping_fee_vnd===null?"Chưa báo phí":vnd(o.shipping_fee_vnd)} · <strong>Tổng {o.fulfillment==="pickup"?vnd(o.total_vnd):o.shipping_fee_vnd===null?"Chờ báo phí":vnd(o.total_vnd+o.shipping_fee_vnd)}</strong></p><p>Hạn giữ: {formatDate(o.expires_at)}</p><h3>Lịch sử thanh toán</h3>{!o.payments.length&&<p>Chưa có chứng từ thu tiền.</p>}<ul>{o.payments.map((p,i)=><li key={i}>{orderLabel(p.method)} · {vnd(p.amount_vnd)} · {p.reference} · {p.actor} · {p.evidence} · {orderDate(p.created_at)}{p.review_required&&<strong> · Cần nhân viên kiểm tra/hoàn tiền; không tự khôi phục đơn.</strong>}</li>)}</ul><details className="retail-extra"><summary>Lịch sử và mã đầy đủ</summary><p>{o.id}</p><ul>{o.payment_checks.map((c,i)=><li key={"p"+i}>{c.source} · {c.result} · {c.actor} · {orderDate(c.created_at)}</li>)}</ul><ul>{o.events.map((e,i)=><li key={i}>{orderLabel(e.state)} · {e.actor} · {e.evidence} · {formatDate(e.created_at)}</li>)}</ul></details></section>}
 
 function Support() {
-  const [answer, setAnswer] = useState<{ answer: string; items: Product[]; mode:string; provider:string|null; model:string|null }>()
+  const [answer, setAnswer] = useState<ShoppingReply>()
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
   async function ask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setLoading(true)
     const form = new FormData(event.currentTarget)
-    try { setAnswer(await store("support", json({ message: form.get("message"), max_vnd: form.get("budget") ? Number(form.get("budget")) : null }))) }
+    try { setAnswer(await store<ShoppingReply>("support", json({ message: form.get("message"), max_vnd: form.get("budget") ? Number(form.get("budget")) : null }))) }
     catch (failure) { setError((failure as Error).message) }
+    finally { setLoading(false) }
+  }
+  async function decide(accepted: boolean) {
+    if (!answer?.memory_proposal || loading) return
+    setLoading(true); setError("")
+    try {
+      await store(`memory/conversation/${answer.memory_proposal.id}/decision`, json({ accepted }))
+      setAnswer({ ...answer, answer: accepted ? "Đã lưu sở thích." : "Đã từ chối đề xuất.", memory_proposal: undefined })
+    } catch (failure) { setError((failure as Error).message) }
     finally { setLoading(false) }
   }
   return <section className="retail-panel retail-narrow store-support"><h1>Hỗ trợ mua hàng</h1><p>Tìm sản phẩm theo nhu cầu hoặc ngân sách từ catalog đang công bố.</p>
@@ -287,7 +296,10 @@ function Support() {
       <label>Ngân sách tối đa VND <input type="number" name="budget" min={0} max={9999999999} /></label>
       <button className="button primary" disabled={loading}>Tra cứu catalog</button></form>
     {error && <p role="alert">{error}</p>}
-    {answer && <div role="status"><p>{answer.answer}</p><details className="retail-extra"><summary>Cách tra cứu</summary><p>{answer.mode === "llm_tools" ? `${answer.provider} · ${answer.model} chọn công cụ; trả lời từ dữ liệu` : "Tra cứu quy tắc từ catalog"}</p></details><ul className="retail-rows">{answer.items.map(item => <li key={item.id}>
+    {answer && <div><p role="status">{answer.answer}</p>
+      {answer.memory_proposal && <MemoryProposal proposal={answer.memory_proposal} busy={loading} decide={accepted => void decide(accepted)} />}
+      {answer.personalization?.sources?.length && <p>Sở thích bạn đã lưu · {answer.personalization.sources.join(", ")}</p>}
+      {answer.items.length > 0 && <details className="retail-extra"><summary>Cách tra cứu</summary><p>{answer.mode === "llm_tools" ? `${answer.provider} · ${answer.model} chọn công cụ; trả lời từ dữ liệu` : "Tra cứu từ catalog hiện tại"}</p></details>}<ul className="retail-rows">{answer.items.map(item => <li key={item.id}>
       <span><a href={`#/store/products/${item.id}`}>{label(item)}</a><br />{item.source}</span><Price item={item} />
     </li>)}</ul></div>}
   </section>
@@ -349,7 +361,7 @@ export function RetailApp({ environment }: { environment?: EnvironmentStatus }) 
     <main ref={main} id="store-main" tabIndex={-1} className="retail-main">
       <div className="store-notice" role="status">{notice && <><Check size={18} aria-hidden /><span>{notice}</span><a href="#/store/cart">Xem giỏ</a></>}</div>
       {id ? <Detail key={id} id={id} add={add} /> : route === "/store/cart" ? <CartPage cart={cart} change={setCart} account={account} /> :
-        route === "/store/support" ? <Support /> : route === "/store/orders" ?
+        route === "/store/support" ? <Support key={account?.id || "guest"} /> : route === "/store/orders" ?
           account ? <Orders /> : <section className="retail-panel retail-narrow store-account"><ClipboardList size={28} aria-hidden /><h1>Đơn của tôi</h1><p>Đăng nhập để xem và theo dõi đơn của bạn.</p><a className="button primary" href="#/store/account">Đăng nhập</a></section> :
         route.startsWith("/store/policies/") ? <StorePolicy topic={route.split("/").pop() || ""} /> :
         route === "/store/addresses" ? account ? <AddressBook/> : <section className="retail-panel retail-narrow"><h1>Sổ địa chỉ</h1><p>Đăng nhập để quản lý địa chỉ nhận hàng.</p><a className="button primary" href="#/store/account">Đăng nhập</a></section> : route === "/store/account" ? <SignIn account={account} refresh={() => setVersion(v => v + 1)} /> : <Listings key={path} add={add} />}

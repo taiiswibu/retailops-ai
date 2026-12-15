@@ -86,11 +86,29 @@ NumPy tính cosine trực tiếp trên tập ứng viên hữu hạn và tải v
 
 Nếu phải rollback ứng dụng, quay về source ổn định trước feature ở `019ce19` và dùng lại đúng cấu hình LIVE. Build lại frontend và chỉ thay container API trên stack hiện có, kiểm tra lại health, catalog và đăng nhập. Giữ các bảng 020 để bảo toàn lựa chọn khách đã lưu. Archive trên là điểm phục hồi dữ liệu khi có sự cố PostgreSQL. Bước phục hồi vào database cần xác minh riêng trước khi phục hồi đè LIVE.
 
-## Hướng mở rộng: bộ nhớ từ hội thoại qua nhiều phiên (đề xuất)
+## Bộ nhớ hội thoại qua nhiều phiên · Issue #30
 
-Bản hiện tại ghi nhớ có cấu trúc trong RAM theo phiên (cả guest và thành viên), còn PostgreSQL chỉ lưu liên kết sản phẩm mà thành viên chủ động chọn. API chat không đọc sở thích dài hạn; API recommendations không đọc tin nhắn. Để cá nhân hóa theo hội thoại qua nhiều lần đăng nhập, đề xuất mở rộng riêng, chưa triển khai hoặc đo tải.
+`POST /api/v1/store/support` xử lý yêu cầu ghi nhớ tại máy. Trợ lý nhận câu nêu sở thích rõ ràng như “Tôi thường mua trà ô long dưới 30.000đ, hãy nhớ” hoặc “Ngân sách tôi thường dùng là 30.000đ”. Danh mục, thương hiệu và SKU được đối chiếu catalog công bố. Khi một tên trùng nhiều mục, dùng tên hoặc SKU cụ thể. Trà ô long có tên chuẩn để gợi ý các SKU ô long hiện hành. Câu hỏi mua hàng, dữ liệu nhạy cảm và tên ngoài catalog không trở thành sở thích.
 
-- Opt-in theo tài khoản; chỉ đề xuất lưu nhu cầu mua sắm được nói rõ (danh mục, thương hiệu, ngân sách thường dùng). Yêu cầu xác nhận riêng trước khi ghi; không suy diễn hồ sơ nhạy cảm, không lưu raw chat hoặc thông tin nhận hàng.
-- Ưu tiên trường có cấu trúc trong PostgreSQL, gộp theo loại và giá trị đã chuẩn hóa. Có giới hạn riêng cho bộ nhớ hội thoại (ví dụ 10–20 mục ban đầu), thời hạn xem xét lại và quyền xem/sửa/xóa. Chỉ tạo vector nếu cần tìm theo nghĩa, dùng model hiện có, không encode lại mục không đổi.
-- Khi xử lý chat, ưu tiên yêu cầu hiện tại và điều kiện bắt buộc; chỉ đọc 3–5 mục liên quan của chính tài khoản khi hữu ích. Không lấy toàn bộ lịch sử hoặc gửi bộ nhớ riêng đến provider mặc định. Local fast path vẫn được ưu tiên; không thay đổi đường đơn hàng hoặc quyền nghiệp vụ.
-- Kiểm thử đồng ý/từ chối, xóa/tắt, logout/login, cách ly tài khoản, mâu thuẫn ngân sách, giới hạn đồng thời, fallback, độ phù hợp và P95 ở tải đại diện trước khi đưa vào LIVE. Không dùng benchmark hiện tại làm bằng chứng cho tính năng chưa triển khai.
+Đề xuất có hiệu lực năm phút, giữ trong RAM và gắn với cookie chat cùng phiên xác thực. Trợ lý chỉ ghi sau thao tác **Xác nhận lưu**, kể cả khi thay ngân sách đã lưu. Migration `021_conversation_memory.sql` bổ sung bảng riêng, khóa giao dịch theo tài khoản, gộp theo loại/định danh và giới hạn 20 mục hội thoại. Bảng sản phẩm yêu thích giữ giới hạn riêng 20. Có thể xóa từng mục, xóa cả hai danh sách hoặc tắt bộ nhớ để xóa toàn bộ. Cookie dùng cho khách và thành viên vẫn có thời hạn 30 phút với tối đa 256 phiên RAM.
+
+Các câu gợi ý rộng như “Gợi ý đồ uống” lấy tối đa bốn mục gần đây phù hợp bước lọc, trong đó tối đa ba sở thích và một ngân sách chung. Giá và tồn lấy từ SQL tại lượt hỏi. Ngân sách trên tin nhắn hoặc biểu mẫu được ưu tiên. Câu nêu sản phẩm cụ thể, tra đơn và chính sách tiếp tục qua luồng nghiệp vụ hiện có. Đề xuất, xác nhận và gợi ý từ bộ nhớ hội thoại xử lý local. SQL chỉ lưu định danh catalog và giới hạn VND. Khi đọc bộ nhớ lỗi hoặc không tạo được gợi ý phù hợp, chat tiếp tục đường thông thường. Quy tắc tiếng Việt có phạm vi hữu hạn và giới hạn giá dùng cùng quy ước mức tối đa của catalog.
+
+### Đo so sánh Issue #30
+
+Đo trên Windows với PostgreSQL 16.16 cùng instance, fixture logic tạm, 1.000 SKU có giá và lô còn hàng, tám tài khoản với hai SKU yêu thích mỗi tài khoản. Cả hai lượt dùng cùng vector tổng hợp 384 chiều và cùng đường ASGI, chỉ đổi hàm đọc/tính điểm giữa `4fc6774` và Issue #30. Mỗi ô có hai lượt làm nóng và 24 request đo, gồm xác thực, mở kết nối, truy vấn, xếp hạng và JSON. Kiểm tra cùng thứ tự năm kết quả ở hai ngưỡng giá, chỉ trả SKU khả dụng. Tính phù hợp với sở thích thật cần dữ liệu khách đồng ý chia sẻ.
+
+| Request đồng thời | Bản | P50 (ms) | P95 (ms) | Request/s | CPU Python (s/24 lượt) | RAM Python cuối lượt (MiB) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | `4fc6774` | 205,52 | 245,67 | 4,84 | 2,906 | 115,51 |
+| 1 | Issue #30 | 133,56 | 163,91 | 7,37 | 1,422 | 115,28 |
+| 8 | `4fc6774` | 877,56 | 1.114,76 | 7,12 | 3,359 | 126,40 |
+| 8 | Issue #30 | 494,99 | 563,16 | 14,83 | 1,969 | 125,00 |
+
+Profile riêng ở 1.000 SKU trên một kết nối, trung vị năm lượt. Thời gian truy vấn vector và truyền kết quả giảm 60,40 → 51,81 ms; đọc kết quả trong Python giảm 44,45 → 2,23 ms; phần còn lại gồm hash và cosine giảm 28,74 → 12,08 ms. Tổng đường tính điểm giảm 137,22 → 66,16 ms. Đo riêng, P50/P95 mở kết nối là 13,20/33,35 ms và truy vấn catalog là 23,23/25,78 ms. Pha `execute` bao gồm cả PostgreSQL lẫn truyền dữ liệu. Pha `fetchall` đo giải mã kết quả vector, còn P50/P95 API bao gồm cả JSON. Không thêm cache hoặc đổi tập ứng viên. Cả hai bản có 0 lần gọi provider và 0 lần encode. Dung lượng fixture là 15.335.951 byte, gồm bảng vector 2.449.408 byte kể cả index và TOAST. Đây là tải ngắn nội bộ, không gồm trình duyệt, mạng thật hoặc model trong RAM.
+
+### Vận hành và rollback Issue #30
+
+Vận hành API và frontend LIVE trên loopback như hướng dẫn trên. Runner áp dụng 021 trong giao dịch khi container API khởi động. Luồng bộ nhớ hội thoại dùng SQL, do đó không cần refresh vector để dùng tính năng mới. Khi catalog đổi metadata, dùng lệnh refresh chung ở trên. `pg_dump -Fc` trước migration tạo archive 24.385.595 byte ngoài Git, SHA-256 `0cb7feef8240455c34bf6f1478522151e9aba900c0f30d28a6dff13f3b5d079f`. `pg_restore --single-transaction --exit-on-error` đã khôi phục vào fixture logic tạm trên PostgreSQL hiện có. Bản khôi phục và lần chạy thử 021 giữ khớp hash của 10 bảng catalog, kho, đơn, khách và bộ nhớ cũ. Fixture khôi phục đã được dọn.
+
+Khi rollback ứng dụng, triển khai lại image API và bản build frontend đã lưu trước lần phát hành, gắn revision cũ `45ea083`. Giữ 020 và 021 để bảo toàn sở thích, giữ nguyên dữ liệu/config và dịch vụ PostgreSQL, n8n, OpenClaw. Kiểm tra lại `/api/v1/store/status` và đăng nhập sau rollback. Chỉ phục hồi archive khi cần khôi phục dữ liệu và đã tính đến thay đổi phát sinh sau thời điểm backup.

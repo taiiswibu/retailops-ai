@@ -195,7 +195,7 @@ def store_policy(topic: str):
 
 @router.post("/support", dependencies=WRITE)
 def ask(body: Question, request: Request, response: Response, db: DB):
-    from retailops.store import shopping
+    from retailops.store import conversation_memory, shopping
     peer = request.client.host if request.client else 'local'
     rate_limit(db, f'shopping:{peer}', 30, scope=STORE_AUTH)
     account = optional_customer(request, db)
@@ -203,8 +203,10 @@ def ask(body: Question, request: Request, response: Response, db: DB):
     started=perf_counter()
     run=db.execute("INSERT INTO retail.agent_runs(agent,state) VALUES ('support','running') RETURNING id").fetchone()
     try:
-        result=shopping.answer(db,body.message,body.max_vnd,context,account)
-        shopping.remember(key,result)
+        result=conversation_memory.chat(db,body.message,body.max_vnd,account,key)
+        if result is None:
+            result=shopping.answer(db,body.message,body.max_vnd,context,account)
+            shopping.remember(key,result)
         attempts = result['attempts']
         token_counts = [a[k] for a in attempts for k in ('input_tokens','output_tokens') if a[k] is not None]
         errors = [a['outcome'] for a in attempts if a['outcome'] != 'ok']

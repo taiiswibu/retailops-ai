@@ -623,11 +623,43 @@ def conversation(request, response, account):
         for k in list(_sessions):
             if _sessions[k][0] < now - 1800 or (k[0] == key[0] and k != key):
                 del _sessions[k]
+                continue
+            proposal = _sessions[k][1].get('proposal')
+            if proposal and proposal['expires'] < now:
+                _sessions[k][1].pop('proposal')
         entry = _sessions.pop(key, None)
         _sessions[key] = (now, entry[1] if entry else {})
         while len(_sessions) > 256:
             _sessions.popitem(last=False)
-        return key, dict(_sessions[key][1])
+        return key, {name: value for name, value in _sessions[key][1].items() if name != 'proposal'}
+
+
+def get_proposal(key, proposal_id):
+    with _lock:
+        entry = _sessions.get(key)
+        proposal = entry[1].get('proposal') if entry else None
+        return proposal if proposal and proposal['id'] == proposal_id else None
+
+
+def set_proposal(key, proposal, *, expected=None):
+    with _lock:
+        entry = _sessions.get(key)
+        if not entry:
+            return False
+        context = entry[1]
+        if expected is not None and (context.get('proposal') or {}).get('id') != expected:
+            return False
+        context.pop('proposal', None)
+        if proposal is not None:
+            context['proposal'] = proposal
+        return True
+
+
+def clear_proposals(customer_id):
+    with _lock:
+        for _, context in _sessions.values():
+            if (context.get('proposal') or {}).get('customer_id') == customer_id:
+                context.pop('proposal')
 
 
 def remember(key, result):
@@ -663,6 +695,8 @@ def remember(key, result):
         elif intent in ('follow_up', 'cart', 'compare', 'clarify') and old.get('goal'):
             context['goal'] = old['goal']
         context.pop('pending_question', None)
+        if old.get('proposal'):
+            context['proposal'] = old['proposal']
         if result.get('pending_question'):
             context['pending_question'] = result['pending_question']
         _sessions[key] = (monotonic(), context)

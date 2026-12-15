@@ -5,8 +5,10 @@ import { orderLabel } from "./RetailStore"
 import { Dialog } from "./ui"
 import { formatDate } from "./ui/formatters"
 
-type Reply = {
-  personalization?: { engine: string; memories_used: number }
+type ConversationItem = { id: string; kind: string; label: string; max_vnd: number | null }
+export type ShoppingReply = {
+  personalization?: { engine: string; memories_used: number; sources?: string[] }
+  memory_proposal?: ConversationItem
   answer: string; items: Product[]; mode: "local" | "llm_tools"; provider: string | null; model: string | null
   as_of: string; fallback: string | null
   intent?: string; next_action?: "cart" | "orders" | "account" | null; suggested_quantity?: number
@@ -16,14 +18,33 @@ type Reply = {
   citations: { title: string; version: number; source: string; href: string }[]
   orders: { id: string; total_vnd: number; order_state: string; payment_state: string; shipping_state: string }[]
 }
-type Turn = { question: string; reply: Reply }
+type Turn = { question: string; reply: ShoppingReply }
 const skillLabels: Record<string, string> = {
   conversation: "Hội thoại", product_advisor: "Tư vấn sản phẩm", product_search: "Tìm sản phẩm",
   comparison: "So sánh", budget_planner: "Ngân sách", cart_assistant: "Giỏ hàng",
   order_support: "Đơn hàng", store_policy: "Chính sách cửa hàng",
 }
 
-type Memory = { enabled: boolean; limit: number; items: { id: string; name: string | null; name_vi: string | null }[] }
+type Memory = {
+  enabled: boolean; limit: number; items: { id: string; name: string | null; name_vi: string | null }[]
+  conversation_limit?: number; conversation_items?: ConversationItem[]
+}
+
+function memoryLabel(item: ConversationItem) {
+  return item.max_vnd === null ? item.label : `${item.label} · Tối đa ${vnd(item.max_vnd)}`
+}
+
+export function MemoryProposal({ proposal, busy, decide }: {
+  proposal: ConversationItem; busy: boolean; decide: (accepted: boolean) => void
+}) {
+  return <div className="shopping-memory-proposal">
+    <strong>{memoryLabel(proposal)}</strong>
+    <div>
+      <button type="button" className="button primary" disabled={busy} onClick={() => decide(true)}>Xác nhận lưu</button>
+      <button type="button" className="button secondary" disabled={busy} onClick={() => decide(false)}>Từ chối</button>
+    </div>
+  </div>
+}
 
 export function ShoppingChat({ onAdd, signedIn }: { onAdd: (item: Product, quantity: number) => Promise<void>; signedIn: boolean }) {
   const [open, setOpen] = useState(false)
@@ -35,6 +56,7 @@ export function ShoppingChat({ onAdd, signedIn }: { onAdd: (item: Product, quant
   const [cartNotice, setCartNotice] = useState("")
   const [memory, setMemory] = useState<Memory | null>(null)
   const [memoryBusy, setMemoryBusy] = useState(false)
+  const [memoryNotice, setMemoryNotice] = useState("")
   const [budget, setBudget] = useState("")
   const memoryLock = useRef(false)
   const requestLock = useRef(false)
@@ -58,10 +80,17 @@ export function ShoppingChat({ onAdd, signedIn }: { onAdd: (item: Product, quant
     store<Memory>("memory", { signal: signal.signal }).then(value => { if (!signal.signal.aborted) setMemory(value) }, failure => { if (!signal.signal.aborted) setError(failure.message) })
     return () => signal.abort()
   }, [open, signedIn])
-  async function changeMemory(path: string, options: RequestInit) {
+  async function changeMemory(path: string, options: RequestInit, notice?: string) {
     if (memoryLock.current || requestLock.current) return
-    memoryLock.current = true; setMemoryBusy(true); setError("")
-    try { setMemory(await store<Memory>(path, options)) }
+    memoryLock.current = true; setMemoryBusy(true); setError(""); setMemoryNotice("")
+    try {
+      const next = await store<Memory>(path, options)
+      setMemory(next)
+      if (!next.enabled || notice || path === "memory/items") {
+        setTurns(current => current.map(turn => ({ ...turn, reply: { ...turn.reply, memory_proposal: undefined } })))
+      }
+      if (notice) setMemoryNotice(notice)
+    }
     catch (e) { setError((e as Error).message) }
     finally { memoryLock.current = false; setMemoryBusy(false) }
   }
@@ -69,11 +98,11 @@ export function ShoppingChat({ onAdd, signedIn }: { onAdd: (item: Product, quant
     question = question.trim()
     if (!question || requestLock.current || memoryLock.current) return
     requestLock.current = true
-    setBusy(true); setPending(question); setError(""); setCartNotice("")
+    setBusy(true); setPending(question); setError(""); setCartNotice(""); setMemoryNotice("")
     try {
       const reply = personalized
-        ? await store<Reply>("memory/recommendations", json({ max_vnd: budget.trim() ? Number(budget) : null }))
-        : await store<Reply>("support", json({ message: question }))
+        ? await store<ShoppingReply>("memory/recommendations", json({ max_vnd: budget.trim() ? Number(budget) : null }))
+        : await store<ShoppingReply>("support", json({ message: question }))
       setTurns(current => [...current, { question, reply }].slice(-6))
       if (input.current) input.current.value = ""
     } catch (e) { setError((e as Error).message) }
@@ -94,15 +123,20 @@ export function ShoppingChat({ onAdd, signedIn }: { onAdd: (item: Product, quant
     finally { cartLock.current = false; setAdding(false) }
   }
   const actions = { cart: { href: "#/store/cart", label: "Kiểm tra giỏ và đặt hàng" }, orders: { href: "#/store/orders", label: "Xem đơn của tôi" }, account: { href: "#/store/account", label: "Đăng nhập" } }
+  const conversationItems = memory?.conversation_items ?? []
   return <aside className="shopping-widget" aria-label="Trợ lý mua hàng">
     <Dialog open={open} title="RetailOps Copilot" onClose={() => setOpen(false)}><section className="shopping-chat" aria-label="Cửa sổ trợ lý mua hàng">
-      {signedIn && <details className="shopping-memory"><summary>Bộ nhớ cá nhân {memory?.enabled ? `· ${memory.items.length}/${memory.limit}` : ""}</summary>
-        <p>Chỉ lưu sản phẩm bạn chủ động chọn. Không lưu nội dung chat hoặc lịch sử đơn để cá nhân hóa.</p>
+      {signedIn && <details className="shopping-memory"><summary>Bộ nhớ cá nhân</summary>
+        <p>Lưu sản phẩm yêu thích và sở thích mua sắm bạn xác nhận. Nội dung chat và lịch sử đơn hàng không được lưu vào bộ nhớ cá nhân.</p>
         {memory && <><button type="button" className="button secondary" disabled={busy || memoryBusy} onClick={() => { if (memory.enabled && !window.confirm("Tắt và xóa toàn bộ sở thích đã lưu?")) return; void changeMemory("memory", json({ enabled: !memory.enabled }, "PUT")) }}>{memory.enabled ? "Tắt và xóa bộ nhớ" : "Bật bộ nhớ cá nhân"}</button>
-          {memory.enabled && <><ul>{memory.items.map(item => <li key={item.id}>{item.name_vi || item.name || "Sản phẩm không còn công bố"} <button type="button" disabled={busy || memoryBusy} onClick={() => void changeMemory(`memory/preferences/${item.id}`, { method: "DELETE" })}>Xóa</button></li>)}</ul>
-            <button type="button" disabled={busy || memoryBusy || !memory.items.length} onClick={() => { if (window.confirm("Xóa tất cả sở thích?")) void changeMemory("memory/preferences", { method: "DELETE" }) }}>Xóa tất cả</button>
+          {memory.enabled && <><p><strong>Sở thích từ hội thoại · {conversationItems.length}/{memory.conversation_limit ?? 20}</strong></p>
+            {conversationItems.length > 0 ? <ul>{conversationItems.map(item => <li key={item.id}>{memoryLabel(item)} <button type="button" aria-label={`Xóa sở thích ${item.label}`} disabled={busy || memoryBusy} onClick={() => void changeMemory(`memory/conversation/${item.id}`, { method: "DELETE" })}>Xóa</button></li>)}</ul>
+              : <p>Thử nhắn “Tôi thường mua trà ô long dưới 30.000đ, hãy nhớ”.</p>}
+            <p><strong>Sản phẩm yêu thích · {memory.items.length}/{memory.limit}</strong></p>
+            {memory.items.length > 0 && <ul>{memory.items.map(item => <li key={item.id}>{item.name_vi || item.name || "Sản phẩm không còn công bố"} <button type="button" disabled={busy || memoryBusy} onClick={() => void changeMemory(`memory/preferences/${item.id}`, { method: "DELETE" })}>Xóa</button></li>)}</ul>}
+            <button type="button" disabled={busy || memoryBusy || !(memory.items.length || conversationItems.length)} onClick={() => { if (window.confirm("Xóa tất cả sở thích và sản phẩm yêu thích?")) void changeMemory("memory/items", { method: "DELETE" }) }}>Xóa tất cả</button>
             <label>Ngân sách tối đa (VND) <input type="number" min="0" max="9999999999" step="1" value={budget} onChange={e => setBudget(e.target.value)} /></label>
-            <button type="button" className="button secondary" disabled={busy || memoryBusy || !memory.items.length || (!!budget && (!Number.isSafeInteger(Number(budget)) || Number(budget)<0 || Number(budget)>9999999999))} onClick={() => void send("Gợi ý theo sở thích đã lưu" + (budget ? ` dưới ${budget} VND` : ""), true)}>Gợi ý theo sở thích</button></>}
+            <button type="button" className="button secondary" disabled={busy || memoryBusy || !memory.items.length || (!!budget && (!Number.isSafeInteger(Number(budget)) || Number(budget)<0 || Number(budget)>9999999999))} onClick={() => void send("Gợi ý theo sản phẩm yêu thích" + (budget ? ` dưới ${budget} VND` : ""), true)}>Gợi ý từ sản phẩm yêu thích</button></>}
         </>}
       </details>}
       <div className="shopping-messages" role="log" aria-live="polite">
@@ -123,7 +157,11 @@ export function ShoppingChat({ onAdd, signedIn }: { onAdd: (item: Product, quant
           <p className="shopping-question">{question}</p>
           <div className="shopping-assistant-label"><Sparkles size={16} aria-hidden /> RetailOps</div>
           <p className="shopping-answer">{reply.answer}</p>
-          {reply.personalization && <small>Gợi ý cá nhân · {reply.personalization.memories_used} sở thích · {reply.personalization.engine}</small>}
+          {reply.personalization && <small>{reply.personalization.sources?.length
+            ? `Sở thích bạn đã lưu · ${reply.personalization.sources.join(", ")}`
+            : `Dựa trên ${reply.personalization.memories_used} sản phẩm yêu thích`}</small>}
+          {memory?.enabled && index === turns.length - 1 && reply.memory_proposal && <MemoryProposal proposal={reply.memory_proposal} busy={busy || memoryBusy}
+            decide={accepted => void changeMemory(`memory/conversation/${reply.memory_proposal?.id}/decision`, json({ accepted }), accepted ? "Đã lưu sở thích." : "Đã từ chối đề xuất.")} />}
           {(reply.items.length > 0 || reply.orders.length > 0 || reply.citations.length > 0 || reply.mode === "llm_tools" || reply.agent_status === "limited") && <details className="shopping-mode"><summary>Thông tin tra cứu · {reply.retrieval?.some(trace => trace.mode === "hybrid") ? "Hybrid RAG" : reply.mode === "llm_tools" ? "AI + Catalog" : "Catalog"} · {formatDate(reply.as_of)}</summary>{reply.mode === "llm_tools" ? `${reply.provider} · ${reply.model} · ${reply.agent_status === "reviewed" ? "Lập kế hoạch và đánh giá kết quả" : "Lập kế hoạch theo ngữ cảnh"}` : reply.agent_status === "limited" ? "AI chưa sẵn sàng; tra cứu cơ bản" : "Xử lý local từ dữ liệu"}
             {reply.fallback === "groq" && " · Dự phòng Groq"}
             {!!reply.skills?.length && <p>Kỹ năng: {reply.skills.map(skill => skillLabels[skill] || skill).join(" · ")}</p>}
@@ -153,6 +191,7 @@ export function ShoppingChat({ onAdd, signedIn }: { onAdd: (item: Product, quant
         {pending && <p className="shopping-question">{pending}</p>}
         {busy && <p role="status" className="shopping-loading"><Sparkles size={17} aria-hidden /> Đang tra cứu…</p>}
         {cartNotice && <p role="status">{cartNotice} <a href="#/store/cart">Mở giỏ hàng</a></p>}
+        {memoryNotice && <p role="status">{memoryNotice}</p>}
         {error && <p role="alert">{error}</p>}
         <div ref={end} />
       </div>

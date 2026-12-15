@@ -63,7 +63,7 @@ flowchart TD
     B --> C[("Kho dữ liệu chung<br/>PostgreSQL")]
     C <--> D["Xử lý nghiệp vụ<br/>FastAPI"]
     D <--> E["Website mua sắm<br/>và trang quản trị"]
-    D <--> F["Trợ lý mua sắm AI"]
+    D <--> F["Trợ lý mua sắm AI<br/>Phiên RAM, sở thích đã xác nhận"]
     E --> G["Trợ lý quản trị AI"]
     G --> H["Người dùng xác nhận"]
     H --> I["OpenClaw<br/>Gọi công cụ được phép"]
@@ -135,7 +135,7 @@ Ví dụ, một chai 350 ml và một chai 500 ml không được coi là cùng 
 
 ### Kết quả xây dựng catalog
 
-Các số liệu dưới đây là mốc ghi nhận ngày 12/12/2026, không phải số đếm hiện tại:
+Checkpoint catalog từ các nguồn công khai, đối chiếu lại trên LIVE ngày 15/12/2026.
 
 | Chỉ số | Kết quả |
 |---|---:|
@@ -147,7 +147,7 @@ Các số liệu dưới đây là mốc ghi nhận ngày 12/12/2026, không ph�
 | Sản phẩm có thương hiệu | **116/118** |
 | Sản phẩm có danh mục | **113/118** |
 
-Trong đó, 98 mức giá bán có căn cứ được duyệt; 20 mức giá còn lại được bổ sung theo giả định có nhãn riêng để vận hành thử nghiệp vụ. Giá giả định không được tính là giá tự thu thập thành công. Dữ liệu kho và đơn hàng phục vụ minh họa được quản lý riêng với dữ liệu nguồn.
+**PORTFOLIO · MÔ PHỎNG.** LIVE công bố catalog tổng hợp từ nguồn công khai với 98 giá đã duyệt có căn cứ và 20 giá giả định được gắn nhãn. Tồn kho và đơn hàng minh họa được quản lý riêng. Website không thực hiện thanh toán hoặc giao hàng thương mại.
 
 Mã nguồn: [Collector](retailops/catalog/collect.py) · [Thu thập giá bán lẻ](retailops/catalog/retail_prices.py) · [Đối chiếu nguồn giá](docs/VIETNAM_PRICE_COVERAGE_2026-12-11.md) · [Nhật ký dữ liệu](docs/PROGRESS.md).
 
@@ -229,100 +229,72 @@ Mã nguồn: [Shopping retrieval](retailops/store/shopping_retrieval.py) · [Tà
 
 ### 3.1. Cá nhân hóa trợ lý và tối ưu bộ nhớ
 
-**Mục tiêu:** giúp AI hiểu khách đang cần gì trong cuộc trò chuyện và ghi nhớ những sở thích khách muốn lưu cho lần mua sau, mà không làm chi phí lưu trữ và xử lý tăng theo toàn bộ lịch sử tin nhắn.
+Khi khách hỏi tiếp “Món đó còn hàng không?”, trợ lý cần nhớ sản phẩm vừa tra. Khi khách quay lại sau lần đăng xuất, trợ lý chỉ cần những sở thích họ đã chọn lưu. RetailOps hỗ trợ cả hai tình huống để khách bớt phải nhắc lại, đồng thời giữ quyền kiểm soát dữ liệu mua sắm.
 
-#### Hai cách cá nhân hóa hiện tại
+![Hai tầng bộ nhớ của trợ lý](docs/images/memory-flow.svg)
 
-![Hai luồng cá nhân hóa: tin nhắn và sở thích](docs/images/memory-flow.svg)
-
-| Theo tin nhắn (ngắn hạn) | Theo sở thích (dài hạn) |
+| Theo phiên | Theo tài khoản |
 |---|---|
-| Áp dụng cả khách vãng lai và thành viên. | Áp dụng tài khoản đã chủ động bật bộ nhớ. |
-| Hiểu câu hỏi hiện tại và câu hỏi nối tiếp; ghi nhớ có giới hạn sản phẩm, chủ đề, ngân sách trong RAM. | Lưu ID sản phẩm yêu thích trong PostgreSQL; đăng nhập lại vẫn còn. |
-| Ví dụ: hỏi tìm nước dưới 20.000đ, rồi hỏi “Món đó còn hàng không?”. | Ví dụ: lưu trà ô long, sau đó bấm gợi ý theo sở thích với ngân sách 30.000đ. |
-| Hết hạn sau 30 phút không hoạt động, giới hạn 256 phiên; đổi phiên đăng nhập sẽ tách ngữ cảnh. | Tối đa 20 sở thích, đọc 5 mục gần đây, trả tối đa 5 gợi ý. Khách có quyền xóa hoặc tắt. |
+| RAM giữ ngữ cảnh ngắn hạn cho khách vãng lai và thành viên. | Khách bật bộ nhớ để lưu tối đa 20 sản phẩm yêu thích và 20 sở thích từ hội thoại. |
+| Hết hạn sau 30 phút không hoạt động, tối đa 256 phiên. Đăng nhập hoặc đổi tài khoản bắt đầu ngữ cảnh riêng. | PostgreSQL lưu danh mục, sản phẩm, thương hiệu hoặc ngân sách dưới dạng cấu trúc sau khi khách xác nhận. Khách có thể từ chối, xóa từng mục, xóa tất cả hoặc tắt. |
 
-Hiện hai luồng hoạt động riêng: ô chat hiểu yêu cầu và ngữ cảnh phiên; nút gợi ý cá nhân sử dụng sở thích đã lưu. **Chưa tự học hoặc ghi nhớ nhu cầu từ tin nhắn qua các phiên, chưa kết hợp bộ nhớ dài hạn vào mọi câu chat.**
+![Luồng xác nhận sở thích và sử dụng sau khi đăng nhập lại](docs/images/memory-conversation-roadmap.svg)
 
-#### Bài toán mở rộng: càng nhiều khách, bộ nhớ càng lớn
+Ví dụ, khách nhắn “Tôi thường mua trà ô long dưới 30.000đ, hãy nhớ” rồi xác nhận. Sau khi đăng nhập lại, “Gợi ý đồ uống” dùng sở thích đã lưu; “Tìm cà phê dưới 20.000đ” chuyển sang yêu cầu mới. Gợi ý ghi rõ sở thích đã dùng và đọc giá, tồn từ catalog hiện hành.
 
-Nếu vector hóa mọi tin nhắn của từng khách, dung lượng, chi phí tạo vector và thời gian truy xuất sẽ tăng theo số lượt hội thoại. Giải pháp là dùng chung vector sản phẩm và chỉ lưu những liên kết cần thiết cho từng tài khoản.
+#### Tối ưu truy xuất
 
-![Nhiều tài khoản dùng chung kho vector sản phẩm](docs/images/memory-shared-vectors.svg)
+![Một vector dùng chung cho mỗi sản phẩm](docs/images/memory-shared-vectors.svg)
 
-Sản phẩm được biểu diễn bằng một vector 384 chiều do E5 ONNX tạo từ tên, thương hiệu, danh mục và quy cách. PostgreSQL lưu vector dùng chung dạng `real[]`; NumPy tính độ gần nghĩa. Mỗi tài khoản chỉ lưu liên kết tới sản phẩm mình đã chọn. Giá và tồn luôn đọc từ catalog hiện hành.
-
-![So sánh dung lượng vector theo hai giả định](docs/images/memory-storage-comparison.svg)
-
-*Biểu đồ 98% là ước tính lý thuyết khi giảm 500 xuống 10 vector mỗi người, không phải kết quả đo của hệ thống. Thiết kế thực tế còn tránh nhân bản vector catalog theo khách.*
-
-| Giải pháp tối ưu | Lợi ích |
-|---|---|
-| RAM cache có thời hạn và giới hạn phiên | Giải phóng bộ nhớ khi khách không còn hoạt động. |
-| Vector dùng chung, chống trùng liên kết | Không tạo lại vector sản phẩm cho mỗi khách hoặc mỗi lần lưu. |
-| Tạo vector theo lô 16, so sánh hash trước khi cập nhật | Chỉ xử lý sản phẩm mới hoặc có nội dung thay đổi. |
-| Chỉ đọc 5 sở thích gần đây, tối đa 1.000 ứng viên, trả 5 kết quả | Giới hạn công việc và lượng dữ liệu mỗi lượt. |
-| Gợi ý cá nhân chạy local, không gọi LLM | Giảm chi phí gọi API và không cần encode mới khi gợi ý. |
-| Quyền lưu tự nguyện, xác thực theo tài khoản | Hạn chế thu thập dữ liệu, không đọc sở thích của tài khoản khác. |
-
-#### Kết quả đo và giới hạn
-
-| LIVE · 15/12/2026 | Kết quả nghiệm thu |
-|---|---:|
-| Vector catalog dùng chung | **118/118** |
-| Dung lượng bảng vector (gồm index và TOAST) | **288 KiB** |
-| Tạo 118 vector sau khi nạp model | **4,254 giây** |
-| Refresh khi catalog không đổi | **0,026 giây / 0 vector mới** |
-| Gợi ý qua frontend proxy (5 lượt tuần tự) | **68–87 ms** |
-
-![Biểu đồ P95 theo số request đồng thời](docs/images/memory-latency-benchmark.svg)
-
-Ở 1.000 SKU, P95 với một request giảm từ 302,89 ms xuống 253,54 ms (**16,3%**) sau khi tối ưu truy vấn vector. Tuy nhiên, khi tăng đến 8 request đồng thời, P95 đạt 1.208,67 ms; throughput khoảng 6,7 request/giây. Đây là điểm cần đo lại nếu tải tăng. Chưa sử dụng pgvector hoặc Redis trên LIVE; chỉ bổ sung khi số đo cho thấy cần thiết.
-
-Nguồn số liệu: [Nghiệm thu LIVE, benchmark TEST, CPU/RAM và cách đo](docs/PERSONALIZED_MEMORY.md). Dữ liệu nghiệp vụ LIVE phục vụ portfolio mô phỏng.
-
-#### Hướng mở rộng: cá nhân hóa từ tin nhắn qua nhiều phiên
-
-![Đề xuất bộ nhớ từ nội dung hội thoại](docs/images/memory-conversation-roadmap.svg)
-
-Ngoài việc khách bấm lưu sản phẩm, hướng mở rộng là nhận diện sở thích hoặc ngân sách mua sắm mà khách nói rõ trong hội thoại, đề nghị khách xác nhận trước khi lưu, rồi lấy các mục phù hợp để hỗ trợ câu hỏi sau này. Ví dụ khách nói “Tôi thường mua trà ô long dưới 30.000đ” và đồng ý lưu; lần sau trợ lý có thể gợi ý theo thông tin đó. Nếu khách hỏi cà phê dưới 20.000đ, yêu cầu mới phải được ưu tiên.
-
-Để tránh tốn tài nguyên, chỉ lưu dữ liệu đã tóm tắt và được đồng ý; ngân sách, danh mục, thương hiệu dùng SQL, chỉ dùng vector cho nội dung cần tìm theo nghĩa. Gộp thông tin trùng, giới hạn bộ nhớ và số mục truy xuất; không vector hóa toàn bộ chat, không lưu thông tin nhạy cảm hoặc suy đoán ngầm về khách. **Đây là hướng phát triển, chưa nằm trong bản LIVE hiện tại.**
-
-#### Giao diện và minh chứng thực tế
+Trợ lý dùng SQL cho sở thích từ hội thoại. Gợi ý từ sản phẩm yêu thích dùng E5 ONNX và NumPy trên vector catalog chung. Refresh xử lý sản phẩm mới hoặc đổi metadata theo lô 16. Khi gợi ý, PostgreSQL lọc vector theo hash và phiên bản model, API đọc dữ liệu nhị phân và tính cosine theo lô. Hai đường gợi ý chạy local, không gọi LLM hoặc tạo vector mới.
 
 <details>
-<summary>Bộ nhớ phiên khách · PORTFOLIO · MÔ PHỎNG</summary>
+<summary>Giả định về dung lượng vector</summary>
+
+![Dự toán dung lượng và số đo checkpoint](docs/images/memory-storage-comparison.svg)
+
+Mức giảm 98% minh họa giả định 500 xuống 10 vector mỗi khách. Tại checkpoint LIVE, bảng 118 vector dùng chung chiếm 288 KiB, gồm index và TOAST.
+
+</details>
+
+#### Kết quả và minh chứng
+
+![So sánh P95 trước và sau trên cùng fixture](docs/images/memory-latency-benchmark.svg)
+
+Trên fixture 1.000 SKU ở 8 request đồng thời, P95 giảm từ **1.114,76 ms** xuống **563,16 ms**, throughput tăng từ **7,12** lên **14,83 request/giây**. Hai phiên bản trả cùng danh sách gợi ý trong bộ đo. [Cấu hình, P50/P95, CPU/RAM và giới hạn tải](docs/PERSONALIZED_MEMORY.md#đo-so-sánh-issue-30).
+
+<details>
+<summary>Bộ nhớ phiên khách</summary>
 
 ![Khách hỏi tiếp về tồn của sản phẩm vừa tra trong cùng phiên](docs/images/25-guest-memory.webp)
 
 </details>
 
 <details>
-<summary>Bật bộ nhớ cá nhân · PORTFOLIO · MÔ PHỎNG</summary>
+<summary>Bật bộ nhớ cá nhân</summary>
 
-![Tài khoản đăng nhập có thể chủ động bật bộ nhớ cá nhân](docs/images/26-personalized-memory.webp)
-
-</details>
-
-<details>
-<summary>Gợi ý theo sở thích · PORTFOLIO · MÔ PHỎNG</summary>
-
-![Gợi ý cá nhân hóa trong ngân sách 30.000 VND với giá và tồn từ catalog LIVE](docs/images/27-personalized-recommendation.webp)
+![Tài khoản đăng nhập chủ động bật bộ nhớ cá nhân](docs/images/26-personalized-memory.webp)
 
 </details>
 
 <details>
-<summary>Quản lý sở thích trên mobile · PORTFOLIO · MÔ PHỎNG</summary>
+<summary>Gợi ý theo sở thích</summary>
 
-![Danh sách 20 sở thích cuộn riêng và ô nhập chat còn thấy trên mobile](docs/images/28-memory-management.webp)
+![Gợi ý từ sản phẩm yêu thích trong ngân sách 30.000 VND](docs/images/27-personalized-recommendation.webp)
 
 </details>
 
 <details>
-<summary>Thông tin truy xuất · PORTFOLIO · MÔ PHỎNG</summary>
+<summary>Quản lý sở thích trên mobile</summary>
 
-![Thông tin tra cứu hiển thị số sở thích đã đọc, NumPy và chế độ xử lý local](docs/images/29-memory-retrieval-evidence.webp)
+![Vùng quản lý sở thích và ô nhập chat trên mobile](docs/images/28-memory-management.webp)
+
+</details>
+
+<details>
+<summary>Thông tin truy xuất</summary>
+
+![Thông tin tra cứu ở checkpoint sản phẩm yêu thích](docs/images/29-memory-retrieval-evidence.webp)
 
 </details>
 

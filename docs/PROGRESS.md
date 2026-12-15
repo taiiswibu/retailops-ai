@@ -1,3 +1,9 @@
+## Conversation Memory · Issue #30 · 15/12/2026
+
+- **DONE — chức năng và dữ liệu:** Migration 021 tách sở thích hội thoại khỏi sản phẩm yêu thích. `/support` nhận đề xuất, xác nhận và gợi ý theo phiên/tài khoản, với giá/tồn từ catalog. Dashboard và storefront chuyển ghi chú portfolio xuống footer.
+- **DONE — benchmark TEST:** Cùng fixture 1.000 SKU, ở 8 request đồng thời P50/P95 giảm từ 877,56/1.114,76 xuống 494,99/563,16 ms, throughput 7,12 → 14,83 request/giây. Thứ tự gợi ý khớp, 0 lần gọi LLM hoặc encode. [Phương pháp, CPU/RAM và giới hạn](PERSONALIZED_MEMORY.md#đo-so-sánh-issue-30).
+- **DONE — backup và phục hồi thử:** `pg_dump -Fc` và `pg_restore --single-transaction --exit-on-error` PASS. Khôi phục trong fixture tạm, áp dụng thử 021, hash dữ liệu bảo vệ khớp qua cả hai bước. [Chi tiết và rollback](PERSONALIZED_MEMORY.md#vận-hành-và-rollback-issue-30).
+
 ## Personalized Shopping Memory · 15/12/2026
 
 - **DONE — TEST:** PR #29 từ `b6401e2`. Migration 020 chạy trong fixture PostgreSQL 16.16. `python scripts/test_suite.py` PASS 229 test. Chrome 390×600 PASS phiên khách, opt-in, hai tài khoản, đăng nhập lại, giới hạn giao diện 20 mục, xóa và tắt bộ nhớ. Build TypeScript/Vite PASS, 6 formatter và 9 QA contract PASS.
@@ -562,4 +568,3 @@
 - Restore catalog trước lượt duyệt giá tham chiếu gần nhất vào `retailops_test_restore_catalog_1211` bằng `pg_restore --exit-on-error`. Kiểm tra thấy 118 SKU, 34 giá tham chiếu, 100 ảnh, 70 quy cách và 0 giá bán đúng mốc backup. Đây là phép thử bản sao catalog. Bản sao để chạy Playwright chứa catalog của mốc 47 giá tham chiếu.
 - Master `RetailOpsDay3Master` đối chiếu theo tên node, connection và credential type. Graph 86 node phục hồi các nhánh báo cáo, Browser QA, giám sát lỗi và timeout 240 giây. Dùng node Groq native và credential hiện hành. Restore SQLite trên bản sao qua `integrity_check` rồi import/publish thử trước khi cập nhật runtime cùng workflow ID. Sau publish, 4/4 lịch disabled. Ba credential, quyền sở hữu Master, 41 execution cũ và dữ liệu execution có SHA giống bản backup. Webhook catalog post-publish execution 42 thành công. Job `25b6649b-9974-4c84-a165-2d61a4010c13` đạt `ready`, 6 request, 1 observation trùng barcode đã có tham chiếu. Browser QA và báo cáo trên graph phục hồi còn cần nghiệm thu execution riêng.
 - Lượt đối chiếu nhãn tiếp theo công bố 11 revision trong review `02f5daf5-4084-4ec6-be95-1a74616dcaac`. Bổ sung 11 danh mục, 4 thương hiệu và quy cách Tipo 39 g dựa trên ảnh ghi đúng SHA của revision công bố. Kiểm lại bốn URL ảnh timeout ở lượt đầu, tổng **102/102 tải và giải mã được**. Playwright LIVE thấy hai ảnh mới tải được. Catalog hiện có 47 giá tham chiếu, 102 ảnh, 74 quy cách, 115 tên Việt, 115 thương hiệu, 113 danh mục trên 118 sản phẩm. Còn thiếu **71 giá tham chiếu, 16 ảnh, 44 quy cách, 3 tên Việt, 3 thương hiệu và 5 danh mục**. GitHub CI backend và frontend PASS tại `d4a80c9`. Lượt tiếp theo chỉ cập nhật script đối chiếu dữ liệu và bằng chứng này.
-
