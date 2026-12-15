@@ -18,6 +18,7 @@ from pydantic import ConfigDict, Field, StringConstraints, ValidationError
 from retailops.automation import providers
 from retailops.commerce.auth import Input, STORE_AUTH, digest, session_account
 from retailops.store.catalog import search
+from retailops.store import shopping_scope
 from retailops.store.shopping_skills import registry
 from retailops.store.shopping_skills.product_search import tools as product_search
 from retailops.store.shopping_skills.budget_planner import tools as budget_planner
@@ -294,6 +295,8 @@ def confident(message, routed, items, maximum, context):
             return True
         if re.fullmatch(r'(?:off-|test-)[\w-]+|\d{8,14}', query, re.I):
             return True
+        if maximum is not None and folded(query) in shopping_scope.DRINK:
+            return True
         return direct_match(query, items) and not any(w in q for w in (
             'nen ', 'phu hop', 'goi y', 'khong muon', 'khong thich', 're nhat',
             'mua gi', 'chon gi', 'hay hon', 'mon nao'))
@@ -344,7 +347,7 @@ def model_route(planned, previous, maximum):
 
 
 def answer(db, message, maximum, context, account, call=None):
-    from retailops.store import shopping_agent, shopping_scope
+    from retailops.store import shopping_agent
 
     start = perf_counter()
     q = normalize(message)
@@ -592,6 +595,9 @@ def answer(db, message, maximum, context, account, call=None):
                 label = {'food':'đồ ăn', 'quick_food':'đồ ăn nhanh hoặc ăn nhẹ', 'drink':'đồ uống', 'soda':'nước ngọt'}[scope]
                 cap = f' trong khoảng {minimum:,}–{maximum:,} đ' if minimum is not None else (f' không quá {maximum:,} đ' if maximum is not None else '')
                 chunks.append(f'Mình chưa tìm thấy {label} đang mua được{cap}. Bạn muốn đổi ngân sách hay mở rộng sang nhóm hàng khác?')
+            elif intent == 'search' and certain and maximum is not None and folded(query) in shopping_scope.DRINK:
+                cap = f'{maximum:,}'.replace(',', '.')
+                chunks.append(f'Mình chưa tìm thấy {query} trong catalog với giá tối đa {cap} đ.')
             else:
                 chunks.append('Mình chưa tìm thấy sản phẩm phù hợp với yêu cầu này. Bạn có thể nói rõ hơn về món, thương hiệu hoặc ngân sách không?')
         if result['agent_status'] == 'limited' and not certain:

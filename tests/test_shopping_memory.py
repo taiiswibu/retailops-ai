@@ -207,6 +207,9 @@ async def test_conversation_confirm_recall_override_and_forget(operating, monkey
         reply = await ask(buyer, "Tìm cà phê dưới 20.000đ")
         assert reply["budget_vnd"] == 20000 and "personalization" not in reply
         assert [line["id"] for line in reply["items"]] == [coffee]
+        reply = await ask(buyer, "Tìm cà phê dưới 10.000đ")
+        assert not reply["items"] and "personalization" not in reply
+        assert "cà phê" in reply["answer"] and "10.000" in reply["answer"] and not reply["attempts"]
         assert "personalization" not in await ask(buyer, "Gợi ý đồ uống dưới 10.000đ")
         assert "personalization" not in await ask(other, "Gợi ý đồ uống")
         assert "personalization" not in await ask(buyer, "Đơn của tôi")
