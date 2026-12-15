@@ -85,3 +85,12 @@ docker compose -p retailops_ai -f compose.yaml -f compose.automation.yaml exec -
 NumPy tính cosine trực tiếp trên tập ứng viên hữu hạn và tải vector hợp lệ về tiến trình API. Khi ứng viên hoặc lưu lượng tăng, cần đo lại độ trễ, lưu lượng truyền giữa PostgreSQL và API và khả năng bao phủ SKU. Giới hạn refresh và truy xuất hiện tại là 1.000 SKU. pgvector là phương án mở rộng cần benchmark riêng. Độ phù hợp với khách thực cần được đánh giá bằng dữ liệu có sự đồng ý.
 
 Nếu phải rollback ứng dụng, quay về source ổn định trước feature ở `019ce19` và dùng lại đúng cấu hình LIVE. Build lại frontend và chỉ thay container API trên stack hiện có, kiểm tra lại health, catalog và đăng nhập. Giữ các bảng 020 để bảo toàn lựa chọn khách đã lưu. Archive trên là điểm phục hồi dữ liệu khi có sự cố PostgreSQL. Bước phục hồi vào database cần xác minh riêng trước khi phục hồi đè LIVE.
+
+## Hướng mở rộng: bộ nhớ từ hội thoại qua nhiều phiên (đề xuất)
+
+Bản hiện tại ghi nhớ có cấu trúc trong RAM theo phiên (cả guest và thành viên), còn PostgreSQL chỉ lưu liên kết sản phẩm mà thành viên chủ động chọn. API chat không đọc sở thích dài hạn; API recommendations không đọc tin nhắn. Để cá nhân hóa theo hội thoại qua nhiều lần đăng nhập, đề xuất mở rộng riêng, chưa triển khai hoặc đo tải.
+
+- Opt-in theo tài khoản; chỉ đề xuất lưu nhu cầu mua sắm được nói rõ (danh mục, thương hiệu, ngân sách thường dùng). Yêu cầu xác nhận riêng trước khi ghi; không suy diễn hồ sơ nhạy cảm, không lưu raw chat hoặc thông tin nhận hàng.
+- Ưu tiên trường có cấu trúc trong PostgreSQL, gộp theo loại và giá trị đã chuẩn hóa. Có giới hạn riêng cho bộ nhớ hội thoại (ví dụ 10–20 mục ban đầu), thời hạn xem xét lại và quyền xem/sửa/xóa. Chỉ tạo vector nếu cần tìm theo nghĩa, dùng model hiện có, không encode lại mục không đổi.
+- Khi xử lý chat, ưu tiên yêu cầu hiện tại và điều kiện bắt buộc; chỉ đọc 3–5 mục liên quan của chính tài khoản khi hữu ích. Không lấy toàn bộ lịch sử hoặc gửi bộ nhớ riêng đến provider mặc định. Local fast path vẫn được ưu tiên; không thay đổi đường đơn hàng hoặc quyền nghiệp vụ.
+- Kiểm thử đồng ý/từ chối, xóa/tắt, logout/login, cách ly tài khoản, mâu thuẫn ngân sách, giới hạn đồng thời, fallback, độ phù hợp và P95 ở tải đại diện trước khi đưa vào LIVE. Không dùng benchmark hiện tại làm bằng chứng cho tính năng chưa triển khai.

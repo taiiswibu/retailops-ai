@@ -219,7 +219,7 @@ flowchart TD
 <details>
 <summary>Chi tiết kỹ thuật Hybrid RAG và giao diện trợ lý</summary>
 
-Hệ thống dùng multilingual-e5-small để chuyển văn bản thành vector 384 chiều, ONNX Runtime để chạy mô hình trên CPU, cosine similarity để so sánh độ gần nghĩa và RRF để kết hợp thứ hạng từ khóa/ngữ nghĩa. Các vector được cache trong RAM, không cần vector database riêng. Groq/Gemini hỗ trợ theo cấu hình; các câu hỏi phù hợp có đường trả lời local.
+Hệ thống dùng multilingual-e5-small để chuyển văn bản thành vector 384 chiều, ONNX Runtime để chạy mô hình trên CPU, cosine similarity để so sánh độ gần nghĩa và RRF để kết hợp thứ hạng từ khóa/ngữ nghĩa. Vector tìm kiếm Hybrid RAG được cache trong RAM; vector catalog cho gợi ý cá nhân được lưu chung trong PostgreSQL, không cần vector database riêng. Groq/Gemini hỗ trợ theo cấu hình; các câu hỏi phù hợp có đường trả lời local.
 
 ![Giao diện Shopping Assistant](docs/images/03-shopping-assistant.webp)
 
@@ -229,36 +229,67 @@ Mã nguồn: [Shopping retrieval](retailops/store/shopping_retrieval.py) · [Tà
 
 ### 3.1. Cá nhân hóa trợ lý và tối ưu bộ nhớ
 
-**Vấn đề:** nếu tạo vector cho mọi tin nhắn của mọi khách hàng, càng nhiều tài khoản thì CPU, RAM, dung lượng database và thời gian tìm kiếm càng tăng. Mục tiêu là ghi nhớ điều khách muốn lưu mà không nhân bản dữ liệu sản phẩm hoặc lưu toàn bộ hội thoại.
+**Mục tiêu:** giúp AI hiểu khách đang cần gì trong cuộc trò chuyện và ghi nhớ những sở thích khách muốn lưu cho lần mua sau, mà không làm chi phí lưu trữ và xử lý tăng theo toàn bộ lịch sử tin nhắn.
 
-```mermaid
-flowchart TD
-    A["Khách dùng trợ lý"] --> B{"Đăng nhập và bật bộ nhớ?"}
-    B -->|Không| C["Bộ nhớ phiên RAM - 30 phút"]
-    B -->|Có| D["Lưu tối đa 20 sản phẩm yêu thích"]
-    D --> E["Đọc 5 sở thích gần đây"]
-    F[("Vector sản phẩm dùng chung - PostgreSQL")] --> G["So sánh độ phù hợp"]
-    E --> G
-    C --> H["Hybrid RAG hiện có"]
-    G --> I["Kiểm tra giá và tồn từ SQL"]
-    H --> I
-    I --> J["Trả kết quả phù hợp"]
-```
+#### Hai cách cá nhân hóa hiện tại
 
-**Giải pháp giai đoạn đầu:** khách chưa đăng nhập vẫn dùng cache phiên. Khách đăng nhập có thể bật bộ nhớ, lưu sản phẩm yêu thích ngay trên thẻ gợi ý, xem/xóa từng mục hoặc tắt và xóa toàn bộ. Không tự lưu câu chat, lịch sử đơn hoặc tạo hồ sơ ngầm. Nhánh gợi ý cá nhân chỉ chạy khi khách bấm yêu cầu; không thay đổi câu trả lời tra giá, so sánh hoặc đơn hàng.
+![Hai luồng cá nhân hóa: tin nhắn và sở thích](docs/images/memory-flow.svg)
 
-| Khó khăn | Quyết định tối ưu |
+| Theo tin nhắn (ngắn hạn) | Theo sở thích (dài hạn) |
 |---|---|
-| Bộ nhớ tăng theo số tin nhắn | Chỉ lưu lựa chọn rõ ràng; tối đa 20 liên kết/tài khoản, không lưu raw chat. |
-| Vector bị nhân bản theo khách | Một vector 384 chiều cho mỗi sản phẩm; sở thích chỉ chứa khóa sản phẩm. |
-| Tốn CPU khi nhiều khách hỏi | Tạo vector theo lô 16 bằng công việc refresh riêng, chỉ xử lý nội dung thay đổi; không encode khi gợi ý cá nhân. |
-| Truy xuất quá nhiều | Lấy tối đa 5 sở thích gần đây, tối đa 1.000 ứng viên catalog, trả tối đa 5 sản phẩm. |
-| Giá/tồn thay đổi | Luôn lọc giá/ngân sách/tồn hiện hành trước khi xếp hạng; bỏ vector metadata đã cũ. |
-| Chi phí LLM | Gợi ý cá nhân xử lý local, không gọi LLM. |
-| Bảo mật | Lấy customer ID từ session xác thực; không nhận ID khách từ client; bật tự nguyện, xóa được. |
-| Chi phí hạ tầng | LIVE dùng PostgreSQL `real[]` và NumPy để tính cosine. Có thể đánh giá pgvector khi catalog hoặc tải đồng thời tăng. |
+| Áp dụng cả khách vãng lai và thành viên. | Áp dụng tài khoản đã chủ động bật bộ nhớ. |
+| Hiểu câu hỏi hiện tại và câu hỏi nối tiếp; ghi nhớ có giới hạn sản phẩm, chủ đề, ngân sách trong RAM. | Lưu ID sản phẩm yêu thích trong PostgreSQL; đăng nhập lại vẫn còn. |
+| Ví dụ: hỏi tìm nước dưới 20.000đ, rồi hỏi “Món đó còn hàng không?”. | Ví dụ: lưu trà ô long, sau đó bấm gợi ý theo sở thích với ngân sách 30.000đ. |
+| Hết hạn sau 30 phút không hoạt động, giới hạn 256 phiên; đổi phiên đăng nhập sẽ tách ngữ cảnh. | Tối đa 20 sở thích, đọc 5 mục gần đây, trả tối đa 5 gợi ý. Khách có quyền xóa hoặc tắt. |
 
-**LIVE · PORTFOLIO · MÔ PHỎNG.** Migration 020 hoạt động trên PostgreSQL 16.16. E5 ONNX tạo 118 vector catalog, chiếm 294.912 byte gồm bảng, index và TOAST. Lượt đầu xử lý 118 mục trong 8 lô và 4,254 giây sau khi nạp model. Lượt tiếp theo quét 118 mục trong 0,026 giây và cập nhật 0 vector. Khi metadata đổi, hệ thống bỏ vector có hash cũ. Nếu thiếu vector hợp lệ, gợi ý tiếp bằng sản phẩm, thương hiệu và danh mục. [Vận hành, nghiệm thu và giới hạn](docs/PERSONALIZED_MEMORY.md).
+Hiện hai luồng hoạt động riêng: ô chat hiểu yêu cầu và ngữ cảnh phiên; nút gợi ý cá nhân sử dụng sở thích đã lưu. **Chưa tự học hoặc ghi nhớ nhu cầu từ tin nhắn qua các phiên, chưa kết hợp bộ nhớ dài hạn vào mọi câu chat.**
+
+#### Bài toán mở rộng: càng nhiều khách, bộ nhớ càng lớn
+
+Nếu vector hóa mọi tin nhắn của từng khách, dung lượng, chi phí tạo vector và thời gian truy xuất sẽ tăng theo số lượt hội thoại. Giải pháp là dùng chung vector sản phẩm và chỉ lưu những liên kết cần thiết cho từng tài khoản.
+
+![Nhiều tài khoản dùng chung kho vector sản phẩm](docs/images/memory-shared-vectors.svg)
+
+Sản phẩm được biểu diễn bằng một vector 384 chiều do E5 ONNX tạo từ tên, thương hiệu, danh mục và quy cách. PostgreSQL lưu vector dùng chung dạng `real[]`; NumPy tính độ gần nghĩa. Mỗi tài khoản chỉ lưu liên kết tới sản phẩm mình đã chọn. Giá và tồn luôn đọc từ catalog hiện hành.
+
+![So sánh dung lượng vector theo hai giả định](docs/images/memory-storage-comparison.svg)
+
+*Biểu đồ 98% là ước tính lý thuyết khi giảm 500 xuống 10 vector mỗi người, không phải kết quả đo của hệ thống. Thiết kế thực tế còn tránh nhân bản vector catalog theo khách.*
+
+| Giải pháp tối ưu | Lợi ích |
+|---|---|
+| RAM cache có thời hạn và giới hạn phiên | Giải phóng bộ nhớ khi khách không còn hoạt động. |
+| Vector dùng chung, chống trùng liên kết | Không tạo lại vector sản phẩm cho mỗi khách hoặc mỗi lần lưu. |
+| Tạo vector theo lô 16, so sánh hash trước khi cập nhật | Chỉ xử lý sản phẩm mới hoặc có nội dung thay đổi. |
+| Chỉ đọc 5 sở thích gần đây, tối đa 1.000 ứng viên, trả 5 kết quả | Giới hạn công việc và lượng dữ liệu mỗi lượt. |
+| Gợi ý cá nhân chạy local, không gọi LLM | Giảm chi phí gọi API và không cần encode mới khi gợi ý. |
+| Quyền lưu tự nguyện, xác thực theo tài khoản | Hạn chế thu thập dữ liệu, không đọc sở thích của tài khoản khác. |
+
+#### Kết quả đo và giới hạn
+
+| LIVE · 15/12/2026 | Kết quả nghiệm thu |
+|---|---:|
+| Vector catalog dùng chung | **118/118** |
+| Dung lượng bảng vector (gồm index và TOAST) | **288 KiB** |
+| Tạo 118 vector sau khi nạp model | **4,254 giây** |
+| Refresh khi catalog không đổi | **0,026 giây / 0 vector mới** |
+| Gợi ý qua frontend proxy (5 lượt tuần tự) | **68–87 ms** |
+
+![Biểu đồ P95 theo số request đồng thời](docs/images/memory-latency-benchmark.svg)
+
+Ở 1.000 SKU, P95 với một request giảm từ 302,89 ms xuống 253,54 ms (**16,3%**) sau khi tối ưu truy vấn vector. Tuy nhiên, khi tăng đến 8 request đồng thời, P95 đạt 1.208,67 ms; throughput khoảng 6,7 request/giây. Đây là điểm cần đo lại nếu tải tăng. Chưa sử dụng pgvector hoặc Redis trên LIVE; chỉ bổ sung khi số đo cho thấy cần thiết.
+
+Nguồn số liệu: [Nghiệm thu LIVE, benchmark TEST, CPU/RAM và cách đo](docs/PERSONALIZED_MEMORY.md). Dữ liệu nghiệp vụ LIVE phục vụ portfolio mô phỏng.
+
+#### Hướng mở rộng: cá nhân hóa từ tin nhắn qua nhiều phiên
+
+![Đề xuất bộ nhớ từ nội dung hội thoại](docs/images/memory-conversation-roadmap.svg)
+
+Ngoài việc khách bấm lưu sản phẩm, hướng mở rộng là nhận diện sở thích hoặc ngân sách mua sắm mà khách nói rõ trong hội thoại, đề nghị khách xác nhận trước khi lưu, rồi lấy các mục phù hợp để hỗ trợ câu hỏi sau này. Ví dụ khách nói “Tôi thường mua trà ô long dưới 30.000đ” và đồng ý lưu; lần sau trợ lý có thể gợi ý theo thông tin đó. Nếu khách hỏi cà phê dưới 20.000đ, yêu cầu mới phải được ưu tiên.
+
+Để tránh tốn tài nguyên, chỉ lưu dữ liệu đã tóm tắt và được đồng ý; ngân sách, danh mục, thương hiệu dùng SQL, chỉ dùng vector cho nội dung cần tìm theo nghĩa. Gộp thông tin trùng, giới hạn bộ nhớ và số mục truy xuất; không vector hóa toàn bộ chat, không lưu thông tin nhạy cảm hoặc suy đoán ngầm về khách. **Đây là hướng phát triển, chưa nằm trong bản LIVE hiện tại.**
+
+#### Giao diện và minh chứng thực tế
 
 <details>
 <summary>Bộ nhớ phiên khách · PORTFOLIO · MÔ PHỎNG</summary>
@@ -294,8 +325,6 @@ flowchart TD
 ![Thông tin tra cứu hiển thị số sở thích đã đọc, NumPy và chế độ xử lý local](docs/images/29-memory-retrieval-evidence.webp)
 
 </details>
-
-**Số đo TEST.** Tại 1.000 SKU, bảng vector dùng 2.138.112 byte gồm index và TOAST, dùng chung cho 40 liên kết của 8 tài khoản. Refresh thêm 500 vector trong 5,940 giây và lần chạy lại cập nhật 0 vector trong 0,033 giây. Với một request đồng thời, P50/P95 gợi ý là 213,67/253,54 ms. Với 8 request đồng thời, P50/P95 là 898,21/1.208,67 ms. Không có request LLM hoặc lượt encode trên đường gợi ý trong benchmark.
 
 ### 4. Admin Copilot — trợ lý quản trị bằng AI
 
