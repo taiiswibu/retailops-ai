@@ -147,8 +147,6 @@ Checkpoint catalog từ các nguồn công khai, đối chiếu lại trên LIVE
 | Sản phẩm có thương hiệu | **116/118** |
 | Sản phẩm có danh mục | **113/118** |
 
-**PORTFOLIO · MÔ PHỎNG.** LIVE công bố catalog tổng hợp từ nguồn công khai với 98 giá đã duyệt có căn cứ và 20 giá giả định được gắn nhãn. Tồn kho và đơn hàng minh họa được quản lý riêng. Website không thực hiện thanh toán hoặc giao hàng thương mại.
-
 Mã nguồn: [Collector](retailops/catalog/collect.py) · [Thu thập giá bán lẻ](retailops/catalog/retail_prices.py) · [Đối chiếu nguồn giá](docs/VIETNAM_PRICE_COVERAGE_2026-12-11.md) · [Nhật ký dữ liệu](docs/PROGRESS.md).
 
 ## Các chức năng chính
