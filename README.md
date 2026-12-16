@@ -396,33 +396,225 @@ Khi catalog hoặc lưu lượng tăng, cần đo lại P95, throughput, CPU/RAM
 
 ### 4. Admin Copilot — trợ lý quản trị bằng AI
 
-Thay vì phải mở nhiều trang để kiểm tra website hoặc theo dõi báo cáo, nhân viên có thể nhập yêu cầu như **"Thử xem trang mua sắm có hoạt động bình thường không?"**
+**Bài toán:** Người quản lý phải mở nhiều màn hình để kiểm tra đơn hàng, kho, chất lượng catalog, tình trạng AI và các dịch vụ kỹ thuật. Khi có vấn đề, nhân viên còn phải tổng hợp số liệu, đối chiếu log và chuyển thông tin cho người phụ trách.
 
-Groq/Gemini giúp xác định yêu cầu thuộc nhóm công việc nào. Nhân viên xem đề xuất và xác nhận trước khi hệ thống thực hiện.
+**Giải pháp:** Xây dựng Admin Copilot làm điểm tiếp nhận yêu cầu quản trị bằng tiếng Việt. Trợ lý hiểu loại công việc, đề xuất phạm vi, gọi công cụ có sẵn thông qua OpenClaw và n8n, sau đó hiển thị kết quả có nguồn và trạng thái. AI hỗ trợ điều phối; số liệu và nghiệp vụ vẫn do backend kiểm soát.
+
+![Bốn nhóm công việc của Admin Copilot](docs/images/admin-copilot-capabilities.svg)
+
+#### 4.1. Các chức năng hiện có
+
+| Chức năng | Ví dụ yêu cầu | Kết quả cung cấp |
+|---|---|---|
+| Kiểm tra hệ thống | “Kiểm tra hệ thống giúp tôi” | Trạng thái OpenClaw, FastAPI, Storefront, PostgreSQL và n8n. |
+| Tạo báo cáo quản trị | “Tạo báo cáo quản trị” | Ba bản nháp Sales, Admin/Inventory và AI Operations trong kỳ mặc định 30 ngày. |
+| Kiểm thử website | “Thử xem trang mua sắm có hoạt động bình thường không?” | Kết quả Playwright theo từng chức năng, mã lượt QA và liên kết xem bằng chứng. |
+| Xem lịch sử Agent | “Xem lịch sử Agent” | Metadata các lượt chạy gần đây: loại Agent, thời điểm và trạng thái xử lý. |
+| Gửi báo cáo Telegram | “Gửi báo cáo Telegram” | Chuyển đến Approval Center để kiểm tra nội dung, phiên bản và nơi nhận; không tự gửi từ Copilot. |
+
+Bốn hàng đầu là bốn tác vụ thực thi của Copilot (`health`, `reporting`, `qa`, `recent`). Gửi Telegram là luồng phê duyệt riêng được liên kết từ giao diện. Copilot hiện không phải chatbot phân tích SQL tự do, không hỗ trợ tự chọn kỳ báo cáo tùy ý hay tự thực hiện nhiều tác vụ trong một câu hỏi. Agent Center có luồng lập báo cáo với kỳ tùy chọn riêng.
+
+![Giao diện Admin Copilot với các nhóm tác vụ và lịch sử](docs/images/07-admin-copilot.webp)
+
+#### 4.2. Kiến trúc xử lý một yêu cầu
 
 ```mermaid
 flowchart TD
-    A["Nhân viên yêu cầu kiểm tra website"] --> B["LLM nhận diện công việc"]
-    B --> C["Đề xuất kiểm thử website"]
-    C --> D{"Nhân viên xác nhận?"}
-    D -->|Không| E["Không thực thi"]
-    D -->|Có| F["Worker nhận công việc"]
-    F --> G["OpenClaw gọi công cụ kiểm thử"]
-    G --> H["n8n điều phối"]
-    H --> I["Playwright kiểm tra website"]
-    I --> J["Trả kết quả cho Admin Copilot"]
+    A["Yêu cầu tiếng Việt hoặc nút tác vụ"] --> B["FastAPI: kiểm tra quyền và phạm vi"]
+    B --> C{"Cách chọn tác vụ"}
+    C -->|Câu tự nhiên| D["LLM Groq/Gemini hoặc quy tắc dự phòng"]
+    D --> E["Hiển thị đề xuất"]
+    E --> F{"Nhân viên xác nhận?"}
+    F -->|Hủy| X["Không thực thi"]
+    F -->|Đồng ý| G["Lưu job vào PostgreSQL"]
+    C -->|Nút tác vụ cố định| G
+    G --> H["Worker Windows nhận job"]
+    H --> I["OpenClaw gọi tool được phép"]
+    I --> J{"Tác vụ"}
+    J --> K["Health: đọc trạng thái dịch vụ"]
+    J --> L["Reporting: n8n tạo ba báo cáo"]
+    J --> M["QA: n8n và Playwright"]
+    J --> N["Recent: đọc metadata Agent"]
+    K --> O["Lưu kết quả và bằng chứng"]
+    L --> O
+    M --> O
+    N --> O
+    O --> P["Admin Copilot hiển thị kết quả"]
+    L --> Q["Approval Center: duyệt báo cáo"]
+    Q --> R["Delivery: Telegram nếu được cấu hình"]
 ```
 
-![Admin Copilot thực thi Browser QA](docs/images/23-admin-copilot-browser-qa-result.webp)
+**Phân chia trách nhiệm:**
 
-*Lượt 14/12/2026 hiển thị định tuyến bằng Groq, OpenClaw Gateway và n8n Browser QA PASS. Các kiểm tra nhìn thấy trong ảnh đều PASS.*
+| Thành phần | Vai trò kỹ thuật |
+|---|---|
+| LLM | Hiểu ý định từ câu tự nhiên, trả đúng một mã tác vụ đã định nghĩa; không trực tiếp thực thi. |
+| FastAPI | Xác thực staff, kiểm tra đề xuất, giới hạn số lượt, tạo và kiểm chứng kết quả job. |
+| PostgreSQL | Lưu job, trạng thái, số liệu, phiên bản báo cáo và nhật ký. |
+| Windows worker | Nhận job đang chờ và thực hiện đúng nhánh được cấp phép. |
+| OpenClaw | Cầu nối gọi các công cụ đã đăng ký, không cho model truy cập shell/SQL tùy ý. |
+| n8n | Điều phối quy trình báo cáo và Browser QA; không thay thế backend tính số liệu. |
+| Playwright | Thực hiện kịch bản kiểm thử trình duyệt cố định. |
+
+Ví dụ, khi người dùng yêu cầu tạo báo cáo, Copilot không để LLM tự viết truy vấn database. Model chỉ chọn tác vụ `reporting`. Sau khi xác nhận, backend ghi job, worker gọi OpenClaw, OpenClaw yêu cầu n8n chạy workflow báo cáo. Kết quả là ba báo cáo có ID và execution ID để truy vết.
+
+#### 4.3. Báo cáo quản trị — từ dữ liệu đến quyết định
+
+Một yêu cầu báo cáo của Copilot tạo đồng thời ba bản nháp trong kỳ 30 ngày, theo múi giờ Asia/Ho_Chi_Minh. Mỗi báo cáo có số liệu, nguồn, thời điểm lập, vấn đề cần chú ý, đề xuất hành động và bộ phận phụ trách.
+
+![Ba nhóm báo cáo và vai trò của AI](docs/images/admin-copilot-reporting.svg)
+
+**A. Sales Agent — báo cáo bán hàng và đối soát**
+
+Mục tiêu là giúp quản lý biết nhóm đơn đang ở trạng thái nào, khoản tiền nào đã ghi nhận và vấn đề nào cần nhân viên xử lý.
+
+| Nhóm chỉ số | Nội dung và cách tính |
+|---|---|
+| Đơn hàng | Đếm đơn tạo trong kỳ, đơn chờ xử lý, hủy, hết hạn; phân nhóm theo trạng thái và ngày tạo. |
+| Tiền đã thu | Tổng số tiền và số chứng từ ghi nhận trong kỳ từ bảng payment receipts. |
+| Tiền chưa thu | Tổng giá trị và phí đã chấp nhận của đơn chưa paid, còn hiệu lực; loại đơn hủy/hết hạn. Đơn chờ phí đếm riêng. |
+| Sản phẩm bán chạy | Tối đa 5 SKU theo số lượng từ đơn completed, kèm giá trị dòng hàng. |
+| Vấn đề ưu tiên | Đơn chờ, hủy, hết hạn, chưa thu, chờ phí hoặc chứng từ cần đối soát; kèm người phụ trách. |
+
+**Nguồn:** `retail.orders`, `retail.order_items`, `retail.payment_receipts`.
+
+Ví dụ, khi phát hiện chứng từ cần đối soát, báo cáo chỉ ra nhóm việc và đề nghị quản lý thu ngân kiểm tra chứng từ. AI không tự thu tiền, hoàn tiền hay suy đoán nguyên nhân hủy đơn. Tiền thu không đồng nghĩa doanh thu kế toán; trạng thái đơn là hiện trạng của nhóm đơn tạo trong kỳ, không phải ảnh chụp tại ngày quá khứ.
+
+![Báo cáo đơn hàng và giá trị trên trang quản trị](docs/images/18-report-order-value.webp)
+
+*Ảnh minh chứng màn hình phân tích nghiệp vụ liên quan; không phải toàn bộ nội dung bản nháp Sales Agent.*
+
+**B. Admin Agent — báo cáo kho và chất lượng catalog**
+
+Mục tiêu là giúp quản lý kho và catalog xác định sản phẩm thiếu thông tin, hàng không đủ bán, lô cần kiểm tra và hàng đợi nghiệp vụ.
+
+| Nhóm chỉ số | Nội dung và cách xử lý |
+|---|---|
+| Chất lượng catalog | Tổng SKU, thiếu giá bán đã duyệt, thiếu ảnh, thiếu tên tiếng Việt. |
+| Tồn kho | SKU có tồn, hết hàng đủ bán, dưới ngưỡng tối thiểu; tồn thực tế, giữ hàng và đủ bán theo đơn vị. |
+| Hạn dùng | Lô hết hạn, cận hạn theo chính sách cấu hình và lô chưa ghi hạn dùng. |
+| Hàng đợi | Đơn bán chờ xử lý và đơn nhập chưa hoàn tất tại thời điểm lập. |
+| Ưu tiên xử lý | Liệt kê SKU/lô có vấn đề và đề xuất bộ phận kho, nhập hàng hoặc catalog kiểm tra. |
+
+**Nguồn:** `retail.inventory_balances`, `retail.batches`, `retail.inventory_policy`, sản phẩm/revision/giá đã duyệt và đơn hàng.
+
+Ví dụ, SKU có lượng đủ bán thấp hơn ngưỡng sẽ được đưa vào nhóm cần kiểm tra. Người quản lý đối chiếu nhu cầu và đơn mua trước khi quyết định nhập. Hệ thống không tự đặt hàng, giảm giá, xóa lô hay dự báo nhu cầu nhập từ một cảnh báo tồn.
+
+![Quản lý tồn kho và lượng hàng khả dụng](docs/images/05-inventory-management.webp)
+
+Kho và catalog là số liệu hiện trạng lúc lập báo cáo, không hồi tố theo kỳ 30 ngày. Không cộng các đơn vị khác nhau; lô thiếu hạn dùng không được mặc định là còn hạn. Admin Copilot tạo Admin report có thông tin kho, không gọi riêng workflow Inventory có nghiệp vụ xử lý giữ hàng hết hạn.
+
+**C. AI Operations Agent — báo cáo vận hành AI và dữ liệu**
+
+Mục tiêu là giúp kỹ thuật theo dõi AI có hoạt động ổn định không, điểm nào cần kiểm tra và pipeline dữ liệu có gặp lỗi hay không.
+
+| Nhóm chỉ số | Nội dung và cách diễn giải |
+|---|---|
+| Lượt sử dụng | Tổng agent runs, lượt chatbot, lượt thất bại, đang chạy và lượt fallback đã ghi nhận. |
+| Hiệu năng | Độ trễ trung bình và P95 từ duration được lưu. |
+| Provider/model | Số request, lỗi API/schema, độ trễ, input/output token và số lượt thiếu usage theo provider/model. |
+| Thu thập dữ liệu | Số crawl job, job lỗi và request đã ghi nhận. |
+| Workflow | Execution ID reporting n8n đã lưu, backend workflow events và telemetry native gateway. |
+| Ưu tiên xử lý | Kiểm tra lỗi provider, phân loại fallback, Agent thất bại hoặc job crawler lỗi. |
+
+**Nguồn:** `retail.agent_runs` và attempts, `open_catalog.crawl_runs`, `retail.workflow_events`, `retail.native_attempts`.
+
+Ví dụ, nếu provider trả lỗi, báo cáo đề xuất kiểm tra quota, timeout hoặc schema trước khi quyết định đổi model. Fallback có thể do chính sách local hoặc guardrail, không đồng nghĩa lỗi provider. Token chưa đo được để trống, không suy ra chi phí, quota còn lại hoặc tổng toàn bộ execution n8n.
+
+![Theo dõi Agent và các lượt xử lý](docs/images/19-agent-center.webp)
+
+#### 4.4. AI tham gia vào báo cáo như thế nào?
+
+```mermaid
+flowchart TD
+    A["n8n yêu cầu lập báo cáo"] --> B["SQL/Python đọc dữ liệu và tính KPI"]
+    B --> C["Snapshot evidence: số liệu, nguồn, kỳ và vấn đề"]
+    C --> D{"Provider AI khả dụng?"}
+    D -->|Có| E["LLM chọn tối đa 3 finding ID"]
+    D -->|Không hoặc lỗi| F["Ưu tiên theo quy tắc local"]
+    E --> G["Backend kiểm tra ID và schema"]
+    G -->|Hợp lệ| H["Dựng báo cáo từ evidence gốc"]
+    G -->|Không hợp lệ| F
+    F --> H
+    H --> I["Lưu báo cáo nháp, version, run ID và execution ID"]
+    I --> J["Quản lý xem, chỉnh sửa, trình duyệt"]
+    J --> K["Delivery sau phê duyệt"]
+```
+
+**Thiết kế quan trọng:** số liệu do SQL/Python tính, không do LLM sinh. Backend tạo danh sách finding có ID, số liệu, giải thích, hành động đề xuất và owner. Khi được cấu hình, LLM chỉ chọn tối đa ba finding có sẵn qua tool `read_report_findings`; không tự thêm KPI, viết SQL, tính lợi nhuận hay tạo số liệu. Nếu model lỗi hoặc bị giới hạn, báo cáo vẫn có thể được dựng bằng thứ tự ưu tiên local.
+
+- Snapshot dữ liệu đọc trong giao dịch repeatable read; lưu evidence và phiên bản nội dung để đối chiếu.
+- n8n prepare gắn khóa deterministic với execution ID và loại báo cáo; fingerprint kiểm tra snapshot trước khi lưu, replay không tạo thêm bản nháp.
+- Copilot chỉ xác nhận thành công nhánh reporting khi có đủ ba report ID khác loại và execution ID tương ứng đã lưu.
+- Mọi chỉnh sửa/phê duyệt và gửi đi thuộc quy trình Approval Center; không coi bản nháp là báo cáo đã gửi.
+
+**Minh chứng:** execution #45 ngày 12/12/2026 thành công trong 3,526 giây và tạo ba báo cáo nháp theo log nghiệm thu. Thời gian này là một execution đã ghi nhận, không phải P95 hay mức tiết kiệm thời gian so với quy trình thủ công.
+
+![n8n reporting execution #45](docs/images/20-n8n-execution-reporting.webp)
+
+#### 4.5. Kiểm tra hệ thống, Browser QA và lịch sử Agent
+
+**Kiểm tra hệ thống (Health Check):** OpenClaw kiểm tra API, giao diện, database và khả năng sẵn sàng của n8n. Kết quả giúp kỹ thuật khoanh vùng dịch vụ cần kiểm tra. Readiness không chứng minh tất cả nghiệp vụ đã hoạt động hay workflow đã publish.
+
+**Kiểm thử website (Browser QA):** Playwright thực hiện kịch bản cố định trong phạm vi chỉ đọc. Copilot hiển thị kết quả từng bước và liên kết đến bằng chứng QA; quản lý không cần đọc log thô để biết nhóm chức năng nào có vấn đề.
+
+| Nhóm kiểm tra | Phạm vi |
+|---|---|
+| API và storefront | Health API, tìm sản phẩm, thao tác giỏ. |
+| Đăng nhập và quản trị | Kiểm tra quyền, dashboard/đơn hàng và Approval Center. |
+| AI và giao diện | Chatbot, lỗi trình duyệt và giao diện mobile. |
+| Checkout COD | Không tạo đơn trong suite chỉ đọc; BLOCKED theo chính sách. |
+
+![Phạm vi nghiệm thu Browser QA](docs/images/admin-copilot-qa-scope.svg)
+
+![Admin Copilot nhận kết quả Browser QA qua Groq, OpenClaw và n8n](docs/images/23-admin-copilot-browser-qa-result.webp)
+
+Checkpoint 12/12/2026: execution #48 ghi nhận 8 PASS, 0 FAIL, 1 BLOCKED theo chính sách COD; phạm vi được phép chạy đạt 8/8. Ảnh ngày 14/12 ghi nhận lượt định tuyến Groq và các bước PASS nhìn thấy. Execution #51 là một lượt workflow thành công trong 13,196 giây, không dùng để suy ra SLA.
+
+**Lịch sử Agent (Recent Runs):** đọc metadata các Agent gần đây, hiển thị thời gian và trạng thái; worker hiển thị tối đa 10 mục. Giao diện lưu và xem lại tối đa 10 lượt Copilot gần đây theo phạm vi staff. Không trả toàn bộ log, dữ liệu khách hoặc secret.
+
+**Phân biệt với Incident Management:** OpenClaw còn có tool đọc kết quả QA và đề xuất sự cố từ evidence để người quản lý xem xét. Đó là khả năng của lớp Operations, không phải tác vụ thứ năm trong Copilot. Hệ thống không tự sửa source hoặc triển khai thay đổi sau khi phát hiện lỗi.
+
+#### 4.6. Kiểm soát tài nguyên, độ tin cậy và quyền thực thi
+
+| Bài toán kỹ thuật | Giải pháp đã triển khai |
+|---|---|
+| LLM chọn sai hoặc vượt quyền | Chỉ chấp nhận bốn mã tác vụ; lọc yêu cầu nhạy cảm/nguy hiểm, kiểm tra output; quy tắc dự phòng nếu provider lỗi. |
+| Câu hỏi tiếng Việt “có ... không?” bị hiểu thành lệnh cấm | Sửa nhận diện câu nghi vấn cuối câu, giữ guardrail cho phủ định hoặc lệnh cấm thực sự; execution #47 ghi nhận Groq định tuyến QA đúng. |
+| Đề xuất bị sửa hoặc dùng lại quá hạn | Token đề xuất ký HMAC, hạn 5 phút, gắn task/routing/request key và phạm vi staff. |
+| Nhiều tác vụ trùng hoặc đồng thời | UUID request key, khóa giao dịch và chỉ một job Copilot running; giới hạn 12 job/giờ. |
+| Worker nhận trùng hoặc bị gián đoạn | Claim bằng khóa row, theo dõi pending/claimed/completed; job chạy quá 8 phút được đánh dấu chưa xác định kết quả/thất bại. Không redispatch reporting khi chưa đối soát. |
+| Tốn chi phí LLM | Nút tác vụ cố định không gọi model phân loại; câu tự nhiên dùng tối đa một lượt phân loại, có gate ngân sách và fallback. Không thử lại model thứ hai khi lần phân loại lỗi. |
+| QA mất quyền đăng nhập | Cấu hình credential QA phù hợp và retest; phạm vi chỉ đọc vẫn giữ, COD không được mở quyền chỉ để tăng tỷ lệ PASS. |
+| Gửi báo cáo nhầm hoặc trùng | Gắn phê duyệt với version/nội dung/đích nhận, kiểm trạng thái delivery; yêu cầu đối soát nếu kết quả gửi chưa rõ. |
 
 <details>
-<summary>Giao diện đề xuất và xác nhận tác vụ</summary>
+<summary><b>Chi tiết kỹ thuật — API, định tuyến và công cụ</b></summary>
 
-![Giao diện Admin Copilot](docs/images/07-admin-copilot.webp)
+- `POST /api/v1/store/staff/copilot/plan`: phân loại câu tự nhiên, trả task và token đề xuất. Groq được ưu tiên nếu có cấu hình; Gemini được chọn khi Groq không được cấu hình. Không có credential/provider phù hợp thì dùng quy tắc.
+- `POST /api/v1/store/staff/copilot/run`: xác minh phạm vi, lưu job; nút nhanh sử dụng tác vụ cố định đã được người dùng chọn.
+- Worker dùng `claim` và `complete` nội bộ qua Operations credential. OpenClaw Gateway chạy loopback; danh sách tool được giới hạn như mục 5.
+- `GET /api/v1/store/staff/copilot/recent` và `runs/{run_id}`: trả tiến trình và kết quả theo phạm vi staff. Frontend đọc lại trạng thái khi job đang chạy.
+- Câu tự nhiên ngắn có thể được gửi tới provider đã bật, vì vậy giao diện cảnh báo không nhập thông tin cá nhân hoặc bí mật. Bộ lọc chỉ là lớp giảm rủi ro, không phải cam kết phát hiện mọi dữ liệu nhạy cảm.
+
+[Copilot backend](retailops/store/copilot.py) · [Windows worker](retailops/copilot_worker.py) · [Reporting engine](retailops/store/reporting.py) · [Native reporting gateway](retailops/store/native_reporting.py) · [Admin Copilot UI](frontend/src/AdminCopilot.tsx).
 
 </details>
+
+#### 4.7. Kết quả thực tế và giới hạn
+
+| Hạng mục | Bằng chứng |
+|---|---|
+| Health / Gateway | Lượt health tại checkpoint V4 ghi nhận readiness. |
+| Báo cáo quản trị | Execution #45: 3 bản nháp Sales, Admin và AI Ops. |
+| LLM routing | Execution #47: Groq nhận diện đúng yêu cầu kiểm thử website. |
+| Browser QA | Execution #48: 8/8 PASS trong phạm vi đọc, COD BLOCKED. |
+| Telegram | Ảnh nhận báo cáo Sales sau phê duyệt; chưa đối chiếu độc lập message ID/outbox. |
+| Regression | 31 Python tests mục tiêu V4, 9 Node contracts và TypeScript check đạt ở checkpoint; full CI 231 tests PASS ở đợt Conversation Memory sau đó. |
+
+**Giới hạn:** chưa đo thời gian tiết kiệm cho nhân viên, ROI, MTTR hoặc tải đồng thời của Copilot; không sử dụng benchmark Shopping Assistant để suy ra hiệu năng Copilot. Gemini fallback của riêng Copilot V4 chưa có bằng chứng nghiệm thu thực tế đầy đủ. Bốn lịch Master vẫn tắt tại checkpoint 15/12/2026; không tuyên bố tự động chạy theo giờ. Copilot chỉ thực hiện tác vụ giới hạn, không phải hệ thống tự sửa lỗi hoặc tự ra quyết định kinh doanh.
+
+[Chi tiết Copilot V4](docs/ADMIN_COPILOT_V4.md) · [Thiết kế các báo cáo và nguồn KPI](docs/REPORTING_AGENTS.md) · [Nghiệm thu V4](docs/RELEASE_V4.md) · [Kết quả CI đợt 15/12](https://github.com/taiiswibu/retailops-ai/actions/runs/49506679397).
 
 ### 5. OpenClaw — cầu nối từ yêu cầu AI đến công cụ
 
@@ -471,7 +663,7 @@ n8n tập trung các bước xử lý vào một Master Workflow. Thay vì phả
 | Nhóm công việc | Kết quả cung cấp cho quản lý |
 |---|---|
 | Sales Agent | Tổng hợp đơn hàng và giá trị theo khoảng thời gian. |
-| Inventory Agent | Tổng hợp tồn kho, catalog và vấn đề cần xem xét. |
+| Admin Agent (Admin/Inventory report) | Tổng hợp tồn kho, catalog và vấn đề cần xem xét; phân biệt với workflow Inventory riêng. |
 | AI Operations Agent | Theo dõi lượt thực thi AI và tình trạng vận hành. |
 | System Health | Kiểm tra các dịch vụ có sẵn sàng hay không. |
 | Browser QA | Kiểm tra các chức năng trên trình duyệt. |
@@ -484,7 +676,7 @@ n8n tập trung các bước xử lý vào một Master Workflow. Thay vì phả
 
 *Execution #45 thành công trong 3,526 giây, tạo ba bản nháp báo cáo theo log nghiệm thu.*
 
-Hệ thống cũng đã chuẩn bị bốn lịch: 08:00 báo cáo kho, 12:00 kiểm tra hệ thống, 18:00 báo cáo bán hàng và 21:00 báo cáo AI Operations. Các lịch chưa có đủ bằng chứng thực thi theo giờ; báo cáo theo lịch vẫn cần được duyệt trước khi gửi.
+Hệ thống cũng đã chuẩn bị bốn lịch: 08:00 báo cáo kho, 12:00 kiểm tra hệ thống, 18:00 báo cáo bán hàng và 21:00 báo cáo AI Operations. Tại checkpoint 15/12/2026, cả bốn lịch vẫn tắt; chưa có bằng chứng thực thi theo giờ. Báo cáo theo lịch vẫn cần được duyệt trước khi gửi.
 
 ### 7. Phê duyệt báo cáo và gửi Telegram
 
