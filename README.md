@@ -394,6 +394,92 @@ Khi catalog hoặc lưu lượng tăng, cần đo lại P95, throughput, CPU/RAM
 
 [Thiết kế bộ nhớ, benchmark chi tiết và rollback](docs/PERSONALIZED_MEMORY.md) · [Source Conversation Memory](retailops/store/conversation_memory.py) · [Source Shopping Memory](retailops/store/shopping_memory.py) · [Kết quả CI](https://github.com/taiiswibu/retailops-ai/actions/runs/49506679397).
 
+### 3.2. Skill-based AI Agent — tự xây dựng 8 module nghiệp vụ
+
+**Bài toán:** Nếu chỉ dùng một prompt chung cho mọi câu hỏi, trợ lý phải xử lý cùng lúc nhiều quy tắc không liên quan: tìm hàng, tư vấn, so sánh, ngân sách, giỏ hàng, đơn hàng và chính sách. Prompt trở nên khó bảo trì, model dễ chọn sai thao tác và lượng nội dung gửi đến LLM tăng.
+
+**Giải pháp:** Tự xây dựng kiến trúc Skill-based Agent gồm 8 Skill chuyên biệt bằng Python. Mỗi Skill tách hướng dẫn nghiệp vụ (`SKILL.md`) khỏi mã xử lý (`tools.py`). Một Skill Registry quản lý lựa chọn Skill, giới hạn hướng dẫn nạp vào prompt và quyền sử dụng công cụ. Đây là lớp do dự án triển khai, không phải tám model AI riêng hoặc các plugin có sẵn của OpenClaw.
+
+![Tám module Skill của Shopping Assistant](docs/images/shopping-skill-registry.svg)
+
+#### Tám Skill tự xây dựng
+
+| Skill | Chức năng | Ví dụ yêu cầu |
+|---|---|---|
+| [Conversation](retailops/store/shopping_skills/conversation/SKILL.md) | Giao tiếp, làm rõ nhu cầu, giữ ngữ cảnh và chuyển hướng câu ngoài phạm vi; không tra catalog chỉ để chào hỏi. | “Bạn hỗ trợ được những gì?” |
+| [Product Advisor](retailops/store/shopping_skills/product_advisor/SKILL.md) | Tư vấn theo mục đích, nhóm hàng, ngân sách và điều kiện loại trừ. | “Gợi ý đồ ăn nhẹ để xem phim.” |
+| [Product Search](retailops/store/shopping_skills/product_search/SKILL.md) | Tìm SKU, tên, thương hiệu, quy cách; tra giá và tồn hiện tại. | “Tea+ giá bao nhiêu?” |
+| [Comparison](retailops/store/shopping_skills/comparison/SKILL.md) | So sánh sản phẩm theo giá, quy cách và tồn có căn cứ. | “So sánh Pepsi và 7Up.” |
+| [Budget Planner](retailops/store/shopping_skills/budget_planner/SKILL.md) | Kiểm soát giới hạn giá, kế thừa ngân sách theo ngữ cảnh và ưu tiên ngân sách mới. | “Chỉ tìm món dưới 30.000đ.” |
+| [Cart Assistant](retailops/store/shopping_skills/cart_assistant/SKILL.md) | Đề xuất sản phẩm và số lượng, hướng khách đến giỏ hàng để xác nhận. | “Tôi muốn mua hai chai này.” |
+| [Order Support](retailops/store/shopping_skills/order_support/SKILL.md) | Tra cứu đơn của tài khoản đã xác thực, không đưa dữ liệu đơn riêng tư vào model. | “Cho tôi xem đơn của mình.” |
+| [Store Policy](retailops/store/shopping_skills/store_policy/SKILL.md) | Tra chính sách giao nhận, thanh toán, đổi trả, quyền riêng tư và nguồn dữ liệu. | “Cửa hàng có chính sách đổi trả không?” |
+
+Budget Planner hiện là Skill bổ trợ cho các nghiệp vụ mua sắm, không phải một tác vụ độc lập. Giới hạn giá chủ yếu áp dụng theo từng SKU; chưa triển khai bộ tối ưu tổng ngân sách của giỏ nhiều món. Cart Assistant không tự tạo đơn, thanh toán hoặc hủy đơn.
+
+#### Cách Skill được lựa chọn và thực thi
+
+```mermaid
+flowchart TD
+    A["Tin nhắn và ngữ cảnh phiên"] --> B["Backend định tuyến nghiệp vụ"]
+    B --> C{"Quy tắc local đủ chắc chắn?"}
+    C -->|Có| D["Thực hiện nghiệp vụ local"]
+    C -->|Chưa đủ| E{"LLM được bật, câu hỏi phù hợp?"}
+    E -->|Không| F["Tra cứu cơ bản hoặc hỏi rõ"]
+    E -->|Có| G["Registry chọn tối đa 2 Skill"]
+    G --> H["Nạp SKILL.md vào prompt lập kế hoạch"]
+    H --> I["LLM trả plan_shopping theo schema"]
+    I --> J["Backend kiểm tra plan và quyền tool"]
+    D --> J
+    J --> K["tools.py đọc catalog hoặc nghiệp vụ được phép"]
+    K --> L{"Cần đánh giá lại và còn ngân sách model?"}
+    L -->|Có| M["Chọn Skill theo tác vụ thực tế; review_shopping"]
+    L -->|Không| N["Backend dựng phản hồi từ dữ liệu"]
+    M --> N
+    F --> N
+    N --> O["Lưu intent, skills, tools và telemetry"]
+```
+
+Sơ đồ mô tả đường Shopping Agent thông thường. Các đường ghi nhớ hội thoại và gợi ý cá nhân local ở mục 3.1 có thể xử lý trực tiếp mà không cần nạp Skill vào LLM.
+
+**Ví dụ:** Khách hỏi “Gợi ý đồ ăn nhẹ dưới 30.000đ”. Registry chọn `product_advisor` và `budget_planner` cho lượt lập kế hoạch nếu cần LLM. Khi thực thi, backend giữ nhóm hàng, lọc ngân sách và lấy sản phẩm từ catalog; có thể sử dụng Hybrid RAG khi phù hợp. Nếu câu hỏi đã đủ rõ để xử lý local thì không phải gọi model. Nếu cần lượt đánh giá kết quả, Registry chọn lại Skill theo hành động thực tế của plan, không giữ cứng dự đoán ban đầu.
+
+![Chọn lọc Skill theo từng giai đoạn](docs/images/shopping-skill-loading.svg)
+
+#### Tối ưu prompt, tài nguyên và quyền công cụ
+
+| Vấn đề | Quyết định kỹ thuật đã triển khai |
+|---|---|
+| Prompt chứa nhiều hướng dẫn thừa | Selective Skill Loading: chỉ nạp tối đa 2 trong 8 Skill ở mỗi lần lập kế hoạch hoặc đánh giá. |
+| Hướng dẫn dài hoặc sai cấu trúc | Giới hạn 1.200 ký tự nội dung mỗi Skill; kiểm tra metadata, đường dẫn cố định và kích thước file tối đa 4.096 byte. |
+| Đọc file lặp lại | `lru_cache` lưu nội dung hướng dẫn đã đọc, giới hạn theo số Skill. |
+| Model hiểu sai loại yêu cầu | Plan được kiểm tra schema Pydantic và tham chiếu đã quan sát; lượt review chọn Skill theo action của plan thực tế. |
+| Gọi tool vượt quyền | Registry ánh xạ intent sang tập tool được phép; backend kiểm tra trước khi dispatch vào module Python cố định. Model không thể tự đăng ký tool hoặc chọn đường dẫn file. |
+| Quá nhiều request model | Tối đa 2 lần gọi HTTP model mỗi lượt Shopping Agent, gồm cả plan, review và fallback; giới hạn 24 lượt/giờ và 6 lượt/phút trên mỗi tiến trình API. |
+| Câu đơn giản không cần AI sinh | Ưu tiên local fast path; nếu thiếu hướng dẫn Skill, hết quota hoặc provider lỗi, dùng đường cơ bản/hỏi rõ thay vì cố gọi model. |
+| Khó theo dõi hành vi Agent | Lưu `intent`, `skills`, `tools`, `attempts.skills_loaded`, provider, token và latency đo được trong `agent_runs`. |
+
+![So sánh số module hướng dẫn được nạp](docs/images/shopping-skill-prompt-budget.svg)
+
+Việc giới hạn 2/8 Skill nghĩa là giảm tối đa 75% **số module hướng dẫn** so với giả định luôn nạp cả tám. Đây là giới hạn thiết kế, không phải kết quả benchmark token, chi phí hay độ trễ. Chưa có phép đo A/B riêng cho selective loading; benchmark ở mục 3.1 đo đường gợi ý sản phẩm yêu thích, không phải mức tăng tốc do Skill.
+
+#### Phân biệt Skill, Tool, RAG và Memory
+
+| Thành phần | Trách nhiệm |
+|---|---|
+| Skill | Quy tắc nghiệp vụ: nên xử lý yêu cầu như thế nào. |
+| Tool | Hành động cụ thể: đọc sản phẩm, kiểm tồn, so sánh, tra đơn hoặc chính sách. |
+| LLM | Hiểu ngôn ngữ và đề xuất kế hoạch trong schema giới hạn. |
+| Hybrid RAG | Truy xuất sản phẩm phù hợp theo từ khóa và ngữ nghĩa. |
+| Conversation Memory | Cung cấp ngữ cảnh phiên và sở thích dài hạn đã được xác nhận. |
+| FastAPI và PostgreSQL | Thực thi quy tắc, phân quyền, xác minh dữ liệu và lưu bằng chứng. |
+
+**Kiểm thử:** bộ test Skill kiểm tra đủ tám module, lựa chọn đúng hướng dẫn theo intent, không nạp Skill ngoài phạm vi, kiểm tra quyền tool, thực thi module thật, đổi Skill giữa plan/review và fallback khi thiếu hướng dẫn. Provider được giả lập trong các test lựa chọn prompt; không coi đó là bằng chứng mọi Skill đều đã gọi LLM thật trên LIVE. Các đường tích hợp và lưu telemetry đã có trong source.
+
+**Giá trị kiến trúc:** thêm nghiệp vụ mới theo module giúp dễ bảo trì, kiểm soát phạm vi prompt và quyền công cụ; không phải sửa một prompt lớn chứa toàn bộ nghiệp vụ. Khi bổ sung Skill cần cập nhật Registry, schema/tool allowlist, định tuyến và test tương ứng.
+
+[Mã nguồn 8 Skill](retailops/store/shopping_skills) · [Skill Registry](retailops/store/shopping_skills/registry.py) · [Shopping Agent](retailops/store/shopping_agent.py) · [Shopping Engine](retailops/store/shopping.py) · [Skill Tests](tests/test_shopping_skills.py).
+
 ### 4. Admin Copilot — trợ lý quản trị bằng AI
 
 **Bài toán:** Người quản lý phải mở nhiều màn hình để kiểm tra đơn hàng, kho, chất lượng catalog, tình trạng AI và các dịch vụ kỹ thuật. Khi có vấn đề, nhân viên còn phải tổng hợp số liệu, đối chiếu log và chuyển thông tin cho người phụ trách.
